@@ -299,8 +299,9 @@ function findSpot() {
 const p = Object.assign(findSpot(), { pitch: 0, bob: 0 });
 let state = 'wait'; // wait → play → caught
 const keys = {};
-let flashOn = true, running = false;
-addEventListener('keydown', e => { keys[e.code] = true; if (e.code === 'KeyF') { flashOn = !flashOn; } });
+let flashOn = true, running = false, monsterOn = true;
+function setMonster(v) { monsterOn = v; mMesh.visible = v; $('mon').textContent = v ? '👻 ON' : '👻 OFF'; }
+addEventListener('keydown', e => { keys[e.code] = true; if (e.code === 'KeyF') { flashOn = !flashOn; } if (e.code === 'KeyM') setMonster(!monsterOn); });
 addEventListener('keyup', e => { keys[e.code] = false; });
 const stick = { x: 0, y: 0 };
 
@@ -335,6 +336,8 @@ function begin() {
 $('start').addEventListener('click', begin);
 canvas.addEventListener('click', () => { if (!touch && $('start').style.display === 'none' && !locked) { try { canvas.requestPointerLock(); } catch (e) {} } });
 $('fl').addEventListener('pointerdown', e => { e.stopPropagation(); flashOn = !flashOn; });
+$('mon').addEventListener('pointerdown', e => { e.stopPropagation(); setMonster(!monsterOn); });
+$('tour').addEventListener('click', e => { e.stopPropagation(); setMonster(false); begin(); });
 $('how').textContent = touch ? '左をなぞって移動、右をなぞって見回し、右上の🔦で懐中電灯' : 'WASD / 矢印キーで移動、マウスで見回し（ドラッグでも可）、Shiftで走る、Fで懐中電灯、Escでカーソル解除';
 $('go').textContent = touch ? 'タップして開始' : 'クリックして開始';
 // touch zones
@@ -486,7 +489,8 @@ function frame(now) {
   // nearest ceiling lights
   const ds = lightsOn.map(q => ({ q, d: (q.x + .5 - p.x) ** 2 + (q.y + .5 - p.z) ** 2 })).sort((a, b) => a.d - b.d);
   pool.forEach((pl, i) => { const q = ds[i]; if (q) pl.position.set(q.q.x + .5, H - 0.3, q.q.y + .5); });
-  if (state !== 'wait') updateMonster(dt); else mMesh.position.set(mon.x, 0.95, mon.z);
+  if (!monsterOn) mon.watched = false;
+  else if (state !== 'wait') updateMonster(dt); else mMesh.position.set(mon.x, 0.95, mon.z);
   renderer.render(scene, camera);
   drawMini();
   $('pos').textContent = `x ${p.x.toFixed(1)}  z ${p.z.toFixed(1)}`;
