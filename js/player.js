@@ -5,6 +5,13 @@ import { resetItems, toggleFlash } from './items.js';
 import { placeKasa } from './kasa.js';
 import { resetYuka } from './yuka.js';
 import { resetHita } from './hita.js';
+import { placeByun } from './byun.js';
+import { placeNeji } from './neji.js';
+import { placeGuru } from './guru.js';
+import { placeDoro } from './doro.js';
+// 1回の挑戦で出る怪異（案）：店内は のっぺり＋（びゅんびゅんさま／ネジネジくん／ぐるぐるさん から1種類）。
+// バックヤードは カサカサさん＋どろどろさん。ゆかは条件つき、ヒタヒタさんは演出なので数えない
+const EXTRA = ['byun', 'neji', 'guru'];
 import { canvas } from './scene.js';
 import { setExitSigns, setSeal } from './doors.js';
 import { G, p, START_FREEZE } from './state.js';
@@ -18,6 +25,7 @@ addEventListener('keydown', e => { keys[e.code] = true; if (e.code === 'KeyF' &&
 addEventListener('keyup', e => { keys[e.code] = false; });
 const stick = { x: 0, y: 0 };
 function move(dx, dz) {
+  if (G.grab > 0 || G.state === 'carried') return;   // 足を掴まれている／運ばれている間は動けない
   if (!blockedAt(p.x + dx, p.z)) p.x += dx;
   if (!blockedAt(p.x, p.z + dz)) p.z += dz;
 }
@@ -40,6 +48,8 @@ function begin(name) {
   Object.assign(p, entranceSpot(name), { pitch: 0 });
   relockAll(); G.keys.clear();                 // 鍵と扉は毎回はじめから（旧出入口の鍵の記録だけは残る）
   setMonster(!G.tourMode); spawnMonster(); newList(); placeKeys(); resetItems(); placeKasa(); resetYuka(); resetHita();
+  G.extra = G.forceExtra || EXTRA[Math.floor(Math.random() * EXTRA.length)];
+  placeByun(G.extra === 'byun'); placeNeji(G.extra === 'neji'); placeGuru(G.extra === 'guru'); placeDoro(true);
   G.state = 'play'; G.startTime = performance.now(); G.freezeT = START_FREEZE;
   $('start').style.display = 'none'; $('over').style.display = 'none'; $('win').style.display = 'none';
   $('memo').style.display = 'block'; document.body.classList.remove('title');
