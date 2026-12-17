@@ -9,7 +9,7 @@ import { hurt } from './shop.js';
 import { hasLOS } from './monster.js';
 import { artTex } from './art.js';
 import { spatial, burst, thud } from './sound.js';
-import { bfsFrom, wander, randomFloor } from './grid.js';
+import { bfsFrom, wander, randomFloor, GIVEUP_SEC } from './grid.js';
 
 const SEE = 8, FLAIL_SEC = 3, SPEED = 7, STUN_SEC = 30, WALK = 1.1, DAMAGE = 1, HIT_R = 0.7;
 // 仮のドット絵（12×18）：渦を巻く頭。A/B は手足の位置ちがい（バタバタ）
@@ -29,7 +29,7 @@ function placeNeji(on) {
   const dist = bfsFrom(Math.floor(p.x), Math.floor(p.z), STORE);
   const c = randomFloor(STORE, (x, y) => dist[x + y * W] >= 25);
   if (!c) { N.on = false; return; }
-  Object.assign(N, { state: 'walk', x: c[0] + .5, z: c[1] + .5, t: 0, tx: undefined });
+  Object.assign(N, { state: 'walk', x: c[0] + .5, z: c[1] + .5, t: 0, tx: undefined, giveup: 0 });
 }
 function updateNeji(dt) {
   mesh.visible = N.on && G.state !== 'wait'; if (!mesh.visible) return;
@@ -37,7 +37,8 @@ function updateNeji(dt) {
   if (play) {
     if (N.state === 'walk') {
       wander(N, STORE, WALK, dt, 0.35); setTex('a');
-      if (d < SEE && hasLOS(N.x, N.z, p.x, p.z)) { N.state = 'flail'; N.t = 0; }
+      N.giveup = Math.max(0, (N.giveup || 0) - dt);   // 当てたあとは、しばらく見つけない（どこかへ行く）
+      if (N.giveup <= 0 && d < SEE && hasLOS(N.x, N.z, p.x, p.z)) { N.state = 'flail'; N.t = 0; }
     } else if (N.state === 'flail') {
       N.t += dt; setTex(Math.sin(t * 22) > 0 ? 'a' : 'b');
       N.sndT -= dt; if (N.sndT <= 0) { const s = spatial(N.x, N.z, 14); burst({ vol: 0.25 * s.vol, pan: s.pan, freq: 500 + Math.random() * 300, q: 1, dur: 0.06 }); N.sndT = 0.09; }
@@ -50,7 +51,7 @@ function updateNeji(dt) {
       const gx = Math.floor(nx + N.vx * 0.25), gz = Math.floor(nz + N.vz * 0.25);
       if (isSolid(gx, gz) || regionAt(gx, gz) !== STORE || blockedAt(nx + N.vx * 0.2, nz + N.vz * 0.2)) { N.state = 'stun'; N.t = 0; thud(0.6 * spatial(N.x, N.z, 20).vol + 0.05); }
       else { N.x = nx; N.z = nz; }
-      if (!N.hit && d < HIT_R) { N.hit = true; hurt(DAMAGE, 'ネジネジくんが突っ込んできた'); }
+      if (!N.hit && d < HIT_R) { N.hit = true; if (hurt(DAMAGE, 'ネジネジくんが突っ込んできた')) N.giveup = STUN_SEC + GIVEUP_SEC; }
       N.sndT -= dt; if (N.sndT <= 0) { const s = spatial(N.x, N.z, 16); burst({ vol: 0.3 * s.vol, pan: s.pan, freq: 300, q: 0.8, dur: 0.05, type: 'lowpass' }); N.sndT = 0.12; }
     } else if (N.state === 'stun') {
       N.t += dt; setTex('a');

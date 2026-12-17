@@ -8,7 +8,7 @@ import { scene } from './scene.js';
 import { G, p } from './state.js';
 import { toast } from './shop.js';
 import { spatial, burst } from './sound.js';
-import { bfsFrom, nextStep, stepTo, wander, randomFloor } from './grid.js';
+import { bfsFrom, nextStep, stepTo, wander, randomFloor, chaseTick, resetChase, awayStep } from './grid.js';
 
 const NOTICE = 12, SPEED = 2.0, WALK = 1.2, CATCH_R = 0.7, CARRY_SEC = 5;
 const lam = c => new THREE.MeshLambertMaterial({ color: c });
@@ -26,7 +26,7 @@ function placeGuru(on) {
   const d = bfsFrom(Math.floor(p.x), Math.floor(p.z), STORE);
   const c = randomFloor(STORE, (x, y) => d[x + y * W] >= 25);
   if (!c) { U.on = false; return; }
-  Object.assign(U, { x: c[0] + .5, z: c[1] + .5, tx: undefined });
+  Object.assign(U, { x: c[0] + .5, z: c[1] + .5, tx: undefined }); resetChase(U);
 }
 function carry() {
   // 段ボールの中：真っ暗、揺れる音。終わったら店内の離れたどこかで降ろされる
@@ -54,7 +54,12 @@ function updateGuru(dt) {
   if (G.state === 'play') {
     const d = Math.hypot(p.x - U.x, p.z - U.z), pcx = Math.floor(p.x), pcy = Math.floor(p.z);
     let moving = true;
-    if (d < NOTICE && G.safeT <= 0) {
+    const givingUp = chaseTick(U, d < NOTICE && G.safeT <= 0, dt);   // 1分追いかけ続けたら、20秒は離れていく（その間は捕まえない）
+    if (givingUp) {
+      if (distFor !== pcx + pcy * W) { bfsFrom(pcx, pcy, STORE, dist); distFor = pcx + pcy * W; }
+      const s = awayStep(dist, U.x, U.z, STORE); if (s) stepTo(U, s[0], s[1], SPEED, dt); else moving = false; U.tx = undefined;
+    }
+    else if (d < NOTICE && G.safeT <= 0) {
       if (distFor !== pcx + pcy * W) { bfsFrom(pcx, pcy, STORE, dist); distFor = pcx + pcy * W; }
       const s = nextStep(dist, U.x, U.z);
       if (s) stepTo(U, s[0], s[1], SPEED, dt); else if (dist[Math.floor(U.x) + Math.floor(U.z) * W] === 0) stepTo(U, p.x, p.z, SPEED, dt); else moving = false;

@@ -3,6 +3,7 @@ import * as THREE from '../vendor/three.module.js';
 import { PALETTE, MONSTER } from './sprites.js';
 import { $, map, W, D, tiles, isSolid, SB, inBox, sightHeight, regionAt, STORE } from './map.js';
 import { scene, camera } from './scene.js';
+import { chaseTick, resetChase, awayStep } from './grid.js';
 import { G, p, mon } from './state.js';
 import { showStart } from './player.js';
 import { onCatch } from './shop.js';
@@ -47,7 +48,7 @@ function spawnMonster() {
   if (!cand.length) for (let y = 0; y < D; y++) for (let x = 0; x < W; x++) if (dist[x + y * W] >= 10 && tiles[y][x] === '_') cand.push([x, y]);
   const c = pick(cand);
   if (c) { mon.x = c[0] + .5; mon.z = c[1] + .5; }
-  distFor = -1;
+  distFor = -1; resetChase(mon);
 }
 function hasLOS(ax, az, bx, bz) {
   const n = Math.ceil(Math.hypot(bx - ax, bz - az) / 0.1);
@@ -72,7 +73,16 @@ function isWatched() {
 function updateMonster(dt) {
   mon.watched = isWatched();
   const d = Math.hypot(p.x - mon.x, p.z - mon.z);
-  if (!mon.watched && G.state === 'play' && G.freezeT <= 0) {   // 入ってすぐ（freezeT の間）は動かない
+  // 近く（15m以内、同じ領域）で追いかけ続けて1分たったら、20秒は離れていく（その間は捕まえない）
+  const near = d < 15 && regionAt(Math.floor(p.x), Math.floor(p.z)) === mon.region;
+  const givingUp = G.state === 'play' && G.freezeT <= 0 && chaseTick(mon, near, dt);
+  if (givingUp && G.state === 'play') {
+    const pcx = Math.floor(p.x), pcy = Math.floor(p.z);
+    if (distFor !== pcx + pcy * W) bfs(pcx, pcy);
+    if (!mon.away || Math.hypot(mon.away[0] - mon.x, mon.away[1] - mon.z) < 0.02) mon.away = awayStep(dist, mon.x, mon.z, mon.region);
+    if (mon.away) { const l = Math.hypot(mon.away[0] - mon.x, mon.away[1] - mon.z), st = Math.min(l, mon.speed * dt); if (l > 1e-4) { mon.x += (mon.away[0] - mon.x) / l * st; mon.z += (mon.away[1] - mon.z) / l * st; } }
+  } else if (!mon.watched && G.state === 'play' && G.freezeT <= 0) {   // 入ってすぐ（freezeT の間）は動かない
+    mon.away = null;
     let tx = p.x, tz = p.z;
     const mc = Math.floor(mon.x) + Math.floor(mon.z) * W, pcx = Math.floor(p.x), pcy = Math.floor(p.z);
     if (distFor !== pcx + pcy * W) bfs(pcx, pcy);
@@ -93,7 +103,7 @@ function updateMonster(dt) {
   mMesh.rotation.y = Math.atan2(p.x - mon.x, p.z - mon.z);
   const tx = d < 3.5 ? texNear : texFar;
   if (mMat.map !== tx) { mMat.map = mMat.emissiveMap = tx; mMat.needsUpdate = true; }
-  if (G.state === 'play' && d < 0.75) onCatch();
+  if (G.state === 'play' && d < 0.75 && !(mon.giveup > 0)) onCatch();
 }
 function caught() {
   G.state = 'caught'; $('over').style.display = 'flex';

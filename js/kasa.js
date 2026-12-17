@@ -7,6 +7,7 @@ import { scene, camera } from './scene.js';
 import { G, p } from './state.js';
 import { hurt } from './shop.js';
 import { spatial, burst, thud } from './sound.js';
+import { chaseTick, resetChase, GIVEUP_SEC } from './grid.js';
 
 const COUNT = 4, DAMAGE = 2;
 const UNDER_R = 0.6;          // 「真下」とみなす横の距離（m）
@@ -67,7 +68,7 @@ function placeKasa() {
     }
     if (!c) { k.state = 'gone'; k.mesh.visible = false; continue; }
     used.push(c);
-    Object.assign(k, { x: c[0] + .5, z: c[1] + .5, y: CEIL, state: 'crawl', underT: 0, lightT: 0, t: 0 });
+    Object.assign(k, { x: c[0] + .5, z: c[1] + .5, y: CEIL, state: 'crawl', underT: 0, lightT: 0, t: 0 }); resetChase(k);
     k.tx = k.x; k.tz = k.z;
   }
 }
@@ -95,11 +96,14 @@ function updateKasa(dt) {
     else k.lightT = Math.max(0, k.lightT - dt * 0.5);
     if (k.state === 'crawl') {
       const inBack = regionAt(Math.floor(p.x), Math.floor(p.z)) === BACK;
-      if (play && inBack && dist < NOTICE) { k.tx = p.x; k.tz = p.z; }
+      // 1分追いかけ続けたら、20秒は離れていく（その間は落ちてこない）
+      const givingUp = play && chaseTick(k, inBack && dist < NOTICE, dt);
+      if (givingUp) { const l = dist || 1; k.tx = k.x + (k.x - p.x) / l * 2; k.tz = k.z + (k.z - p.z) / l * 2; if (!okCell(k.tx, k.tz)) { const q = pick(ceilCells.filter(c => Math.hypot(c[0] + .5 - p.x, c[1] + .5 - p.z) > dist + 1 && Math.hypot(c[0] - k.x, c[1] - k.z) < 4)); if (q) { k.tx = q[0] + .5; k.tz = q[1] + .5; } } }
+      else if (play && inBack && dist < NOTICE) { k.tx = p.x; k.tz = p.z; }
       else if (Math.hypot(k.tx - k.x, k.tz - k.z) < 0.1) { const q = pick(ceilCells.filter(c => Math.hypot(c[0] - k.x, c[1] - k.z) < 5)) || [k.x, k.z]; k.tx = q[0] + .5; k.tz = q[1] + .5; }
-      const sp = play && inBack && dist < NOTICE ? SPEED_CHASE : SPEED_WANDER, l = Math.hypot(k.tx - k.x, k.tz - k.z);
+      const sp = givingUp || (play && inBack && dist < NOTICE) ? SPEED_CHASE : SPEED_WANDER, l = Math.hypot(k.tx - k.x, k.tz - k.z);
       if (l > 0.02) { const st = Math.min(l, sp * dt), nx = k.x + (k.tx - k.x) / l * st, nz = k.z + (k.tz - k.z) / l * st; if (okCell(nx, nz)) { k.x = nx; k.z = nz; } else { k.tx = k.x; k.tz = k.z; } }
-      if (play && dist < UNDER_R) k.underT += dt; else k.underT = Math.max(0, k.underT - dt);
+      if (play && dist < UNDER_R && !givingUp) k.underT += dt; else k.underT = Math.max(0, k.underT - dt);
       if (play && !falling && k.underT >= WARN_AT) { k.state = 'warn'; k.t = 0; }
       // カサカサ……という音（近いほど大きい）
       k.sndT -= dt; if (k.sndT <= 0) { const s = spatial(k.x, k.z, 11); burst({ vol: 0.18 * s.vol, pan: s.pan, freq: 2600 + Math.random() * 2400, q: 3, dur: 0.035 }); k.sndT = 0.08 + Math.random() * 0.22; }
@@ -113,7 +117,7 @@ function updateKasa(dt) {
       k.t += dt; k.y = CEIL - (CEIL - 0.35) * Math.min(1, (k.t / FALL_SEC) ** 2);
       if (k.t >= FALL_SEC) {
         thud(0.7);
-        if (play && dist < HIT_R) hurt(DAMAGE, 'カサカサさんが落ちてきた');
+        if (play && dist < HIT_R && hurt(DAMAGE, 'カサカサさんが落ちてきた')) { k.giveup = GIVEUP_SEC; k.chaseT = 0; }   // 当てたら、天井へ戻って離れていく
         k.state = 'climb'; k.t = 0;
       }
     } else if (k.state === 'climb') {

@@ -7,7 +7,7 @@ import { G, p } from './state.js';
 import { hurt } from './shop.js';
 import { artTex } from './art.js';
 import { spatial, burst } from './sound.js';
-import { bfsFrom, wander, randomFloor } from './grid.js';
+import { bfsFrom, wander, randomFloor, GIVEUP_SEC } from './grid.js';
 
 const SPEED = 6, DAMAGE = 1, HIT_R = 0.75, HEAR = 15;
 // 仮のドット絵（24×14）：腰の曲がったおじいさんとおばあさん、まん中にカート
@@ -26,13 +26,18 @@ function placeByun(on) {
   const dist = bfsFrom(Math.floor(p.x), Math.floor(p.z), STORE);
   const c = randomFloor(STORE, (x, y) => dist[x + y * W] >= 25 || dist[x + y * W] < 0);
   if (!c) { B.on = false; return; }
-  Object.assign(B, { x: c[0] + .5, z: c[1] + .5, tx: undefined, dx: 1, dy: 0 });
+  Object.assign(B, { x: c[0] + .5, z: c[1] + .5, tx: undefined, dx: 1, dy: 0, giveup: 0 });
 }
 function updateByun(dt) {
   mesh.visible = B.on && G.state !== 'wait'; if (!mesh.visible) return;
   if (G.state === 'play') {
     wander(B, STORE, SPEED, dt, 0.3);
-    if (Math.hypot(p.x - B.x, p.z - B.z) < HIT_R) hurt(DAMAGE, 'びゅんびゅんさまにぶつかった');
+    B.giveup = Math.max(0, (B.giveup || 0) - dt);
+    // 当てたら向きを変えて走り去る。しばらくは当たらない
+    if (B.giveup <= 0 && Math.hypot(p.x - B.x, p.z - B.z) < HIT_R && hurt(DAMAGE, 'びゅんびゅんさまにぶつかった')) {
+      B.giveup = GIVEUP_SEC; const a = Math.atan2(B.z - p.z, B.x - p.x);
+      [B.dx, B.dy] = Math.abs(Math.cos(a)) > Math.abs(Math.sin(a)) ? [Math.sign(Math.cos(a)), 0] : [0, Math.sign(Math.sin(a))]; B.tx = undefined;
+    }
     // ガラガラガラ……（キャスターの音）
     B.sndT -= dt; if (B.sndT <= 0) { const s = spatial(B.x, B.z, HEAR); burst({ vol: 0.16 * s.vol, pan: s.pan, freq: 1400 + Math.random() * 900, q: 1.5, dur: 0.03 }); B.sndT = 0.045; }
   }

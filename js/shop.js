@@ -5,7 +5,7 @@ import { G, HP_MAX, SAFE_SEC, p } from './state.js';
 import { touch } from './player.js';
 import { spawnMonster, caught, retry } from './monster.js';
 import { placeTargets } from './target.js';
-import { itemAction, doItemAction } from './items.js';
+import { itemAction, doItemAction, renderInv } from './items.js';
 import { struggle } from './doro.js';
 import { keyAction, doKeyAction, keyNames } from './keys.js';
 
@@ -17,14 +17,15 @@ const ITEMS = { a: ['ポテトチップス', 'チョコレート'], b: ['お茶 
 const LIST_N = 3;
 // 怪異ごとの「捕まったときの結果」：hurt=体力が1減る（0で最初から） / steal=カゴの商品を1つ取られる（カゴが空なら最初から） / restart=すぐ最初から
 const MONSTER_KIND = { name: 'のっぺり', onCatch: 'hurt' };
-function renderHp() { $('hp').textContent = '体力 ' + '♥'.repeat(Math.max(0, G.hp)) + '♡'.repeat(HP_MAX - Math.max(0, G.hp)); }
+function renderHp() { $('hp').textContent = '体力 ' + '♥'.repeat(Math.max(0, G.hp)) + '♡'.repeat(HP_MAX - Math.max(0, G.hp)); renderInv(); }   // 救急箱の「使う」の目印も合わせる
 function hurtFlash() { const el = $('hurt'); el.style.transition = 'none'; el.style.opacity = 1; requestAnimationFrame(() => { el.style.transition = 'opacity .9s'; el.style.opacity = 0; }); }
 // 怪異ごとのダメージ（カサカサさんなど）。少しの間は続けて受けない
 function hurt(n, msg) {
-  if (G.safeT > 0 || G.state !== 'play') return;
+  if (G.safeT > 0 || G.state !== 'play') return false;
   G.hp -= n; renderHp();
-  if (G.hp <= 0) return caught();
+  if (G.hp <= 0) { caught(); return true; }
   toast(`${msg}……体力が減った`); hurtFlash(); G.safeT = SAFE_SEC;
+  return true;   // ダメージを与えた怪異は、このあと離れていく
 }
 function onCatch() {
   if (G.safeT > 0) return;

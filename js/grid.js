@@ -44,3 +44,23 @@ function randomFloor(reg, ok = () => true) {
   return c.length ? c[Math.floor(Math.random() * c.length)] : null;
 }
 export { DIRS, cellOk, bfsFrom, nextStep, stepTo, wander, randomFloor };
+
+// しつこく追わない：近くで追いかけ続けて CHASE_MAX 秒たったら、GIVEUP_SEC 秒のあいだ離れていく（ゆか、ヒタヒタさんは使わない）
+const CHASE_MAX = 60, GIVEUP_SEC = 20;
+// chasing：いま追いかけているか。あきらめて離れている間は true を返す
+function chaseTick(o, chasing, dt) {
+  if (o.giveup > 0) { o.giveup -= dt; if (o.giveup <= 0) { o.giveup = 0; o.chaseT = 0; } return true; }
+  if (chasing) { o.chaseT = (o.chaseT || 0) + dt; if (o.chaseT >= CHASE_MAX) { o.giveup = GIVEUP_SEC; return true; } }
+  else o.chaseT = Math.max(0, (o.chaseT || 0) - dt * 2);   // 追っていない間は、ゆっくり戻る
+  return false;
+}
+function resetChase(o) { o.chaseT = 0; o.giveup = 0; }
+// 歩数の表で、1歩遠ざかるマスの中心（同じ領域だけ）。なければ null
+function awayStep(dist, x, z, reg) {
+  const mx = Math.floor(x), my = Math.floor(z), cur = dist[mx + my * W];
+  if (cur < 0) return null;
+  const c = DIRS.map(([dx, dy]) => [mx + dx, my + dy]).filter(([nx, ny]) => nx >= 0 && ny >= 0 && nx < W && ny < D && dist[nx + ny * W] > cur && regionAt(nx, ny) === reg);
+  if (!c.length) return null;
+  const [nx, ny] = c[Math.floor(Math.random() * c.length)]; return [nx + .5, ny + .5];
+}
+export { CHASE_MAX, GIVEUP_SEC, chaseTick, resetChase, awayStep };

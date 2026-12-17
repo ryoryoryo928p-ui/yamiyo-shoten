@@ -8,6 +8,7 @@ import { scene } from './scene.js';
 import { flash } from './lights.js';
 import { G, p, HP_MAX } from './state.js';
 import { toast, renderHp } from './shop.js';
+import { touch } from './player.js';
 import { sparkTex } from './spark.js';
 import { keys as keyItems } from './keys.js';
 
@@ -85,8 +86,13 @@ function renderInv() {
   const inv = G.inv || [];
   $('inv').innerHTML = Array.from({ length: SLOTS }, (_, i) => {
     const k = inv[i];
-    return `<div class="slot ${k || 'empty'}" data-i="${i}">${k ? INFO[k].icon : ''}<span class="n">${i + 1}</span></div>`;
+    const ready = k === 'heal' && G.hp < HP_MAX;
+    return `<div class="slot ${k || 'empty'}${ready ? ' ready' : ''}" data-i="${i}">${k ? INFO[k].icon : ''}<span class="n">${i + 1}</span>${k === 'heal' ? '<span class="use">使う</span>' : ''}</div>`;
   }).join('');
+  // 体力が減っていて救急箱があるときは、使い方を出す
+  const hi = inv.indexOf('heal'), el = $('healhint');
+  el.style.display = hi >= 0 && G.hp < HP_MAX && G.state === 'play' ? 'block' : 'none';
+  el.textContent = touch ? '✚ 救急箱の枠をタップで回復' : `✚ ${hi + 1} キーで回復`;
 }
 function renderBattery() {
   const r = Math.max(0, G.battery / BATTERY_SEC), el = $('bat');
@@ -106,7 +112,8 @@ function itemAction() {
 }
 function doItemAction(a) {
   a.it.got = true; G.inv.push(a.it.kind); renderInv();
-  toast(`${INFO[a.it.kind].name}を拾った`);
+  const n = G.inv.length;
+  toast(a.it.kind === 'heal' ? `救急箱を拾った（体力が減ったら ${touch ? '枠をタップ' : n + ' キー'} で使う）` : `電池を拾った（切れたら自動で入れかえる）`);
 }
 function useSlot(i) {
   if (G.state !== 'play') return;

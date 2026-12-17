@@ -85,7 +85,6 @@ function updateDoors(dt) {
     d.panel.position.x = d.pull * d.a;
   }
   for (const d of swingDoors) {
-    if (d.locked) continue;
     const who = [[p.x, p.z]]; if (G.monsterOn) who.push([mon.x, mon.z]);
     let target = 0;
     const shut = d.cells.some(k => lockedCells.has(k));           // 鍵がかかっている間は開かない（開いていたら閉じる）
