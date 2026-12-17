@@ -1,0 +1,96 @@
+// 買い物の流れ：買い物メモ → 棚から取る → 動くセルフレジで会計 → 出入口から脱出。体力と、捕まったときの結果
+import { $, blocked, EXITS, openCells, isSolid, SB, findSpot } from './map.js';
+import { shelfCells, bakeryCells, regCells } from './store.js';
+import { G, HP_MAX, SAFE_SEC, p } from './state.js';
+import { touch } from './player.js';
+import { spawnMonster, caught, retry } from './monster.js';
+
+// ---------- 本筋：買い物メモ → 棚から取る → 動くセルフレジで会計 → 出入口から脱出 ----------
+const CAT_NAME = { a: 'お菓子', b: '飲料', c: '冷凍食品', d: '精肉', e: 'お惣菜', f: '日用品', g: 'お酒', h: '野菜・果物', i: 'パン', j: '水産', k: '卵', l: '乳製品', m: '調味料', o: '雑誌', q: 'ベーカリー' };
+const ITEMS = { a: ['ポテトチップス', 'チョコレート'], b: ['お茶 2L', '炭酸水'], c: ['冷凍うどん', 'カップアイス'], d: ['豚こま肉', '鶏もも肉'], e: ['から揚げ弁当', 'ポテトサラダ'],
+  f: ['トイレットペーパー', '歯みがき粉'], g: ['缶ビール', '日本酒'], h: ['キャベツ', 'にんじん'], i: ['食パン'], j: ['鮭の切り身', 'マグロの刺身'], k: ['卵 10個入り'],
+  l: ['牛乳', 'ヨーグルト'], m: ['しょうゆ', 'マヨネーズ'], o: ['週刊誌'], q: ['焼きたてメロンパン'] };
+const LIST_N = 3;
+// 怪異ごとの「捕まったときの結果」：hurt=体力が1減る（0で最初から） / steal=カゴの商品を1つ取られる（カゴが空なら最初から） / restart=すぐ最初から
+const MONSTER_KIND = { name: 'のっぺり', onCatch: 'hurt' };
+function renderHp() { $('hp').textContent = '体力 ' + '♥'.repeat(Math.max(0, G.hp)) + '♡'.repeat(HP_MAX - Math.max(0, G.hp)); }
+function hurtFlash() { const el = $('hurt'); el.style.transition = 'none'; el.style.opacity = 1; requestAnimationFrame(() => { el.style.transition = 'opacity .9s'; el.style.opacity = 0; }); }
+function onCatch() {
+  if (G.safeT > 0) return;
+  const how = MONSTER_KIND.onCatch;
+  if (how === 'hurt') {
+    G.hp--; renderHp();
+    if (G.hp <= 0) return caught();
+    toast(`${MONSTER_KIND.name}に触れられた……体力が減った`);
+  } else if (how === 'steal') {
+    const got = G.list.filter(i => i.got);
+    if (!got.length) return caught();
+    const it = got[Math.floor(Math.random() * got.length)]; it.got = false;
+    if (G.paid) G.paid = false;                                  // 会計後に取られたら、取り直して会計し直し
+    renderMemo(); toast(`${MONSTER_KIND.name}に${it.name}を取られた`);
+  } else return caught();
+  hurtFlash(); G.safeT = SAFE_SEC; spawnMonster();   // 怪異は離れた所へ消える。少しの間は捕まらない
+}
+// スタートから歩いて行ける床と、そこに面した売り場（封鎖の向こうの売り場は選ばない）
+const reach = new Set();
+{
+  const s0 = findSpot(), q = [[Math.floor(s0.x), Math.floor(s0.z)]]; reach.add(q[0].join(','));
+  while (q.length) { const [x, y] = q.shift(); for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + dx, ny = y + dy, k = nx + ',' + ny; if (reach.has(k) || isSolid(nx, ny)) continue; reach.add(k); q.push([nx, ny]); } }
+}
+const catCells = {};
+for (const [x, y, k] of [...shelfCells, ...bakeryCells.map(([x, y]) => [x, y, 'q'])]) {
+  if (!ITEMS[k] || blocked.has(x + ',' + y)) continue;
+  if ([[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => reach.has((x + dx) + ',' + (y + dy)))) (catCells[k] ||= []).push([x, y]);
+}
+const regCell = regCells.find(c => c[2] === 'R');
+function newList() {
+  const cats = Object.keys(catCells).sort((a, b) => Math.random() - 0.5).slice(0, LIST_N);
+  G.list = cats.map(k => ({ k, name: ITEMS[k][Math.floor(Math.random() * ITEMS[k].length)], got: false }));
+  G.paid = false; G.startTime = performance.now(); G.hp = HP_MAX; G.safeT = 0; renderHp(); renderMemo();
+}
+function renderMemo() {
+  const all = G.list.every(i => i.got);
+  $('memo').innerHTML = '<h3>買い物メモ</h3>' + G.list.map(i => `<div class="${i.got ? 'done' : ''}">${i.got ? '☑' : '☐'} ${i.name} <span class="sub">（${CAT_NAME[i.k]}）</span></div>`).join('')
+    + `<div class="step ${G.paid ? 'done' : ''}">${G.paid ? '☑' : '☐'} 動くセルフレジで会計 <span class="sub">（R1）</span></div>`
+    + `<div class="${G.paid ? '' : 'sub'}">☐ 緑の誘導灯の出口から出る</div>` + (all && !G.paid ? '<div class="sub">全部そろった。レジへ</div>' : '');
+}
+let toastT = 0;
+function toast(t) { const el = $('toast'); el.textContent = t; el.style.opacity = 1; clearTimeout(toastT); toastT = setTimeout(() => el.style.opacity = 0, 1600); }
+// いま近くでできること
+function nearAction() {
+  if (G.state !== 'play') return null;
+  for (const it of G.list) {
+    if (it.got) continue;
+    for (const [x, y] of catCells[it.k]) {
+      const b = SB[x + ',' + y] || { cx: x + .5, cz: y + .5, sx: 1, sz: 1 };
+      const qx = Math.max(b.cx - b.sx / 2, Math.min(p.x, b.cx + b.sx / 2)), qz = Math.max(b.cz - b.sz / 2, Math.min(p.z, b.cz + b.sz / 2));
+      if (Math.hypot(p.x - qx, p.z - qz) < 1.05) return { type: 'take', it, label: `${it.name}を取る` };
+    }
+  }
+  if (regCell && !G.paid && Math.hypot(p.x - regCell[0] - .5, p.z - regCell[1] - .5) < 1.3)
+    return G.list.every(i => i.got) ? { type: 'pay', label: '会計する' } : { type: 'none', label: 'まだメモの物がそろっていない' };
+  return null;
+}
+function doAction() {
+  const a = nearAction(); if (!a) return;
+  if (a.type === 'take') { a.it.got = true; toast(`${a.it.name}をカゴに入れた`); renderMemo(); }
+  else if (a.type === 'pay') { G.paid = true; EXITS[G.exitName].cells.forEach(([x, y]) => openCells.add(x + ',' + y)); toast('ピッ……会計が終わった。緑の誘導灯の出口へ'); renderMemo(); }
+}
+function win() {
+  G.state = 'win'; const t = (performance.now() - G.startTime) / 1000;
+  $('wintime').textContent = `かかった時間 ${Math.floor(t / 60)}分${Math.floor(t % 60)}秒`; $('win').style.display = 'flex';
+  if (document.pointerLockElement) document.exitPointerLock();
+}
+function updateGoal() {
+  const a = nearAction();
+  $('prompt').style.display = a ? 'block' : 'none';
+  if (a) $('prompt').textContent = a.type === 'none' ? a.label : (touch ? '' : 'E：') + a.label;
+  $('act').style.display = touch && a && a.type !== 'none' ? 'flex' : 'none';
+  if (a && a.type !== 'none') $('act').textContent = a.type === 'pay' ? '会計' : '取る';
+  if (G.state === 'play' && G.paid && EXITS[G.exitName].cells.some(([x, y]) => x === Math.floor(p.x) && y === Math.floor(p.z))) win();
+}
+addEventListener('keydown', e => { if (e.code === 'KeyE' || e.code === 'Space') doAction(); });
+$('act').addEventListener('pointerdown', e => { e.stopPropagation(); doAction(); });
+$('win').addEventListener('click', retry);
+
+export { MONSTER_KIND, onCatch, catCells, regCell, newList, renderMemo, toast, nearAction, doAction, win, updateGoal };

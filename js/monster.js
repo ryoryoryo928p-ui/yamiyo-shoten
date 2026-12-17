@@ -1,0 +1,100 @@
+// 怪異：見つめている間は動かない。見ていないと、床をたどって近づいてくる
+import * as THREE from '../vendor/three.module.js';
+import { PALETTE, MONSTER } from './sprites.js';
+import { $, map, W, D, tiles, isSolid, SB, inBox, sightHeight } from './map.js';
+import { scene, camera } from './scene.js';
+import { G, p, mon } from './state.js';
+import { showStart } from './player.js';
+import { onCatch } from './shop.js';
+
+// ---------- monster: 見つめている間は動かない ----------
+function artTex(rows) {
+  const c = document.createElement('canvas'); c.width = rows[0].length; c.height = rows.length;
+  const g = c.getContext('2d');
+  rows.forEach((row, y) => [...row].forEach((ch, x) => { if (ch === '.') return; g.fillStyle = PALETTE[ch]; g.fillRect(x, y, 1, 1); }));
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.magFilter = t.minFilter = THREE.NearestFilter; t.generateMipmaps = false;
+  return t;
+}
+const texFar = artTex(MONSTER.far), texNear = artTex(MONSTER.near);
+const mMat = new THREE.MeshLambertMaterial({ map: texFar, emissiveMap: texFar, emissive: 0xffffff, emissiveIntensity: 0.3, transparent: true, alphaTest: 0.5 });
+const mMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.85, 1.9), mMat);
+scene.add(mMesh);
+const dist = new Int16Array(W * D);
+let distFor = -1;
+const walkable = (x, y) => x >= 0 && y >= 0 && x < W && y < D && !isSolid(x, y);
+function bfs(cx, cy) {
+  dist.fill(-1); const q = [cx + cy * W]; dist[q[0]] = 0;
+  for (let i = 0; i < q.length; i++) {
+    const c = q[i], x = c % W, y = (c / W) | 0;
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const nx = x + dx, ny = y + dy;
+      if (walkable(nx, ny) && dist[nx + ny * W] < 0) { dist[nx + ny * W] = dist[c] + 1; q.push(nx + ny * W); }
+    }
+  }
+  distFor = cx + cy * W;
+}
+function spawnMonster() {
+  // やるたびにランダム。「怪異の出現」の目印があればその中から、なければスタートから遠い床（歩いて25〜80マス）から選ぶ
+  const marks = map.marks.filter(m => m.kind === 'monster');
+  bfs(Math.floor(p.x), Math.floor(p.z));
+  const pick = a => a[Math.floor(Math.random() * a.length)];
+  let cand = marks.filter(m => dist[m.x + m.y * W] >= 12).map(m => [m.x, m.y]);
+  if (!cand.length) {
+    for (let y = 0; y < D; y++) for (let x = 0; x < W; x++) {
+      const d = dist[x + y * W]; if (d >= 25 && d <= 80 && tiles[y][x] === '_') cand.push([x, y]);
+    }
+  }
+  if (!cand.length) for (let y = 0; y < D; y++) for (let x = 0; x < W; x++) if (dist[x + y * W] >= 10 && tiles[y][x] === '_') cand.push([x, y]);
+  const c = pick(cand);
+  if (c) { mon.x = c[0] + .5; mon.z = c[1] + .5; }
+  distFor = -1;
+}
+function hasLOS(ax, az, bx, bz) {
+  const n = Math.ceil(Math.hypot(bx - ax, bz - az) / 0.1);
+  for (let i = 1; i < n; i++) {
+    const t = i / n, x = ax + (bx - ax) * t, z = az + (bz - az) * t, gx = Math.floor(x), gz = Math.floor(z);
+    if (sightHeight(gx, gz) < 1.5) continue;
+    const b = SB[gx + ',' + gz];
+    if (!b || inBox(b, x, z)) return false;
+  }
+  return true;
+}
+const frustum = new THREE.Frustum(), pm = new THREE.Matrix4(), tmp = new THREE.Vector3();
+function isWatched() {
+  camera.updateMatrixWorld(); pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); frustum.setFromProjectionMatrix(pm);
+  const seen = [0.2, 0.95, 1.7].some(y => frustum.containsPoint(tmp.set(mon.x, y, mon.z)));
+  return seen && hasLOS(p.x, p.z, mon.x, mon.z);
+}
+function updateMonster(dt) {
+  mon.watched = isWatched();
+  const d = Math.hypot(p.x - mon.x, p.z - mon.z);
+  if (!mon.watched && G.state === 'play') {
+    let tx = p.x, tz = p.z;
+    const mc = Math.floor(mon.x) + Math.floor(mon.z) * W, pcx = Math.floor(p.x), pcy = Math.floor(p.z);
+    if (distFor !== pcx + pcy * W) bfs(pcx, pcy);
+    if (mc !== distFor) {
+      const mx = Math.floor(mon.x), my = Math.floor(mon.z), cur = dist[mc];
+      let found = false;
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const nx = mx + dx, ny = my + dy;
+        if (nx >= 0 && ny >= 0 && nx < W && ny < D && dist[nx + ny * W] >= 0 && dist[nx + ny * W] === cur - 1) { tx = nx + .5; tz = ny + .5; found = true; break; }
+      }
+      if (!found) { tx = mon.x; tz = mon.z; }
+    }
+    const l = Math.hypot(tx - mon.x, tz - mon.z);
+    if (l > 0.001) { const st = Math.min(l, mon.speed * dt); mon.x += (tx - mon.x) / l * st; mon.z += (tz - mon.z) / l * st; }
+  }
+  mMesh.position.set(mon.x, 0.95, mon.z);
+  mMesh.rotation.y = Math.atan2(p.x - mon.x, p.z - mon.z);
+  const tx = d < 3.5 ? texNear : texFar;
+  if (mMat.map !== tx) { mMat.map = mMat.emissiveMap = tx; mMat.needsUpdate = true; }
+  if (G.state === 'play' && d < 0.75) onCatch();
+}
+function caught() {
+  G.state = 'caught'; $('over').style.display = 'flex';
+  if (document.pointerLockElement) document.exitPointerLock();
+}
+function retry() { showStart(); }  // やり直しは開始画面から（入る扉を選び直す）
+$('over').addEventListener('click', retry);
+
+export { mMesh, spawnMonster, updateMonster, caught, retry };

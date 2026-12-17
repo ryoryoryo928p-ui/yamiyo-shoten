@@ -1,0 +1,72 @@
+// 操作：キーボード、マウス、タッチ、歩く、開始画面と、選んだ扉から入る
+import { $, leftUnlocked, EXITS, openCells, entranceSpot, blockedAt } from './map.js';
+import { canvas } from './scene.js';
+import { setExitSigns, setSeal } from './doors.js';
+import { G, p } from './state.js';
+import { mMesh, spawnMonster } from './monster.js';
+import { newList } from './shop.js';
+
+// ---------- player ----------
+const keys = {};
+function setMonster(v) { G.monsterOn = v; mMesh.visible = v; $('mon').textContent = v ? '👻 ON' : '👻 OFF'; }
+addEventListener('keydown', e => { keys[e.code] = true; if (e.code === 'KeyF') { G.flashOn = !G.flashOn; } if (e.code === 'KeyM') setMonster(!G.monsterOn); });
+addEventListener('keyup', e => { keys[e.code] = false; });
+const stick = { x: 0, y: 0 };
+function move(dx, dz) {
+  if (!blockedAt(p.x + dx, p.z)) p.x += dx;
+  if (!blockedAt(p.x, p.z + dz)) p.z += dz;
+}
+
+// ---------- input ----------
+const touch = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
+if (touch) document.body.classList.add('touch');
+function look(dx, dy, s) { p.yaw -= dx * s; p.pitch = Math.max(-1.2, Math.min(1.2, p.pitch - dy * s)); }
+let locked = false;
+document.addEventListener('pointerlockchange', () => { locked = document.pointerLockElement === canvas; });
+addEventListener('mousemove', e => { if (locked) look(e.movementX, e.movementY, 0.0024); else if (e.buttons === 1 && !touch) look(e.movementX, e.movementY, 0.0035); });
+// 開始画面で選んだ出入口から入る。出口は毎回ランダム（右・搬入口、解放済みなら左も）。入った扉が出口になることもある
+function begin(name) {
+  if (name === 'left' && !leftUnlocked) return;
+  G.startName = name;
+  const cand = ['right', 'dock', ...(leftUnlocked ? ['left'] : [])].filter(n => EXITS[n]);
+  G.exitName = cand[Math.floor(Math.random() * cand.length)];
+  openCells.clear(); setExitSigns(G.exitName);
+  setSeal(!(leftUnlocked && (G.startName === 'left' || G.exitName === 'left')));
+  Object.assign(p, entranceSpot(name), { pitch: 0 });
+  setMonster(!G.tourMode); spawnMonster(); newList();
+  G.state = 'play'; G.startTime = performance.now();
+  $('start').style.display = 'none'; $('over').style.display = 'none'; $('win').style.display = 'none';
+  $('memo').style.display = 'block';
+  if (!touch) { try { const r = canvas.requestPointerLock(); if (r && r.catch) r.catch(() => {}); } catch (e) {} }
+}
+function showStart() {
+  G.state = 'wait'; $('over').style.display = 'none'; $('win').style.display = 'none'; $('memo').style.display = 'none';
+  $('start').style.display = 'flex';
+  if (document.pointerLockElement) document.exitPointerLock();
+}
+$('goR').addEventListener('click', e => { e.stopPropagation(); begin('right'); });
+$('goL').addEventListener('click', e => { e.stopPropagation(); begin('left'); });
+if (!leftUnlocked) $('goL').classList.add('lock');
+canvas.addEventListener('click', () => { if (!touch && $('start').style.display === 'none' && !locked) { try { canvas.requestPointerLock(); } catch (e) {} } });
+$('fl').addEventListener('pointerdown', e => { e.stopPropagation(); G.flashOn = !G.flashOn; });
+$('mon').addEventListener('pointerdown', e => { e.stopPropagation(); setMonster(!G.monsterOn); });
+$('tour').addEventListener('click', e => { e.stopPropagation(); G.tourMode = !G.tourMode; $('tour').classList.toggle('on', G.tourMode); $('tour').textContent = '見学モード（怪異なし）：' + (G.tourMode ? 'ON' : 'OFF'); });
+$('how').textContent = touch ? '左をなぞって移動、右をなぞって見回し、右上の🔦で懐中電灯' : 'WASD / 矢印キーで移動、マウスで見回し（ドラッグでも可）、Shiftで走る、Fで懐中電灯、Escでカーソル解除';
+$('goR').textContent = '右の出入口から入る';
+$('goL').innerHTML = leftUnlocked ? '左の出入口（旧出入口）から入る' : '🔒 左の出入口（旧出入口）<small>旧出入口の鍵を手に入れると選べる</small>';
+// touch zones
+const sk = $('stick'), kb = $('knob');
+let sid = null, sx = 0, sy = 0, lid = null, lx = 0, ly = 0;
+$('zl').addEventListener('pointerdown', e => { sid = e.pointerId; sx = e.clientX; sy = e.clientY; e.target.setPointerCapture(sid); sk.style.display = 'block'; sk.style.left = sx + 'px'; sk.style.top = sy + 'px'; });
+$('zl').addEventListener('pointermove', e => {
+  if (e.pointerId !== sid) return; let dx = e.clientX - sx, dy = e.clientY - sy; const l = Math.hypot(dx, dy), m = 45;
+  if (l > m) { dx *= m / l; dy *= m / l; } stick.x = dx / m; stick.y = dy / m; kb.style.left = (30 + dx) + 'px'; kb.style.top = (30 + dy) + 'px';
+});
+const endS = e => { if (e.pointerId !== sid) return; sid = null; stick.x = stick.y = 0; sk.style.display = 'none'; kb.style.left = kb.style.top = '30px'; };
+$('zl').addEventListener('pointerup', endS); $('zl').addEventListener('pointercancel', endS);
+$('zr').addEventListener('pointerdown', e => { lid = e.pointerId; lx = e.clientX; ly = e.clientY; e.target.setPointerCapture(lid); });
+$('zr').addEventListener('pointermove', e => { if (e.pointerId !== lid) return; look(e.clientX - lx, e.clientY - ly, 0.0055); lx = e.clientX; ly = e.clientY; });
+const endL = e => { if (e.pointerId === lid) lid = null; };
+$('zr').addEventListener('pointerup', endL); $('zr').addEventListener('pointercancel', endL);
+
+export { keys, stick, touch, move, begin, showStart, setMonster };

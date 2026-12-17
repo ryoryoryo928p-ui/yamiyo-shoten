@@ -1,0 +1,14 @@
+// 遊んでいる間に変わる値（いくつかのファイルから読み書きするので、ここにまとめる）
+import { findSpot } from './map.js';
+
+const HP_MAX = 3, SAFE_SEC = 3;
+// state：wait → play → caught / win。hp と safeT（捕まらない残り時間、ゲーム内の秒）、list（買い物メモ）、paid（会計済み）
+export const G = {
+  state: 'wait', flashOn: true, running: false, monsterOn: true,
+  startName: 'right', exitName: 'right', tourMode: false,
+  hp: HP_MAX, safeT: 0, list: [], paid: false, startTime: 0,
+};
+const p = Object.assign(findSpot(), { pitch: 0, bob: 0 });
+const mon = { x: 0, z: 0, watched: false, speed: 2.4 };
+
+export { HP_MAX, SAFE_SEC, p, mon };

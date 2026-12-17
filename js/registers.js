@@ -1,0 +1,120 @@
+// レジのまわり：セルフレジと有人レジ、サッカー台、天井の番号札、レジ台
+import * as THREE from '../vendor/three.module.js';
+import { H, tileAt, isSolid, sackerBack } from './map.js';
+import { scene } from './scene.js';
+import { unit, regCells, deskCells, sackerCells } from './store.js';
+
+// ---------- registers: セルフレジ（白い本体・画面・読み取り台）。R=電源が入っている、4=電源が切れている ----------
+if (regCells.length) {
+  const isReg = (x, y) => { const c = tileAt(x, y); return c === 'R' || c === '4' || c === 'r'; };
+  const white = new THREE.MeshLambertMaterial({ color: 0xe3e6ec }), grey = new THREE.MeshLambertMaterial({ color: 0x8d93a0 }), dark = new THREE.MeshLambertMaterial({ color: 0x2a2e37 });
+  const scrOn = new THREE.MeshBasicMaterial({ color: 0xa9e2ff }), scrOff = new THREE.MeshLambertMaterial({ color: 0x050609, emissive: 0x04050a });
+  const ledOn = new THREE.MeshBasicMaterial({ color: 0x5dff8a }), basketMat = new THREE.MeshLambertMaterial({ color: 0xc0392b });
+  const part = (g, w, h, d, mat, x, y, z, rz = 0) => { const m = new THREE.Mesh(unit, mat); m.scale.set(w, h, d); m.position.set(x, y, z); m.rotation.z = rz; g.add(m); return m; };
+  for (const [x, y, t] of regCells) {
+    const g = new THREE.Group(); g.position.set(x + .5, 0, y + .5);
+    // 向き：背中合わせの相手がいたら反対側が正面。いなければ通れる側
+    const dirs = [[1, 0, 0], [-1, 0, Math.PI], [0, 1, -Math.PI / 2], [0, -1, Math.PI / 2]];
+    let ang = 0;
+    const partner = dirs.find(([dx, dy]) => isReg(x + dx, y + dy));
+    if (partner) { const [dx, dy] = partner; ang = dirs.find(([a, b]) => a === -dx && b === -dy)[2]; }
+    else { const open = dirs.find(([dx, dy]) => !isSolid(x + dx, y + dy)); if (open) ang = open[2]; }
+    g.rotation.y = ang;
+    if (t === 'r') {                                              // 有人レジ（ふつうのレジ）
+      part(g, 0.7, 0.92, 0.86, white, -0.1, 0.46, 0);             // レジ台
+      part(g, 0.72, 0.04, 0.88, grey, -0.1, 0.94, 0);             // 天板
+      part(g, 0.3, 0.1, 0.34, dark, 0.12, 1.0, 0.18);             // ドロア・スキャナー
+      part(g, 0.08, 0.34, 0.08, grey, -0.3, 1.14, -0.05);         // モニターの支柱
+      part(g, 0.05, 0.3, 0.42, dark, -0.3, 1.4, -0.05, 0.25);     // 店員側のモニター
+      part(g, 0.04, 0.2, 0.3, scrOff, -0.275, 1.4, -0.05, 0.25);  // お客側の小さい表示（消えている）
+      part(g, 0.1, 0.06, 0.2, dark, 0.2, 1.0, -0.26);             // カード読み取り機
+      scene.add(g); continue;
+    }
+    const on = t === 'R';                                         // セルフレジ（縦長の本体、胸の高さに大きい画面）
+    part(g, 0.44, 1.12, 0.68, white, -0.24, 0.56, 0);             // 本体
+    part(g, 0.02, 0.5, 0.5, grey, -0.01, 0.66, 0);                // 前面パネル
+    part(g, 0.02, 0.05, 0.22, dark, 0.005, 0.78, -0.1);           // お札の口
+    part(g, 0.02, 0.07, 0.1, dark, 0.005, 0.6, -0.15);            // 小銭の口
+    part(g, 0.02, 0.03, 0.18, dark, 0.005, 0.5, 0.12);            // レシートの口
+    part(g, 0.34, 0.05, 0.6, grey, 0.14, 0.9, 0);                 // 読み取り台
+    part(g, 0.22, 0.012, 0.26, dark, 0.14, 0.93, 0);              // スキャナーの窓
+    part(g, 0.04, 0.24, 0.34, dark, -0.02, 1.02, 0);              // 縦のスキャナー
+    part(g, 0.06, 0.6, 0.66, white, -0.1, 1.45, 0, 0.32);         // 画面のふち
+    part(g, 0.04, 0.5, 0.56, on ? scrOn : scrOff, -0.075, 1.45, 0, 0.32); // 画面
+    part(g, 0.14, 0.1, 0.16, dark, 0.1, 1.02, 0.3);               // カード読み取り機
+    part(g, 0.04, 0.5, 0.04, grey, -0.4, 1.37, 0.3);              // ランプの柱
+    if (on) {
+      part(g, 0.09, 0.09, 0.09, ledOn, -0.4, 1.66, 0.3);          // 緑のランプ
+      part(g, 0.26, 0.13, 0.36, basketMat, 0.16, 0.99, -0.12);    // 台の上のカゴ
+      const l = new THREE.PointLight(0x9fdcff, 4.5, 9, 2); l.position.set(0.5, 1.5, 0); g.add(l);
+    } else part(g, 0.09, 0.09, 0.09, dark, -0.4, 1.66, 0.3);
+    scene.add(g);
+  }
+}
+
+// ---------- サッカー台（壁ぞいの袋詰め台）：白い台、奥に低い板、ロール袋 ----------
+if (sackerCells.length) {
+  const white = new THREE.MeshLambertMaterial({ color: 0xe6e8ee }), grey = new THREE.MeshLambertMaterial({ color: 0x8d93a0 }), dark = new THREE.MeshLambertMaterial({ color: 0x3a3f4a });
+  const roll = new THREE.MeshLambertMaterial({ color: 0xd8dfd0 }), basketMat = new THREE.MeshLambertMaterial({ color: 0xc0392b });
+  const part = (g, w, h, d, mat, x, y, z) => { const m = new THREE.Mesh(unit, mat); m.scale.set(w, h, d); m.position.set(x, y, z); g.add(m); return m; };
+  for (const [x, y] of sackerCells) {
+    const [dx, dy] = sackerBack(x, y);
+    const g = new THREE.Group(); g.position.set(x + .5, 0, y + .5);
+    g.rotation.y = Math.atan2(-dx, -dy);                          // 手前(+z)が通路、奥(-z)が壁
+    part(g, 1.0, 0.82, 0.56, white, 0, 0.41, -0.2);               // 台
+    part(g, 1.0, 0.04, 0.6, grey, 0, 0.84, -0.2);                 // 天板
+    part(g, 1.0, 0.36, 0.04, white, 0, 1.04, -0.48);              // 奥の板
+    part(g, 0.03, 0.2, 0.14, dark, 0.3, 1.1, -0.42);              // ロール袋の金具
+    const rl = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.2, 8), roll);
+    rl.rotation.z = Math.PI / 2; rl.position.set(0.2, 1.12, -0.36); g.add(rl);  // ロール袋
+    if ((x * 7 + y * 3) % 3 === 0) part(g, 0.34, 0.13, 0.26, basketMat, -0.2, 0.93, -0.15); // 置きっぱなしのカゴ
+    scene.add(g);
+  }
+}
+
+// ---------- 天井から吊るした番号札（R1, R2…、セルフレジは「セルフ」） ----------
+if (regCells.length) {
+  const sorted = [...regCells].sort((p, q) => p[0] - q[0] || p[1] - q[1]);
+  const poleMat = new THREE.MeshLambertMaterial({ color: 0x555a63 });
+  sorted.forEach(([x, y, t], i) => {
+    const cv = document.createElement('canvas'); cv.width = 128; cv.height = 80;
+    const c = cv.getContext('2d');
+    c.fillStyle = '#1d2027'; c.beginPath(); c.roundRect(4, 4, 120, 72, 30); c.fill();
+    c.strokeStyle = '#e8e8e8'; c.lineWidth = 3; c.stroke();
+    c.fillStyle = '#f2f2f2'; c.font = 'bold 40px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.fillText('R' + (i + 1), 64, 34);
+    c.font = 'bold 15px sans-serif'; c.fillStyle = t === 'R' ? '#6dff9a' : t === 'r' ? '#bbb' : '#8fd3ff';
+    c.fillText(t === 'r' ? 'レジ' : t === 'R' ? 'セルフ 利用可' : 'セルフ', 64, 62);
+    const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
+    const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, color: t === 'R' ? 0xffffff : 0x9a9a9a });
+    for (const r of [0, Math.PI]) {                                // 両面（裏返しの文字にならないよう2枚）
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.39), mat);
+      m.position.set(x + .5 + (r ? -0.001 : 0.001) * 0, 2.35, y + .5 + (r ? -0.012 : 0.012)); m.rotation.y = r; scene.add(m);
+    }
+    for (const dx of [-0.22, 0.22]) { const w = new THREE.Mesh(unit, poleMat); w.scale.set(0.015, H - 2.55, 0.015); w.position.set(x + .5 + dx, (H + 2.55) / 2, y + .5); scene.add(w); }
+  });
+}
+
+// ---------- レジ台: 有人レジの手前＝商品を置くベルト、それ以外＝袋詰め台 ----------
+if (deskCells.length) {
+  const white = new THREE.MeshLambertMaterial({ color: 0xe3e6ec }), grey = new THREE.MeshLambertMaterial({ color: 0x8d93a0 }), dark = new THREE.MeshLambertMaterial({ color: 0x2a2e37 });
+  const belt = new THREE.MeshLambertMaterial({ color: 0x3a3f4a }), basketMat = new THREE.MeshLambertMaterial({ color: 0xc0392b }), bag = new THREE.MeshLambertMaterial({ color: 0xcfd6c8 });
+  const part = (g, w, h, d, mat, x, y, z) => { const m = new THREE.Mesh(unit, mat); m.scale.set(w, h, d); m.position.set(x, y, z); g.add(m); return m; };
+  for (const [x, y] of deskCells) {
+    const g = new THREE.Group(); g.position.set(x + .5, 0, y + .5);
+    const isBelt = tileAt(x, y + 1) === 'r';
+    part(g, 0.88, 0.86, 0.9, white, 0, 0.43, 0);                  // 台の本体
+    if (isBelt) {
+      part(g, 0.7, 0.03, 0.9, belt, 0, 0.88, 0);                  // ベルト
+      for (let i = 0; i < 5; i++) part(g, 0.7, 0.012, 0.03, grey, 0, 0.9, -0.36 + i * 0.18); // ベルトの筋
+      part(g, 0.09, 0.05, 0.92, grey, -0.4, 0.9, 0); part(g, 0.09, 0.05, 0.92, grey, 0.4, 0.9, 0); // 縁
+      part(g, 0.34, 0.12, 0.26, basketMat, 0, 1.0, -0.15);        // お客のカゴ
+    } else {
+      part(g, 0.9, 0.04, 0.92, grey, 0, 0.88, 0);                 // 天板
+      part(g, 0.06, 0.34, 0.06, grey, 0.3, 1.07, 0.3);            // レジ袋スタンド
+      part(g, 0.16, 0.2, 0.05, bag, 0.3, 1.1, 0.3);               // 袋
+      part(g, 0.3, 0.1, 0.24, basketMat, -0.12, 0.97, -0.1);      // 置かれたカゴ
+    }
+    scene.add(g);
+  }
+}

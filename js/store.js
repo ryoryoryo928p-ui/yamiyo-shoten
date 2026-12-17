@@ -1,0 +1,124 @@
+// 店の床と壁：床の模様、天井、マスごとの箱（ブロック）、壁と貼り紙。売り場やレジで使うマスの一覧もここで集める
+import * as THREE from '../vendor/three.module.js';
+import { H, SHELF, FLOOR_COL, rnd, W, D, tiles, blocked, tileAt, isSolid, heightOf } from './map.js';
+import { scene } from './scene.js';
+
+// ---------- floor (pixel texture) ----------
+{
+  const S = 16, c = document.createElement('canvas');
+  c.width = W * S; c.height = D * S;
+  const g = c.getContext('2d');
+  g.fillStyle = '#000'; g.fillRect(0, 0, c.width, c.height);
+  for (let y = 0; y < D; y++) for (let x = 0; x < W; x++) {
+    const t = tiles[y][x];
+    if (t === '.') continue;
+    if (t === '_') {
+      // 白っぽいタイル：1マスを2×2枚のタイルにして、目地を入れる
+      g.fillStyle = '#7d8391'; g.fillRect(x * S, y * S, S, S);
+      for (let ty = 0; ty < 2; ty++) for (let tx = 0; tx < 2; tx++) {
+        const v = 182 + Math.floor(rnd(x * 2 + tx, y * 2 + ty) * 22);
+        g.fillStyle = `rgb(${v},${v + 3},${v + 10})`;
+        g.fillRect(x * S + tx * 8 + 1, y * S + ty * 8 + 1, 7, 7);
+      }
+      continue;
+    }
+    g.fillStyle = FLOOR_COL[t] || FLOOR_COL._;
+    g.fillRect(x * S, y * S, S, S);
+    g.strokeStyle = '#0003'; g.strokeRect(x * S + .5, y * S + .5, S - 1, S - 1);
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace; tex.magFilter = THREE.NearestFilter; tex.minFilter = THREE.LinearFilter; tex.generateMipmaps = false;
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(W, D), new THREE.MeshLambertMaterial({ map: tex }));
+  floor.rotation.x = -Math.PI / 2; floor.position.set(W / 2, 0, D / 2);
+  scene.add(floor);
+  const ceil = new THREE.Mesh(new THREE.PlaneGeometry(W, D), new THREE.MeshLambertMaterial({ color: 0x1b1d24 }));
+  ceil.rotation.x = Math.PI / 2; ceil.position.set(W / 2, H, D / 2);
+  scene.add(ceil);
+}
+
+// ---------- blocks ----------
+function stripeMat() {
+  const c = document.createElement('canvas'); c.width = c.height = 32;
+  const g = c.getContext('2d'); g.fillStyle = '#d4a017'; g.fillRect(0, 0, 32, 32); g.fillStyle = '#151515';
+  for (let i = -2; i < 4; i++) { g.beginPath(); g.moveTo(i * 16, 32); g.lineTo(i * 16 + 8, 32); g.lineTo(i * 16 + 40, 0); g.lineTo(i * 16 + 32, 0); g.fill(); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.magFilter = THREE.NearestFilter; t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  return new THREE.MeshLambertMaterial({ map: t });
+}
+const boxes = []; // {x,y,h,w,d,color,yoff}
+const wallCells = [], shelfCells = [], bakeryCells = [], regCells = [], deskCells = [], sackerCells = [], swingCells = [], slideCells = [];
+const stripe = stripeMat(), stripedMeshes = [];
+const unit = new THREE.BoxGeometry(1, 1, 1);
+for (let y = 0; y < D; y++) for (let x = 0; x < W; x++) {
+  const t = tiles[y][x], blk = blocked.has(x + ',' + y);
+  const add = (h, color, o = {}) => boxes.push({ x, y, h, color, w: o.w || 0.98, d: o.d || 0.98, yo: o.yo || 0 });
+  if (t === '#') wallCells.push([x, y]);
+  else if (SHELF.includes(t)) shelfCells.push([x, y, t]);
+  else if (t === 'q') bakeryCells.push([x, y]);
+  else if (t === 'R' || t === '4' || t === 'r') regCells.push([x, y, t]);
+  else if (t === 'S') deskCells.push([x, y]);
+  else if (t === 'Y') sackerCells.push([x, y]);
+  else if (t === 'H') add(H, 0x7e8798, { w: 1, d: 1 });
+  else if (t === 'K') { swingCells.push([x, y, true]); add(0.7, 0x6b6f78, { yo: 2.3, w: 1, d: 1 }); }
+  else if (t === '1') add(heightOf(x, y, 0.8), 0x5a3d8a);
+  else if (t === '2') add(heightOf(x, y, 1.0), 0x3d5a8a);
+  else if (t === '3') add(heightOf(x, y, 2.2), 0x8a3d6a);
+  else if (t === 'X') { const m = new THREE.Mesh(unit, stripe); m.scale.set(0.98, 1.0, 0.5); m.position.set(x + .5, .5, y + .5); scene.add(m); }
+  else if (t === 'N') { const m = new THREE.Mesh(unit, stripe); m.scale.set(1, 0.25, 0.1); m.position.set(x + .5, 1.0, y + .5); scene.add(m); }
+  else if (t === 'P' || t === 'D') {
+    // 従業員用の出入口（トイレ以外の通れるドア）はスイングドア
+    const toilet = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => tileAt(x + dx, y + dy) === 'T');
+    if (t === 'P' && toilet) slideCells.push([x, y, blk]);          // トイレは引き戸
+    else if (t === 'P' && !blk) swingCells.push([x, y, false]);
+    add(0.7, t === 'P' ? 0x6b4a2a : 0x4d525c, { yo: 2.3, w: 1, d: 1 });
+  }
+  else if (t === 'L') add(0.7, 0x4d525c, { yo: 2.3, w: 1, d: 1 });
+  if (blk && (t === 'D' || (t === 'P' && !slideCells.some(q => q[0] === x && q[1] === y)))) add(2.3, 0x8b2e2e, { w: 0.9, d: 0.2 });
+}
+{
+  const mesh = new THREE.InstancedMesh(unit, new THREE.MeshLambertMaterial(), boxes.length);
+  const m = new THREE.Matrix4(), col = new THREE.Color();
+  boxes.forEach((b, i) => {
+    m.compose(new THREE.Vector3(b.x + .5, b.yo + b.h / 2, b.y + .5), new THREE.Quaternion(), new THREE.Vector3(b.w, b.h, b.d));
+    mesh.setMatrixAt(i, m); mesh.setColorAt(i, col.set(b.color));
+  });
+  scene.add(mesh);
+}
+
+// ---------- walls: 白い壁に下だけ色の帯 + レジ側の貼り紙 ----------
+{
+  const c = document.createElement('canvas'); c.width = 16; c.height = 48; const g = c.getContext('2d');
+  g.fillStyle = '#c9ccd3'; g.fillRect(0, 0, 16, 48);
+  for (let i = 0; i < 18; i++) { g.fillStyle = 'rgba(110,115,130,0.07)'; g.fillRect(Math.floor(rnd(i, 1) * 16), Math.floor(rnd(i, 2) * 30), 1, 1 + Math.floor(rnd(i, 3) * 3)); }
+  g.fillStyle = '#2c4c52'; g.fillRect(0, 31, 16, 1);
+  g.fillStyle = '#3f6b73'; g.fillRect(0, 32, 16, 16);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.magFilter = THREE.NearestFilter; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter;
+  const mesh = new THREE.InstancedMesh(unit, new THREE.MeshLambertMaterial({ map: t }), wallCells.length), m = new THREE.Matrix4();
+  wallCells.forEach(([x, y], i) => { const h = heightOf(x, y, H); m.compose(new THREE.Vector3(x + .5, h / 2, y + .5), new THREE.Quaternion(), new THREE.Vector3(1, h, 1)); mesh.setMatrixAt(i, m); });
+  scene.add(mesh);
+  // 貼り紙（レジ側＝南寄りの壁に、場所から決まる位置で）
+  const posters = [
+    ['特売', '#c8302c', '#fff', '本日限り'], ['深夜営業', '#1d3f78', '#fff', '24時間'], ['防犯カメラ', '#e8e4d0', '#222', '作動中'],
+    ['お静かに', '#e8e4d0', '#222', ''], ['迷子の', '#f1d84a', '#222', 'お知らせ'], ['レジ混雑', '#e8e4d0', '#b22', 'します']];
+  const ptex = posters.map(([a, bg, fg, b]) => {
+    const pc = document.createElement('canvas'); pc.width = 44; pc.height = 60; const q = pc.getContext('2d');
+    q.fillStyle = bg; q.fillRect(0, 0, 44, 60); q.fillStyle = fg; q.textAlign = 'center'; q.textBaseline = 'middle';
+    q.font = 'bold 14px sans-serif'; q.fillText(a, 22, 24, 38);
+    q.font = 'bold 9px sans-serif'; q.fillText(b, 22, 42, 38); q.strokeStyle = fg + '88'; q.strokeRect(2.5, 2.5, 39, 55);
+    const tx = new THREE.CanvasTexture(pc); tx.colorSpace = THREE.SRGBColorSpace; tx.magFilter = tx.minFilter = THREE.NearestFilter; tx.generateMipmaps = false;
+    return new THREE.MeshLambertMaterial({ map: tx });
+  });
+  const pg = new THREE.PlaneGeometry(0.5, 0.68);
+  const faces = [[0, -1, Math.PI], [0, 1, 0], [-1, 0, -Math.PI / 2], [1, 0, Math.PI / 2]];
+  for (const [x, y] of wallCells) {
+    if (y < 20) continue;
+    faces.forEach(([dx, dy, rot], k) => {
+      const nx = x + dx, ny = y + dy;
+      if (nx < 0 || ny < 0 || nx >= W || ny >= D || isSolid(nx, ny) || rnd(x * 4 + k, y) > 0.3) return;
+      const pm = new THREE.Mesh(pg, ptex[Math.floor(rnd(y, x * 4 + k) * ptex.length)]);
+      pm.position.set(x + .5 + dx * 0.51, 1.5 + (rnd(x, y + k) - 0.5) * 0.3, y + .5 + dy * 0.51);
+      pm.rotation.set(0, rot, (rnd(x + k, y * 3) - 0.5) * 0.12); scene.add(pm);
+    });
+  }
+}
+
+export { unit, stripe, wallCells, shelfCells, bakeryCells, regCells, deskCells, sackerCells, swingCells, slideCells };

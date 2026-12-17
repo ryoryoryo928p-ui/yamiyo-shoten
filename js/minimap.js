@@ -1,0 +1,23 @@
+// ミニマップ（左上）
+import { SHELF, SOLID, SHELF_COL, FLOOR_COL, $, W, D, tiles, blocked } from './map.js';
+import { p } from './state.js';
+
+// ---------- minimap ----------
+const mini = $('mini'), MS = 3;
+mini.width = W * MS; mini.height = D * MS;
+const base = document.createElement('canvas'); base.width = mini.width; base.height = mini.height;
+{
+  const g = base.getContext('2d');
+  for (let y = 0; y < D; y++) for (let x = 0; x < W; x++) {
+    const t = tiles[y][x]; if (t === '.') continue;
+    g.fillStyle = blocked.has(x + ',' + y) ? '#a33' : t === '#' ? '#778' : SHELF.includes(t) ? '#' + SHELF_COL[t].toString(16).padStart(6, '0') : t === 'q' ? '#b8742e' : SOLID.has(t) ? '#a86' : (FLOOR_COL[t] || '#333');
+    g.fillRect(x * MS, y * MS, MS, MS);
+  }
+}
+function drawMini() {
+  const g = mini.getContext('2d'); g.drawImage(base, 0, 0);
+  g.fillStyle = '#ff0'; g.beginPath(); g.arc(p.x * MS, p.z * MS, 3, 0, 7); g.fill();
+  g.strokeStyle = '#ff0'; g.beginPath(); g.moveTo(p.x * MS, p.z * MS); g.lineTo(p.x * MS - Math.sin(p.yaw) * 9, p.z * MS - Math.cos(p.yaw) * 9); g.stroke();
+}
+
+export { drawMini };
