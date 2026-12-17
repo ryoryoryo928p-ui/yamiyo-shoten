@@ -18,6 +18,13 @@ const LIST_N = 3;
 const MONSTER_KIND = { name: 'のっぺり', onCatch: 'hurt' };
 function renderHp() { $('hp').textContent = '体力 ' + '♥'.repeat(Math.max(0, G.hp)) + '♡'.repeat(HP_MAX - Math.max(0, G.hp)); }
 function hurtFlash() { const el = $('hurt'); el.style.transition = 'none'; el.style.opacity = 1; requestAnimationFrame(() => { el.style.transition = 'opacity .9s'; el.style.opacity = 0; }); }
+// 怪異ごとのダメージ（カサカサさんなど）。少しの間は続けて受けない
+function hurt(n, msg) {
+  if (G.safeT > 0 || G.state !== 'play') return;
+  G.hp -= n; renderHp();
+  if (G.hp <= 0) return caught();
+  toast(`${msg}……体力が減った`); hurtFlash(); G.safeT = SAFE_SEC;
+}
 function onCatch() {
   if (G.safeT > 0) return;
   const how = MONSTER_KIND.onCatch;
@@ -104,4 +111,4 @@ $('act').addEventListener('pointerdown', e => { e.stopPropagation(); doAction();
 $('memo').addEventListener('pointerdown', e => { e.stopPropagation(); $('memo').classList.toggle('fold'); renderMemo(); });   // スマホ：タップでたたむ／ひらく
 $('win').addEventListener('click', retry);
 
-export { MONSTER_KIND, renderHp, onCatch, catCells, regCell, newList, renderMemo, toast, nearAction, doAction, win, updateGoal };
+export { MONSTER_KIND, renderHp, hurt, onCatch, catCells, regCell, newList, renderMemo, toast, nearAction, doAction, win, updateGoal };
