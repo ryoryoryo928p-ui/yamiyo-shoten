@@ -72,21 +72,22 @@ for (let y = 0; y < D; y++) for (let x = 0; x < W; x++) {
   }
   SB[x + ',' + y] = box;
 }
-// 冷蔵・生鮮（畜産 d・水産 j・農産/青果 h・乳製品 l・飲料 b・お酒 g・卵 k・お惣菜 e）
+// 冷蔵・生鮮（畜産 d・水産 j・農産/青果 h・乳製品 l・飲料 b・お酒 g・卵 k・お惣菜 e）と、冷凍食品 c・パン i
+// 冷凍：壁や棚に背中が付いていればガラス扉の縦型ケース、島なら上が開いた平置きの冷凍庫。パン：壁ぞいは斜めの段の棚、島は木の台に段の棚
 // 壁や棚に背中が付いていれば冷蔵の多段ケース（お惣菜はショーケース、卵は台車）、島なら平台・カゴの台・瓶の棚
 const FRESH = {}; // "x,y" → { kind: 'case'|'deli'|'egg'|'flat'|'basket'|'bottle', front:[fx,fz] }
 for (let y = 0; y < D; y++) for (let x = 0; x < W; x++) {
   const t = tileAt(x, y), key = x + ',' + y, b = SB[key];
-  if (!'djhlbgke'.includes(t) || !b || !isShelfAt(x, y)) continue;
+  if (!'djhlbgkeci'.includes(t) || !b || !isShelfAt(x, y)) continue;
   const offX = b.cx - (x + .5), offZ = b.cz - (y + .5);
   if (Math.abs(offX) > 0.01 || Math.abs(offZ) > 0.01) {         // 背中付き → 多段ケース（奥行き0.8m）
     const bx = Math.sign(offX), bz = Math.sign(offZ), dep = 0.8, o = 0.5 - dep / 2;
     SB[key] = bx ? { cx: x + .5 + bx * o, cz: y + .5, sx: dep, sz: 1.0 } : { cx: x + .5, cz: y + .5 + bz * o, sx: 1.0, sz: dep };
-    FRESH[key] = { kind: t === 'e' ? 'deli' : t === 'k' ? 'egg' : 'case', front: [-bx, -bz] };
+    FRESH[key] = { kind: t === 'e' ? 'deli' : t === 'k' ? 'egg' : t === 'c' ? 'freezer' : t === 'i' ? 'breadwall' : 'case', front: [-bx, -bz] };
   } else {
     const alongX = b.sx >= b.sz;
     SB[key] = { cx: x + .5, cz: y + .5, sx: alongX ? 1.0 : 0.9, sz: alongX ? 0.9 : 1.0 };
-    FRESH[key] = { kind: t === 'h' ? 'basket' : 'gb'.includes(t) ? 'bottle' : t === 'k' ? 'egg' : 'flat', alongX, front: alongX ? [0, 1] : [1, 0] };
+    FRESH[key] = { kind: t === 'h' ? 'basket' : 'gb'.includes(t) ? 'bottle' : t === 'k' ? 'egg' : t === 'c' ? 'chest' : t === 'i' ? 'bread' : 'flat', alongX, front: alongX ? [0, 1] : [1, 0] };
   }
 }
 const inBox = (b, px, pz, pad = 0) => Math.abs(px - b.cx) < b.sx / 2 + pad && Math.abs(pz - b.cz) < b.sz / 2 + pad;
@@ -107,7 +108,7 @@ function sightHeight(x, y) {
   const t = tileAt(x, y);
   if (blocked.has(x + ',' + y) && (t === 'P' || t === 'D')) return 2.3;
   const fk = FRESH[x + ',' + y];
-  if (fk && (fk.kind === 'flat' || fk.kind === 'basket' || fk.kind === 'deli')) return heightOf(x, y, 1.0);   // 平台やカゴの台は低いので向こうが見える
+  if (fk && (fk.kind === 'flat' || fk.kind === 'basket' || fk.kind === 'deli' || fk.kind === 'chest')) return heightOf(x, y, 1.0);   // 平台やカゴの台は低いので向こうが見える
   if (SHELF.includes(t)) return heightOf(x, y, 1.75);
   if (t === '.' || t === 'H' || t === 'K' || t === 'X' || t === 'N') return DEFAULT_H[t];
   if (t === 'D' || t === 'L') return H;

@@ -63,6 +63,7 @@ import { unit, shelfCells, bakeryCells } from './store.js';
     h: [0x6fbf4a, 0x3f8f35, 0xe08a2a, 0xd23a2a, 0x8a4fa8, 0xf0d050], l: [0xf3d34a, 0x8a4fa8, 0x3f6fc9, 0xf4f4f4, 0x4fae5a, 0xe8823a, 0x7fc4e8],
     b: [0x3a7fd1, 0xe84a3a, 0xf2f2f2, 0x4fbf5a, 0xf2c230, 0xf28a2a, 0x2a2a2a], g: [0xe8c34a, 0x3a7fd1, 0xd23a3a, 0xc9c9c9, 0x4fae5a, 0xf0f0f0, 0x8a5a2a],
     e: [0xe8a23a, 0xc9572a, 0xf0d070, 0x6fae4a, 0xf4f4f4, 0xb03a2a, 0x8a4a2a], k: [0xd9a066, 0xc98a50, 0xf0ebe0],
+    c: [0xe8402a, 0xf2c230, 0x2f8fd9, 0x4fbf5a, 0xe86fa8, 0xf4f4f4, 0x7a3fb0, 0xf28a2a], i: [0xf0e0b0, 0xe8c070, 0xd9a040, 0xf4f0e8, 0xc9572a, 0xe8402a, 0xb07030],
   };
   const TRIM = { h: 0x2f7d3a, l: 0xe4e6ea, b: 0x2a5f9e, g: 0x1f5a4a };
   const VEG = [[0xa9d16b, 1.5, 1.2], [0x2f6b2a, 1.1, 1.0], [0xe07a2a, 0.5, 1.6], [0xd23a2a, 0.75, 0.7], [0xc9a06a, 0.8, 0.75], [0x8ec46b, 0.45, 2.2]];
@@ -167,6 +168,81 @@ import { unit, shelfCells, bakeryCells } from './store.js';
           const c = k === 'g' ? [0x4a2a12, 0x1f4a2a, 0xd8e0e0, 0x6a3a1a, 0x2a2a2a][Math.floor(rnd(i + side, x * y + lv) * 5)] : pc(lv * 7 + i + side);
           put(B, -0.4 + i * 0.16, v, py + 0.02 + (tall ? 0.16 : 0.11), 0.08, 0.08, tall ? 0.32 : 0.22, c);
           if (tall) put(B, -0.4 + i * 0.16, v, py + 0.02 + 0.36, 0.03, 0.03, 0.08, c); // 瓶の首
+        }
+      }
+    } else if (f.kind === 'freezer') {
+      // 冷凍の縦型ケース：暗い茶色の台、ガラス扉（1マスに1枚）、白く光る棚に色とりどりの袋、上に売り場の看板
+      const sign = [0x2b3a8a, 0xc8302c, 0xe0a020, 0x2f7d3a][Math.floor(rnd(x * 5, y * 3) * 4)];
+      put(B, 0, 0.04, 1.0, 1.0, 0.08, 2.0, 0x1c1e23);                // 背板
+      put(B, 0, 0.4, 0.17, 1.0, 0.8, 0.34, 0x4a2a26);                // 暗い茶色の台
+      put(B, 0, 0.4, 2.05, 1.0, 0.8, 0.1, 0x2a2d33);                 // 上の枠
+      put(B, 0, 0.79, 2.0, 0.9, 0.02, 0.16, sign);                   // 売り場の看板
+      put(L, 0, 0.4, 1.99, 0.96, 0.05, 0.02, 0xf4fbff);              // 中の照明
+      for (let lv = 0; lv < 5; lv++) {
+        const py = 0.5 + lv * 0.3;
+        put(B, 0, 0.38, py, 0.96, 0.62, 0.02, 0xe8ecef);             // 棚板
+        put(L, 0, 0.7, py - 0.005, 0.94, 0.02, 0.03, 0xf4fbff);      // 棚の手前の白い帯
+        for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) {
+          const h = 0.1 + rnd(x * 7 + i + lv, y * 3 + j) * 0.08, c = pc(lv * 7 + i * 2 + j);
+          put(B, -0.32 + i * 0.32, 0.22 + j * 0.28, py + 0.01 + h / 2, 0.26, 0.2, h, c);
+        }
+      }
+      put(GL, 0, 0.79, 1.18, 0.98, 0.012, 1.7, 0);                   // ガラス扉
+      for (const s of [-1, 1]) put(B, s * 0.485, 0.79, 1.18, 0.03, 0.04, 1.7, 0x2a2d33);   // 扉の縦の枠
+      put(B, 0.4, 0.82, 1.15, 0.02, 0.03, 0.4, 0x9aa0ac);            // 取っ手
+    } else if (f.kind === 'chest') {
+      // 冷凍の平置き（島）：白い箱の上が開いていて、アイスのカップや袋が山盛りに見える
+      const lw = f.alongX ? 1.0 : 0.9, ld = f.alongX ? 0.9 : 1.0;
+      B.push([b.cx, 0.07, b.cz, lw - 0.08, 0.14, ld - 0.08, 0x2a2d33]);       // 足もとの暗い部分
+      B.push([b.cx, 0.47, b.cz, lw, 0.66, ld, 0xdfe6ec]);                      // 白い本体
+      for (const s of [-1, 1]) {                                               // 上の縁（4辺）
+        B.push([b.cx + s * (lw / 2 - 0.02), 0.83, b.cz, 0.04, 0.06, ld, 0x9aa0ac]);
+        B.push([b.cx, 0.83, b.cz + s * (ld / 2 - 0.02), lw, 0.06, 0.04, 0x9aa0ac]);
+      }
+      L.push([b.cx, 0.78, b.cz, lw * 0.9, 0.01, ld * 0.85, 0xdfefff]);          // 中の白い光
+      const pal = PACK.c;
+      for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) {
+        const px = b.cx + (-0.36 + i * 0.24) * (f.alongX ? 1 : 0.9), pz = b.cz + (-0.33 + j * 0.22) * (f.alongX ? 0.9 : 1);
+        const cup = rnd(x * 3 + i, y * 5 + j) > 0.55, h = cup ? 0.07 : 0.05 + rnd(x + i * 2, y + j) * 0.05, c = cup ? [0xf0e8b0, 0xf2c230, 0xe86fa8, 0xf4f4f4][(i + j) % 4] : pal[Math.floor(rnd(x * 9 + i, y * 4 + j) * pal.length)];
+        B.push([px, 0.8 + h / 2, pz, cup ? 0.16 : 0.22, h, cup ? 0.16 : 0.18, c]);
+        if (rnd(x + j, y * 2 + i) > 0.6) B.push([px, 0.8 + h + 0.025, pz, 0.2, 0.05, 0.16, pal[(i * 3 + j) % pal.length]]);   // 重ねた袋
+      }
+      for (const s of [-1, 1]) B.push(f.alongX ? [b.cx, 0.9, b.cz + s * (ld / 2 - 0.005), lw, 0.02, 0.012, 0xcfe3ea] : [b.cx + s * (lw / 2 - 0.005), 0.9, b.cz, 0.012, 0.02, ld, 0xcfe3ea]);   // 手前の透明な縁
+    } else if (f.kind === 'breadwall') {
+      // 壁ぞいのパンの棚：赤みのある木の台に、奥から手前へ低くなる段。袋入りのパンが並ぶ
+      put(B, 0, 0.04, 1.0, 1.0, 0.08, 2.0, 0x2a2020);                // 背板
+      put(B, 0, 0.4, 0.25, 1.0, 0.8, 0.5, 0x7a3b24);                 // 木の台
+      put(B, 0, 0.4, 0.51, 1.0, 0.8, 0.03, 0x2a2020);                // 台の縁
+      put(L, 0, 0.3, 1.93, 0.96, 0.05, 0.02, 0xfff1cf);              // 暖かい照明
+      for (let lv = 0; lv < 4; lv++) {
+        const py = 0.62 + lv * 0.3, end = 0.72 - lv * 0.1;
+        put(B, 0, (0.08 + end) / 2, py, 1.0, end - 0.08, 0.025, 0x2a2d33);
+        put(B, 0, end, py - 0.01, 1.0, 0.012, 0.05, 0xf2e6a0);       // 値札の帯
+        for (let i = 0; i < 4; i++) {
+          const h = 0.09 + rnd(x * 5 + i, y * 3 + lv) * 0.09, c = pc(lv * 5 + i);
+          put(B, -0.375 + i * 0.25, end - 0.13, py + 0.0125 + h / 2, 0.22, 0.2, h, c);
+        }
+      }
+    } else if (f.kind === 'bread') {
+      // 島のパンの棚：赤みのある木の台に、真ん中の黒い柱と、両側の段。袋入りの食パンや菓子パンを並べる
+      const al = f.alongX, lw = al ? 1.0 : 0.9, ld = al ? 0.9 : 1.0;
+      const pb = (u, w, py, su, sw, sy, c) => B.push(al ? [b.cx + u, py, b.cz + w, su, sy, sw, c] : [b.cx + w, py, b.cz + u, sw, sy, su, c]);
+      pb(0, 0, 0.37, 1.0, 0.9, 0.74, 0x7a3b24);                      // 木の台
+      pb(0, 0, 0.75, 1.0, 0.9, 0.03, 0x2a2020);                      // 台の縁
+      pb(0, 0, 1.28, 0.05, 0.05, 1.0, 0x15161a);                     // 真ん中の黒い柱
+      for (const s of [-1, 1]) {
+        for (let i = 0; i < 4; i++) {                                // 台の上に直に置いた食パン
+          const h = 0.1 + rnd(x * 5 + i, y + s) * 0.06;
+          pb(-0.375 + i * 0.25, s * 0.28, 0.78 + h / 2, 0.22, 0.2, h, pc(i + s * 3 + 9));
+        }
+        for (let lv = 0; lv < 3; lv++) {
+          const py = 1.0 + lv * 0.26, w = s * (0.3 - lv * 0.06);
+          pb(0, w, py, 0.98, 0.26, 0.025, 0x2a2d33);                 // 段の板
+          pb(0, w + s * 0.13, py - 0.01, 0.98, 0.012, 0.05, 0xf2e6a0); // 値札の帯
+          for (let i = 0; i < 4; i++) {
+            const h = 0.09 + rnd(x * 3 + i + lv, y * 7 + s) * 0.09;
+            pb(-0.375 + i * 0.25, w, py + 0.0125 + h / 2, 0.22, 0.2, h, pc(lv * 5 + i + (s + 1) * 2));
+          }
         }
       }
     } else {
