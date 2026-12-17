@@ -122,7 +122,7 @@ function stripeMat() {
   return new THREE.MeshLambertMaterial({ map: t });
 }
 const boxes = []; // {x,y,h,w,d,color,yoff}
-const wallCells = [], shelfCells = [], bakeryCells = [], regCells = [], deskCells = [], sackerCells = [], swingCells = [];
+const wallCells = [], shelfCells = [], bakeryCells = [], regCells = [], deskCells = [], sackerCells = [], swingCells = [], slideCells = [];
 const stripe = stripeMat(), stripedMeshes = [];
 const unit = new THREE.BoxGeometry(1, 1, 1);
 for (let y = 0; y < D; y++) for (let x = 0; x < W; x++) {
@@ -143,10 +143,12 @@ for (let y = 0; y < D; y++) for (let x = 0; x < W; x++) {
   else if (t === 'N') { const m = new THREE.Mesh(unit, stripe); m.scale.set(1, 0.25, 0.1); m.position.set(x + .5, 1.0, y + .5); scene.add(m); }
   else if (t === 'P' || t === 'D') {
     // 従業員用の出入口（トイレ以外の通れるドア）はスイングドア
-    if (t === 'P' && !blk && tileAt(x - 1, y) !== 'T' && tileAt(x + 1, y) !== 'T' && tileAt(x, y - 1) !== 'T' && tileAt(x, y + 1) !== 'T') swingCells.push([x, y, false]);
+    const toilet = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => tileAt(x + dx, y + dy) === 'T');
+    if (t === 'P' && toilet) slideCells.push([x, y, blk]);          // トイレは引き戸
+    else if (t === 'P' && !blk) swingCells.push([x, y, false]);
     add(0.7, t === 'P' ? 0x6b4a2a : 0x2f9e5b, { yo: 2.3, w: 1, d: 1 });
   }
-  if (blk && (t === 'P' || t === 'D')) add(2.3, 0x8b2e2e, { w: 0.9, d: 0.2 });
+  if (blk && (t === 'D' || (t === 'P' && !slideCells.some(q => q[0] === x && q[1] === y)))) add(2.3, 0x8b2e2e, { w: 0.9, d: 0.2 });
 }
 {
   const mesh = new THREE.InstancedMesh(unit, new THREE.MeshLambertMaterial(), boxes.length);
@@ -368,7 +370,45 @@ if (swingCells.length) {
     swingDoors.push({ cx: g.position.x, cz: g.position.z, alongZ, half, locked, leaves, a: 0, dir: 1 });
   }
 }
+// ---------- 引き戸（トイレ）：近づくと壁の中へすべって開く。封鎖されたものは閉じたまま ----------
+const slideDoors = [];
+if (slideCells.length) {
+  const panelMat = new THREE.MeshLambertMaterial({ color: 0xd9cfbd }), dark = new THREE.MeshLambertMaterial({ color: 0x2f3238 });
+  const railMat = new THREE.MeshLambertMaterial({ color: 0x8d93a0 });
+  const wcTex = (() => {
+    const cv = document.createElement('canvas'); cv.width = 64; cv.height = 64; const c = cv.getContext('2d');
+    c.fillStyle = '#2b5fae'; c.fillRect(0, 0, 64, 64); c.fillStyle = '#fff'; c.font = 'bold 26px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('WC', 32, 33);
+    const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return t;
+  })();
+  const wcMat = new THREE.MeshLambertMaterial({ map: wcTex });
+  const box = (g, w, h, d, mat, x, y, z) => { const m = new THREE.Mesh(unit, mat); m.scale.set(w, h, d); m.position.set(x, y, z); g.add(m); return m; };
+  for (const [x, y, shut] of slideCells) {
+    // 左右(x)が壁なら前後(z)に通り抜ける。戸は幅の向き(ローカルx)に、壁のある側へすべる
+    const alongZ = SOLID.has(tileAt(x - 1, y)) || SOLID.has(tileAt(x + 1, y));
+    const g = new THREE.Group(); g.position.set(x + .5, 0, y + .5); g.rotation.y = alongZ ? 0 : Math.PI / 2; scene.add(g);
+    // ローカル+xの先が壁なら+x側へ、そうでなければ-x側へ引く
+    const px = alongZ ? [x + 1, y] : [x, y - 1];
+    const pull = SOLID.has(tileAt(px[0], px[1])) ? 1 : -1;
+    box(g, 1.0, 0.06, 0.1, railMat, 0, 2.22, 0.06);                 // 上のレール
+    const panel = new THREE.Group(); g.add(panel);
+    box(panel, 0.92, 2.15, 0.04, panelMat, 0, 1.08, 0.06);          // 戸
+    box(panel, 0.03, 0.32, 0.06, dark, -pull * 0.36, 1.0, 0.06);    // 取っ手（引く側の反対の端）
+    box(panel, 0.18, 0.18, 0.05, wcMat, 0, 1.6, 0.06);              // WCの札
+    slideDoors.push({ cx: x + .5, cz: y + .5, alongZ, shut, pull, panel, a: 0 });
+  }
+}
 function updateDoors(dt) {
+  for (const d of slideDoors) {
+    if (d.shut) continue;
+    let target = 0;
+    const who = [[p.x, p.z]]; if (monsterOn) who.push([mon.x, mon.z]);
+    for (const [wx, wz] of who) {
+      const lz = d.alongZ ? wz - d.cz : wx - d.cx, lx = d.alongZ ? wx - d.cx : d.cz - wz;
+      if (Math.abs(lz) < 1.3 && Math.abs(lx) < 0.7) target = 0.88;
+    }
+    d.a += (target - d.a) * Math.min(1, dt * (target ? 6 : 2.5));
+    d.panel.position.x = d.pull * d.a;
+  }
   for (const d of swingDoors) {
     if (d.locked) continue;
     const who = [[p.x, p.z]]; if (monsterOn) who.push([mon.x, mon.z]);
@@ -650,5 +690,5 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 $('go').textContent = touch ? 'タップして開始' : 'クリックして開始';
-window.__dbg = { swingDoors, p, camera, scene, mon, SB, blockedAt, get state() { return state; }, retry };
+window.__dbg = { swingDoors, slideDoors, p, camera, scene, mon, SB, blockedAt, get state() { return state; }, retry };
 requestAnimationFrame(frame);
