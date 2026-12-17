@@ -10,6 +10,7 @@ export const G = {
   keys: new Set(),        // その回に持っている鍵（counter / backyard / office / old）
   grab: 0, extra: '',     // grab：どろどろさんに掴まれている間、振りほどくまでの残り回数。extra：その回の店内の追加の怪異
   inv: [], battery: 90,   // 持ち物（'battery' / 'heal'、3枠）と、いま入っている電池の残り秒
+  tonight: '',            // 今夜の条件（js/tonight.js）
   carry: '', whistleLeft: 0, whistleT: 0, batCap: 90,   // 持ち込みアイテム（js/carry.js）。whistleT：ホイッスルで怪異が止まっている残り秒。batCap：電池の表示の満タン
 };
 const p = Object.assign(findSpot(), { pitch: 0, bob: 0 });

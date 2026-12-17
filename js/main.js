@@ -29,6 +29,7 @@ import { okai, updateOkai, hideOkai } from './okai.js';
 import { pitos, updatePito, hidePito } from './pito.js';
 import { lure } from './grid.js';
 import { updateWhistle } from './carry.js';
+import { lightMul, ambientMul, monMul } from './tonight.js';
 import { sfx, setMuted, isMuted } from './sound.js';
 import { updateBgm, setThreat } from './bgm.js';
 
@@ -106,21 +107,21 @@ function frame(now) {
   // nearest ceiling lights
   const ds = lightsOn.map(q => ({ q, d: (q.x + .5 - p.x) ** 2 + (q.y + .5 - p.z) ** 2 })).sort((a, b) => a.d - b.d);
   updateFlicker(now / 1000);
-  pool.forEach((pl, i) => { const q = ds[i]; if (q) { pl.position.set(q.q.x + .5, H - 0.3, q.q.y + .5); pl.intensity = q.q.mode === 'flicker' ? LIGHT_BACK * q.q.level : LIGHT_STORE; } });
+  pool.forEach((pl, i) => { const q = ds[i]; if (q) { pl.position.set(q.q.x + .5, H - 0.3, q.q.y + .5); pl.intensity = q.q.mode === 'flicker' ? LIGHT_BACK * q.q.level : LIGHT_STORE * lightMul(); } });
   // バックヤードにいる間は、全体の明るさを下げる（懐中電灯が頼り）
   const inBack = regionAt(Math.floor(p.x), Math.floor(p.z)) === BACK;
-  ambient.intensity += ((inBack ? AMBIENT_BACK : AMBIENT_STORE) - ambient.intensity) * Math.min(1, dt * 3);
+  ambient.intensity += ((inBack ? AMBIENT_BACK : AMBIENT_STORE * ambientMul()) - ambient.intensity) * Math.min(1, dt * 3);
   updateDoors(dt); updateExitDoors(dt);
   updateGoal(); updateTargets(); updateKeys(); updateItems(dt);
   if (G.state === 'play') { G.safeT = Math.max(0, G.safeT - dt); G.freezeT = Math.max(0, G.freezeT - dt); }
   // ホイッスルで止まっている間（G.whistleT > 0）は、怪異をまったく動かさない（当たりも、タイマーも止まる）
   updateWhistle(dt);
   const frozen = G.whistleT > 0;
-  if (G.monsterOn) { if (!frozen) { updateKasa(dt); updateYuka(dt); updateHita(dt); updateByun(dt); updateNeji(dt); updateGuru(dt); updateDoro(dt); updateNico(dt); updateHiso(dt); updateOkai(dt); updatePito(dt); } }
+  if (G.monsterOn) { if (!frozen) { const md = dt * monMul(); updateKasa(md); updateYuka(dt); updateHita(dt); updateByun(md); updateNeji(md); updateGuru(md); updateDoro(md); updateNico(dt); updateHiso(md); updateOkai(md); updatePito(dt); } }
   else { hideKasa(); hideYuka(); hideHita(); hideByun(); hideNeji(); hideGuru(); hideDoro(); hideNico(); hideHiso(); hideOkai(); hidePito(); lure.t = 0; }   // 怪異 OFF（見学モード）では、ほかの怪異も出ない
   if (G.state === 'play' && !frozen) lure.t = Math.max(0, lure.t - dt);
   if (!G.monsterOn) mon.watched = false;
-  else if (G.state !== 'wait') { if (!frozen) updateMonster(dt); } else mMesh.position.set(mon.x, 0.95, mon.z);
+  else if (G.state !== 'wait') { if (!frozen) updateMonster(dt * monMul()); } else mMesh.position.set(mon.x, 0.95, mon.z);
   updateSound(dt);
   renderer.render(scene, camera);
   drawMini();

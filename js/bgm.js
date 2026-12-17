@@ -1,6 +1,7 @@
 // BGM（仮の合成音、答え21）：店内は低いうなりと蛍光灯のハム、遠くでゆがんだ店内放送の音楽。
 // バックヤードは、もっと暗いうなりと配管の音。怪異が近いと心臓の音が速く大きくなる
 import { audio, out, tone } from './sound.js';
+import { quiet } from './tonight.js';
 
 let nodes = null, threat = 0, beatT = 0, noteT = 0, noteI = 0, dropT = 4;
 // 店内放送の音楽（オリジナルの短い旋律。少し音程をゆらして、古いテープのように）
@@ -25,7 +26,8 @@ function updateBgm(dt, state) {
   const a = audio(); if (!a || a.state !== 'running') return;
   if (!nodes) nodes = build(a);
   const now = a.currentTime, set = (n, v) => n.gain.setTargetAtTime(v, now, 0.8);
-  const T = { title: [0.05, 0.004, 0.0], store: [0.05, 0.012, 0.03], back: [0.08, 0.003, 0.0], over: [0.02, 0, 0] }[state] || [0, 0, 0];
+  let T = { title: [0.05, 0.004, 0.0], store: [0.05, 0.012, 0.03], back: [0.08, 0.003, 0.0], over: [0.02, 0, 0] }[state] || [0, 0, 0];
+  if (quiet() && (state === 'store' || state === 'back')) T = [0.004, 0, 0];   // 静かな夜：音楽もうなりも、ほぼ消える
   set(nodes.drone, T[0] * (1 + threat * 0.6)); set(nodes.hum, T[1]); set(nodes.muzak, T[2] * (1 - threat * 0.7));
   nodes.droneLp.frequency.setTargetAtTime(state === 'back' ? 180 : 260 + threat * 300, now, 0.5);
   // 店内放送の音楽：0.55秒ごとに1音

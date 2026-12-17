@@ -4,6 +4,7 @@ import { sfx } from './sound.js';
 import { $, blocked, EXITS, openCells, isSolid, SB, findSpot } from './map.js';
 import { shelfCells, bakeryCells, regCells } from './store.js';
 import { G, hpMax, SAFE_SEC, p } from './state.js';
+import { listN } from './tonight.js';
 import { touch } from './player.js';
 import { spawnMonster, caught, retry } from './monster.js';
 import { placeTargets } from './target.js';
@@ -16,7 +17,6 @@ const CAT_NAME = { a: 'お菓子', b: '飲料', c: '冷凍食品', d: '精肉', 
 const ITEMS = { a: ['ポテトチップス', 'チョコレート'], b: ['お茶 2L', '炭酸水'], c: ['冷凍うどん', 'カップアイス'], d: ['豚こま肉', '鶏もも肉'], e: ['から揚げ弁当', 'ポテトサラダ'],
   f: ['トイレットペーパー', '歯みがき粉'], g: ['缶ビール', '日本酒'], h: ['キャベツ', 'にんじん'], i: ['食パン'], j: ['鮭の切り身', 'マグロの刺身'], k: ['卵 10個入り'],
   l: ['牛乳', 'ヨーグルト'], m: ['しょうゆ', 'マヨネーズ'], o: ['週刊誌'], q: ['焼きたてメロンパン'] };
-const LIST_N = 3;
 // 怪異ごとの「捕まったときの結果」：hurt=体力が1減る（0で最初から） / steal=カゴの商品を1つ取られる（カゴが空なら最初から） / restart=すぐ最初から
 const MONSTER_KIND = { name: 'のっぺり', onCatch: 'hurt' };
 function renderHp() { $('hp').textContent = '体力 ' + '♥'.repeat(Math.max(0, G.hp)) + '♡'.repeat(hpMax() - Math.max(0, G.hp)); renderInv(); }   // 救急箱の「使う」の目印も合わせる
@@ -58,7 +58,7 @@ for (const [x, y, k] of [...shelfCells, ...bakeryCells.map(([x, y]) => [x, y, 'q
 }
 const regCell = regCells.find(c => c[2] === 'R');
 function newList() {
-  const cats = Object.keys(catCells).sort((a, b) => Math.random() - 0.5).slice(0, LIST_N);
+  const cats = Object.keys(catCells).sort((a, b) => Math.random() - 0.5).slice(0, listN());
   // cell：この商品を取れるマス。その売り場のマスから毎回ランダムに1つ選ぶ（近づくと点滅する）
   G.list = cats.map(k => ({ k, name: ITEMS[k][Math.floor(Math.random() * ITEMS[k].length)], got: false, cell: catCells[k][Math.floor(Math.random() * catCells[k].length)] }));
   placeTargets(G.list);

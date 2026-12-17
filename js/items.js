@@ -8,6 +8,7 @@ import { $, W, D, tileAt, isSolid, regionAt, STORE, BACK } from './map.js';
 import { scene } from './scene.js';
 import { flash } from './lights.js';
 import { G, p, hpMax, slotCount } from './state.js';
+import { batMul } from './tonight.js';
 import { toast, renderHp } from './shop.js';
 import { touch } from './player.js';
 import { sparkTex } from './spark.js';
@@ -127,7 +128,7 @@ function useSlot(i) {
 // 予備の電池に入れかえる。なければ false
 function swapBattery() {
   const i = G.inv.indexOf('battery'); if (i < 0) return false;
-  G.inv.splice(i, 1); G.battery = BATTERY_SEC; G.batCap = BATTERY_SEC; renderInv(); sfx('swap'); return true;
+  G.inv.splice(i, 1); G.battery = G.batCap = BATTERY_SEC * batMul(); renderInv(); sfx('swap'); return true;
 }
 function toggleFlash() {
   sfx('click');

@@ -8,6 +8,7 @@ import { $ } from './map.js';
 import { G } from './state.js';
 import { sfx } from './sound.js';
 import { toast } from './shop.js';
+import { batMul } from './tonight.js';
 
 const BATTERY_SEC = 90, LIGHT_MUL = 2, WHISTLE_SEC = 10;
 const CARRY = [
@@ -38,7 +39,7 @@ renderCarry();
 function applyCarry(id) {
   G.carry = valid(id) ? id : choice;
   G.whistleLeft = G.carry === 'whistle' ? 1 : 0; G.whistleT = 0;
-  G.batCap = G.carry === 'light' ? BATTERY_SEC * LIGHT_MUL : BATTERY_SEC;
+  G.batCap = BATTERY_SEC * (G.carry === 'light' ? LIGHT_MUL : 1) * batMul();
   renderWhistle();
 }
 // ホイッスル

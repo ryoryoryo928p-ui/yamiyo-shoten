@@ -90,6 +90,9 @@ body.touch #memo .tg{display:inline}
 #healhint{display:none;margin-top:4px;font-size:13px;color:#7ff0a0;text-shadow:0 1px 3px #000}
 #inv .n{position:absolute;left:2px;top:0;font-size:9px;color:#fff8}
 body.touch #inv .n{display:none}
+#tonight{margin-top:8px!important;color:#c9b6ff!important;font-size:15px!important}
+#tonight .i{display:block;font-size:12px;color:#9a90c0}
+#tn{font-size:11px;color:#c9b6ff;text-shadow:0 1px 3px #000;margin-top:1px}
 #carry{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;max-width:520px}
 #carry .cc{display:inline-flex;align-items:center;gap:4px;padding:6px 10px;border:1px solid #fff4;border-radius:16px;font-size:13px;color:#aab;cursor:pointer}
 #carry .cc i{font-style:normal;font-size:16px}
@@ -119,7 +122,7 @@ body.frozen #frz{opacity:1}
 </head>
 <body class="title">
 <canvas id="view"></canvas>
-<div id="hud"><canvas id="mini"></canvas><div id="hp"></div><div id="inv"></div><div id="healhint"></div><div id="bat"><i></i></div><div id="wh"></div><div id="pos"></div></div><div id="frz"></div><div id="hurt"></div>
+<div id="hud"><canvas id="mini"></canvas><div id="hp"></div><div id="tn"></div><div id="inv"></div><div id="healhint"></div><div id="bat"><i></i></div><div id="wh"></div><div id="pos"></div></div><div id="frz"></div><div id="hurt"></div>
 <div id="hint">WASD 移動 / マウス 見回し / Shift 走る / C 忍び足 / E 取る・会計 / F 懐中電灯 / 1〜4 持ち物を使う / Q ホイッスル（持ち込み） / V 音 / M 怪異の ON/OFF</div>
 <div class="zone" id="zl"></div><div class="zone" id="zr"></div>
 <div id="stick"><div id="knob"></div></div>
@@ -127,7 +130,7 @@ body.frozen #frz{opacity:1}
 <div id="memo"></div><div id="prompt"></div><div id="act">取る</div><div id="toast"></div><div id="sub"></div><div id="box"><p>……段ボールの中。どこかへ運ばれている……</p></div>
 <div id="win"><h2>脱出成功</h2><p id="wintime"></p><p>クリック（タップ）で開始画面へ</p></div>
 <div id="over"><h2>捕まった</h2><p>クリック（タップ）で開始画面へ（買い物メモも新しくなる）</p></div>
-<div id="start"><h1>闇夜商店</h1><p>深夜のスーパーに、ひとり。<br><span>店のどこかで、何かが動いている。</span> <span>見つめている間だけ止まるものも、いる。</span><br><span>メモの物をカゴに入れて、</span><span>動くセルフレジで会計して、</span><span>緑の誘導灯が点いた出口から出よう。</span><br><span>鍵を見つければ、行ける場所が増える。</span> <span>電池と救急箱も、あちこちに。</span><br><span>出口も、出る怪異も、毎回ちがう。</span><br>※試作版</p><p style="margin-top:8px">持ち込み（1つ選べる）</p><div id="carry"></div><p id="carryInfo"></p><p style="margin-top:8px">どこから入る？</p><div id="doors"><b id="goC" style="display:none"></b><b id="goR">読み込み中…</b><b id="goL"></b></div><b id="tour" style="font-size:13px;padding:7px 16px;margin-top:0;color:#9aa">見学モード（怪異なし）：OFF</b><p id="how"></p><p id="rec"></p></div>
+<div id="start"><h1>闇夜商店</h1><p>深夜のスーパーに、ひとり。<br><span>店のどこかで、何かが動いている。</span> <span>見つめている間だけ止まるものも、いる。</span><br><span>メモの物をカゴに入れて、</span><span>動くセルフレジで会計して、</span><span>緑の誘導灯が点いた出口から出よう。</span><br><span>鍵を見つければ、行ける場所が増える。</span> <span>電池と救急箱も、あちこちに。</span><br><span>出口も、出る怪異も、毎回ちがう。</span><br>※試作版</p><p id="tonight"></p><p style="margin-top:8px">持ち込み（1つ選べる）</p><div id="carry"></div><p id="carryInfo"></p><p style="margin-top:8px">どこから入る？</p><div id="doors"><b id="goC" style="display:none"></b><b id="goR">読み込み中…</b><b id="goL"></b></div><b id="tour" style="font-size:13px;padding:7px 16px;margin-top:0;color:#9aa">見学モード（怪異なし）：OFF</b><p id="how"></p><p id="rec"></p></div>
 <script type="module" src="js/main.js"></script>
 </body>
 </html>

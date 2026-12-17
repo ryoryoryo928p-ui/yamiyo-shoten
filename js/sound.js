@@ -1,5 +1,6 @@
 // 音（仮の合成音、答え21）。WebAudio で、その場で作る。最初に画面かキーを押したときに鳴らせるようになる
 import { p } from './state.js';
+import { quiet } from './tonight.js';
 
 let ac = null, noiseBuf = null, master = null;
 let muted = (() => { try { return localStorage.getItem('yamiyo.mute') === '1'; } catch (e) { return false; } })();
@@ -85,7 +86,7 @@ function tone({ freq = 880, type = 'sine', dur = 0.15, vol = 0.15, at = 0, slide
 }
 // 効果音（SE）
 const SFX = {
-  step: o => burst({ vol: o.run ? 0.1 : o.sneak ? 0.025 : 0.06, freq: o.back ? 260 : 380, q: 0.9, dur: 0.06, type: 'lowpass' }),
+  step: o => burst({ vol: (o.run ? 0.1 : o.sneak ? 0.025 : 0.06) * (quiet() ? 2.5 : 1), freq: o.back ? 260 : 380, q: 0.9, dur: 0.06, type: 'lowpass' }),
   take: () => { burst({ vol: 0.12, freq: 2500, q: 0.6, dur: 0.12 }); tone({ freq: 660, dur: 0.08, vol: 0.06, at: 0.05 }); },
   key: () => { tone({ freq: 1318, dur: 0.25, vol: 0.08 }); tone({ freq: 1760, dur: 0.35, vol: 0.07, at: 0.08 }); tone({ freq: 2637, dur: 0.3, vol: 0.04, at: 0.16 }); },
   unlock: () => { burst({ vol: 0.25, freq: 900, q: 3, dur: 0.04 }); burst({ vol: 0.3, freq: 300, q: 1, dur: 0.12, at: 0.08, type: 'lowpass' }); },
