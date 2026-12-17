@@ -34,14 +34,14 @@ function bfs(cx, cy) {
   distFor = cx + cy * W;
 }
 function spawnMonster() {
-  // やるたびにランダム。「怪異の出現」の目印があればその中から、なければスタートから遠い床（歩いて25〜80マス）から選ぶ
+  // やるたびにランダム。「怪異の出現」の目印があればその中から、なければスタートから遠い床（歩いて40〜80マス）から選ぶ
   const marks = map.marks.filter(m => m.kind === 'monster');
   bfs(Math.floor(p.x), Math.floor(p.z));
   const pick = a => a[Math.floor(Math.random() * a.length)];
   let cand = marks.filter(m => dist[m.x + m.y * W] >= 12).map(m => [m.x, m.y]);
   if (!cand.length) {
     for (let y = 0; y < D; y++) for (let x = 0; x < W; x++) {
-      const d = dist[x + y * W]; if (d >= 25 && d <= 80 && tiles[y][x] === '_') cand.push([x, y]);
+      const d = dist[x + y * W]; if (d >= 40 && d <= 80 && tiles[y][x] === '_') cand.push([x, y]);
     }
   }
   if (!cand.length) for (let y = 0; y < D; y++) for (let x = 0; x < W; x++) if (dist[x + y * W] >= 10 && tiles[y][x] === '_') cand.push([x, y]);
@@ -62,13 +62,17 @@ function hasLOS(ax, az, bx, bz) {
 const frustum = new THREE.Frustum(), pm = new THREE.Matrix4(), tmp = new THREE.Vector3();
 function isWatched() {
   camera.updateMatrixWorld(); pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); frustum.setFromProjectionMatrix(pm);
-  const seen = [0.2, 0.95, 1.7].some(y => frustum.containsPoint(tmp.set(mon.x, y, mon.z)));
-  return seen && hasLOS(p.x, p.z, mon.x, mon.z);
+  // 体の真ん中と左右の端（見ている向きに直角に ±0.35m）のどれかが、画面に入っていて、さえぎる物がなければ「見ている」
+  const dx = mon.x - p.x, dz = mon.z - p.z, l = Math.hypot(dx, dz) || 1, ox = -dz / l * 0.35, oz = dx / l * 0.35;
+  return [0, -1, 1].some(s => {
+    const x = mon.x + ox * s, z = mon.z + oz * s;
+    return [0.2, 0.95, 1.7].some(y => frustum.containsPoint(tmp.set(x, y, z))) && hasLOS(p.x, p.z, x, z);
+  });
 }
 function updateMonster(dt) {
   mon.watched = isWatched();
   const d = Math.hypot(p.x - mon.x, p.z - mon.z);
-  if (!mon.watched && G.state === 'play') {
+  if (!mon.watched && G.state === 'play' && G.freezeT <= 0) {   // 入ってすぐ（freezeT の間）は動かない
     let tx = p.x, tz = p.z;
     const mc = Math.floor(mon.x) + Math.floor(mon.z) * W, pcx = Math.floor(p.x), pcy = Math.floor(p.z);
     if (distFor !== pcx + pcy * W) bfs(pcx, pcy);

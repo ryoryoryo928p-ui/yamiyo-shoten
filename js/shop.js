@@ -53,9 +53,10 @@ function newList() {
 }
 function renderMemo() {
   const all = G.list.every(i => i.got);
-  $('memo').innerHTML = '<h3>買い物メモ</h3>' + G.list.map(i => `<div class="${i.got ? 'done' : ''}">${i.got ? '☑' : '☐'} ${i.name} <span class="sub">（${CAT_NAME[i.k]}）</span></div>`).join('')
+  const n = G.list.filter(i => i.got).length, fold = $('memo').classList.contains('fold');
+  $('memo').innerHTML = `<h3>買い物メモ <span class="sub">${n}/${G.list.length}</span><span class="tg">${fold ? '▼' : '▲'}</span></h3>` + G.list.map(i => `<div class="item ${i.got ? 'done' : ''}">${i.got ? '☑' : '☐'} ${i.name} <span class="sub">（${CAT_NAME[i.k]}）</span></div>`).join('')
     + `<div class="step ${G.paid ? 'done' : ''}">${G.paid ? '☑' : '☐'} 動くセルフレジで会計 <span class="sub">（R1）</span></div>`
-    + `<div class="${G.paid ? '' : 'sub'}">☐ 緑の誘導灯の出口から出る</div>` + (all && !G.paid ? '<div class="sub">全部そろった。レジへ</div>' : '');
+    + `<div class="rest ${G.paid ? '' : 'sub'}">☐ 緑の誘導灯の出口から出る</div>` + (all && !G.paid ? '<div class="rest sub">全部そろった。レジへ</div>' : '');
 }
 let toastT = 0;
 function toast(t) { const el = $('toast'); el.textContent = t; el.style.opacity = 1; clearTimeout(toastT); toastT = setTimeout(() => el.style.opacity = 0, 1600); }
@@ -93,6 +94,7 @@ function updateGoal() {
 }
 addEventListener('keydown', e => { if (e.code === 'KeyE' || e.code === 'Space') doAction(); });
 $('act').addEventListener('pointerdown', e => { e.stopPropagation(); doAction(); });
+$('memo').addEventListener('pointerdown', e => { e.stopPropagation(); $('memo').classList.toggle('fold'); renderMemo(); });   // スマホ：タップでたたむ／ひらく
 $('win').addEventListener('click', retry);
 
 export { MONSTER_KIND, onCatch, catCells, regCell, newList, renderMemo, toast, nearAction, doAction, win, updateGoal };

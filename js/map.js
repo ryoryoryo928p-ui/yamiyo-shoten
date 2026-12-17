@@ -1,5 +1,5 @@
 // 地図と当たり判定：決まった数値、地図の読み込み、出入口、棚の箱、視線の高さ、立ち位置、当たり判定
-const H = 3.0, EYE = 1.6, RAD = 0.28;
+const H = 3.0, EYE = 1.6, RAD = 0.35;   // RAD：体の当たりの半径（棚にめり込んで画面が埋まらないよう 0.28→0.35）
 const SHELF = 'abcdefghijklmno';
 const SOLID = new Set(['.', '#', 'R', 'X', 'N', 'H', 'K', '1', '2', '3', '4', 'q', 'r', 'S', 'Y', ...SHELF]);
 const SHELF_COL = {a:0xd9622b,b:0x3aa6a0,c:0x7fb3e6,d:0xc4435a,e:0xb58a3a,f:0x8e7fd1,g:0x8a4b2a,h:0x5aa63a,i:0xd9a35c,j:0x4f8fd9,k:0xe8dcae,l:0xa9c8e8,m:0xa8483a,n:0x3fae7a,o:0xc9569a};

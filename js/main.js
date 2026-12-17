@@ -41,7 +41,7 @@ function frame(now) {
   pool.forEach((pl, i) => { const q = ds[i]; if (q) pl.position.set(q.q.x + .5, H - 0.3, q.q.y + .5); });
   updateDoors(dt); updateExitDoors(dt);
   updateGoal(); updateTargets();
-  if (G.state === 'play') G.safeT = Math.max(0, G.safeT - dt);
+  if (G.state === 'play') { G.safeT = Math.max(0, G.safeT - dt); G.freezeT = Math.max(0, G.freezeT - dt); }
   if (!G.monsterOn) mon.watched = false;
   else if (G.state !== 'wait') updateMonster(dt); else mMesh.position.set(mon.x, 0.95, mon.z);
   renderer.render(scene, camera);

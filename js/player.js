@@ -2,7 +2,7 @@
 import { $, leftUnlocked, EXITS, openCells, entranceSpot, blockedAt } from './map.js';
 import { canvas } from './scene.js';
 import { setExitSigns, setSeal } from './doors.js';
-import { G, p } from './state.js';
+import { G, p, START_FREEZE } from './state.js';
 import { mMesh, spawnMonster } from './monster.js';
 import { newList } from './shop.js';
 
@@ -34,7 +34,7 @@ function begin(name) {
   setSeal(!(leftUnlocked && (G.startName === 'left' || G.exitName === 'left')));
   Object.assign(p, entranceSpot(name), { pitch: 0 });
   setMonster(!G.tourMode); spawnMonster(); newList();
-  G.state = 'play'; G.startTime = performance.now();
+  G.state = 'play'; G.startTime = performance.now(); G.freezeT = START_FREEZE;
   $('start').style.display = 'none'; $('over').style.display = 'none'; $('win').style.display = 'none';
   $('memo').style.display = 'block'; document.body.classList.remove('title');
   if (!touch) { try { const r = canvas.requestPointerLock(); if (r && r.catch) r.catch(() => {}); } catch (e) {} }
