@@ -3,15 +3,42 @@ import { p } from './state.js';
 
 let ac = null, noiseBuf = null, master = null;
 let muted = (() => { try { return localStorage.getItem('yamiyo.mute') === '1'; } catch (e) { return false; } })();
+// iPhone の Safari 対策（音が出ない原因は2つ）：
+//  1. 音は、タッチが終わったとき（touchend／click）に許可されるので、pointerdown だけでは鳴らない → いくつかのイベントで試す
+//  2. 本体の消音スイッチ（サイレント）が入っていると、WebAudio は鳴らない → 無音の <audio> を流して「メディア再生」の扱いにする
+try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
+let keep = null;
+function keepPlaying() {
+  if (keep) { if (keep.paused) keep.play().catch(() => {}); return; }
+  try {
+    const n = 4000, rate = 8000, b = new Uint8Array(44 + n), v = new DataView(b.buffer);
+    const w = (o, t) => [...t].forEach((c, i) => b[o + i] = c.charCodeAt(0));
+    w(0, 'RIFF'); v.setUint32(4, 36 + n, true); w(8, 'WAVE'); w(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+    v.setUint32(24, rate, true); v.setUint32(28, rate, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true); w(36, 'data'); v.setUint32(40, n, true);
+    b.fill(128, 44);   // 8bit の無音
+    keep = new Audio(URL.createObjectURL(new Blob([b], { type: 'audio/wav' }))); keep.loop = true; keep.volume = 0.01; keep.setAttribute('playsinline', '');
+    keep.play().catch(() => { keep = null; });
+  } catch (e) { keep = null; }
+}
 function audio() {
   if (!ac) {
     try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return null; }
     master = ac.createGain(); master.gain.value = muted ? 0 : 1; master.connect(ac.destination);
+    ac.onstatechange = () => { if (ac.state !== 'running' && ac.state !== 'closed') ac.resume().catch(() => {}); };
   }
-  if (ac.state === 'suspended') ac.resume();
+  if (ac.state !== 'running') ac.resume().catch(() => {});
   return ac;
 }
-addEventListener('pointerdown', audio); addEventListener('keydown', audio);
+// 最初のタッチやキーで、音を鳴らせるようにする（鳴るまで、毎回試す）
+function unlock() {
+  audio(); keepPlaying();
+  if (ac && ac.state === 'running') {
+    // 無音を1回鳴らす（iPhone で、これがないと次の音が出ないことがある）
+    try { const o = ac.createBufferSource(); o.buffer = ac.createBuffer(1, 1, 22050); o.connect(ac.destination); o.start(0); } catch (e) {}
+  }
+}
+for (const t of ['pointerdown', 'pointerup', 'touchstart', 'touchend', 'click', 'keydown']) addEventListener(t, unlock, { passive: true });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && ac && ac.state !== 'running') ac.resume().catch(() => {}); });
 function noise(a) {
   if (!noiseBuf) { noiseBuf = a.createBuffer(1, a.sampleRate, a.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
   return noiseBuf;
