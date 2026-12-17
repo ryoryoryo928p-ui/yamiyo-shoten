@@ -111,7 +111,7 @@ function stripeMat() {
   return new THREE.MeshLambertMaterial({ map: t });
 }
 const boxes = []; // {x,y,h,w,d,color,yoff}
-const wallCells = [], shelfCells = [], bakeryCells = [];
+const wallCells = [], shelfCells = [], bakeryCells = [], regCells = [];
 const stripe = stripeMat(), stripedMeshes = [];
 const unit = new THREE.BoxGeometry(1, 1, 1);
 for (let y = 0; y < D; y++) for (let x = 0; x < W; x++) {
@@ -120,12 +120,11 @@ for (let y = 0; y < D; y++) for (let x = 0; x < W; x++) {
   if (t === '#') wallCells.push([x, y]);
   else if (SHELF.includes(t)) shelfCells.push([x, y, t]);
   else if (t === 'q') bakeryCells.push([x, y]);
-  else if (t === 'R') add(heightOf(x, y, 1.0), 0xd9a521);
+  else if (t === 'R' || t === '4') regCells.push([x, y, t]);
   else if (t === 'H') add(H, 0x7e8798, { w: 1, d: 1 });
   else if (t === 'K') add(2.2, 0x8b2e2e);
   else if (t === '1') add(heightOf(x, y, 0.8), 0x5a3d8a);
   else if (t === '2') add(heightOf(x, y, 1.0), 0x3d5a8a);
-  else if (t === '4') add(heightOf(x, y, 1.0), 0x3d8a6a);
   else if (t === '3') add(heightOf(x, y, 2.2), 0x8a3d6a);
   else if (t === 'X') { const m = new THREE.Mesh(unit, stripe); m.scale.set(0.98, 1.0, 0.5); m.position.set(x + .5, .5, y + .5); scene.add(m); }
   else if (t === 'N') { const m = new THREE.Mesh(unit, stripe); m.scale.set(1, 0.25, 0.1); m.position.set(x + .5, 1.0, y + .5); scene.add(m); }
@@ -243,6 +242,39 @@ if (bakeryCells.length) {
   // 売り場だけ少し暖かい光
   const c = bakeryCells.reduce((s, [x, y]) => [s[0] + x + .5, s[1] + y + .5], [0, 0]).map(v => v / bakeryCells.length);
   const warm = new THREE.PointLight(0xffb86b, 6, 9, 1.6); warm.position.set(c[0], 2.4, c[1]); scene.add(warm);
+}
+
+// ---------- registers: セルフレジ（白い本体・画面・読み取り台）。R=電源が入っている、4=電源が切れている ----------
+if (regCells.length) {
+  const isReg = (x, y) => { const c = tileAt(x, y); return c === 'R' || c === '4'; };
+  const white = new THREE.MeshLambertMaterial({ color: 0xe3e6ec }), grey = new THREE.MeshLambertMaterial({ color: 0x8d93a0 }), dark = new THREE.MeshLambertMaterial({ color: 0x2a2e37 });
+  const scrOn = new THREE.MeshBasicMaterial({ color: 0xa9e2ff }), scrOff = new THREE.MeshLambertMaterial({ color: 0x050609, emissive: 0x04050a });
+  const ledOn = new THREE.MeshBasicMaterial({ color: 0x5dff8a }), basketMat = new THREE.MeshLambertMaterial({ color: 0xc0392b });
+  const part = (g, w, h, d, mat, x, y, z, rz = 0) => { const m = new THREE.Mesh(unit, mat); m.scale.set(w, h, d); m.position.set(x, y, z); m.rotation.z = rz; g.add(m); return m; };
+  for (const [x, y, t] of regCells) {
+    const g = new THREE.Group(); g.position.set(x + .5, 0, y + .5);
+    // 向き：背中合わせの相手がいたら反対側が正面。いなければ通れる側
+    const dirs = [[1, 0, 0], [-1, 0, Math.PI], [0, 1, -Math.PI / 2], [0, -1, Math.PI / 2]];
+    let ang = 0;
+    const partner = dirs.find(([dx, dy]) => isReg(x + dx, y + dy));
+    if (partner) { const [dx, dy] = partner; ang = dirs.find(([a, b]) => a === -dx && b === -dy)[2]; }
+    else { const open = dirs.find(([dx, dy]) => !isSolid(x + dx, y + dy)); if (open) ang = open[2]; }
+    g.rotation.y = ang;
+    const on = t === 'R';
+    part(g, 0.46, 0.9, 0.78, white, -0.25, 0.45, 0);              // 本体
+    part(g, 0.4, 0.07, 0.78, grey, 0.2, 0.78, 0);                  // 読み取り台
+    part(g, 0.28, 0.02, 0.3, dark, 0.2, 0.82, 0);                  // スキャナーの窓
+    part(g, 0.1, 0.6, 0.1, grey, -0.2, 1.2, 0);                    // 画面の支柱
+    part(g, 0.05, 0.4, 0.56, white, -0.1, 1.42, 0, 0.3);           // 画面のふち
+    part(g, 0.04, 0.32, 0.48, on ? scrOn : scrOff, -0.075, 1.42, 0, 0.3); // 画面
+    part(g, 0.12, 0.1, 0.2, dark, 0.34, 0.87, 0.26);               // カード読み取り機
+    if (on) {
+      part(g, 0.08, 0.06, 0.08, ledOn, -0.2, 1.53, 0);             // 緑のランプ
+      part(g, 0.26, 0.13, 0.36, basketMat, 0.16, 0.88, -0.2);      // 台の上のカゴ
+      const l = new THREE.PointLight(0x9fdcff, 4.5, 9, 2); l.position.set(0.45, 1.5, 0); g.add(l);
+    }
+    scene.add(g);
+  }
 }
 
 // ---------- lights (emissive tubes + nearest point lights) ----------
