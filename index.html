@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>闇夜商店</title>
-<meta name="claude:search" content="深夜のスーパーを一人称で歩き回るローポリ3Dの試作。マウスやスマホの指で見回しながら、暗い売り場やバックヤードを探索する。ホラーゲーム、ウォーキングシミュレーターのような雰囲気で、怪異のドット絵が板として立つ。">
+<meta name="claude:search" content="深夜のスーパーを一人称で歩くローポリ3Dのホラー試作。見つめている間だけ止まる怪異のドット絵が、追いかけてくる。マウスやスマホの指で見回しながら逃げる、暗い売り場やバックヤードの探索ゲーム。">
 <style>
 html,body{margin:0;height:100%;background:#000;color:#e6e8ee;font-family:system-ui,-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
 #view{position:fixed;inset:0;width:100%;height:100%;display:block}
@@ -21,6 +21,8 @@ html,body{margin:0;height:100%;background:#000;color:#e6e8ee;font-family:system-
 body.touch .zone{display:block}
 #stick{position:fixed;width:90px;height:90px;border:2px solid #fff4;border-radius:50%;margin:-45px 0 0 -45px;pointer-events:none;display:none}
 #knob{position:absolute;left:30px;top:30px;width:30px;height:30px;border-radius:50%;background:#fff6}
+#over{position:fixed;inset:0;background:#300d;display:none;flex-direction:column;align-items:center;justify-content:center;gap:8px;cursor:pointer;z-index:9}
+#over h2{font-size:42px;letter-spacing:.3em;text-indent:.3em;margin:0;color:#ff5a5a}
 #fl{position:fixed;right:14px;top:14px;width:44px;height:44px;border-radius:50%;border:1px solid #fff5;background:#0008;color:#fff;font-size:20px;display:none;align-items:center;justify-content:center;z-index:5}
 body.touch #fl{display:flex}
 </style>
@@ -32,7 +34,8 @@ body.touch #fl{display:flex}
 <div class="zone" id="zl"></div><div class="zone" id="zr"></div>
 <div id="stick"><div id="knob"></div></div>
 <div id="fl">🔦</div>
-<div id="start"><h1>闇夜商店</h1><p>深夜のスーパーに、ひとり。<br>※試作版：歩き回れるだけです</p><b id="go">読み込み中…</b><p id="how"></p></div>
+<div id="over"><h2>捕まった</h2><p>クリック（タップ）でやり直し</p></div>
+<div id="start"><h1>闇夜商店</h1><p>深夜のスーパーに、ひとり。<br>「それ」は、見つめている間だけ動かない。<br>※試作版</p><b id="go">読み込み中…</b><p id="how"></p></div>
 <script type="module" src="js/main.js"></script>
 </body>
 </html>

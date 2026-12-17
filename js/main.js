@@ -1,4 +1,5 @@
 import * as THREE from '../vendor/three.module.js';
+import { PALETTE, MONSTER } from './sprites.js';
 
 const H = 3.0, EYE = 1.6, RAD = 0.28;
 const SHELF = 'abcdefghijklmno';
@@ -103,21 +104,6 @@ const flash = new THREE.SpotLight(0xfff2cc, 22, 18, 0.5, 0.5, 1.4);
 flash.position.set(0.1, -0.1, 0); flash.target.position.set(0, 0, -1);
 camera.add(flash, flash.target);
 
-// ---------- placeholder dot-art ghost (billboard test) ----------
-const ghostArt = [
- '....wwwwww....','..wwwwwwwwww..','.wwwwwwwwwwww.','.wwkkwwwwkkww.','.wwkkwwwwkkww.','.wwwwwwwwwwww.',
- '.wwwwwkkwwwww.','.wwwwwkkwwwww.','.wwwwwwwwwwww.','.wwwwwwwwwwww.','.wwwwwwwwwwww.','.wwwwwwwwwwww.',
- '.ww.wwwwww.ww.','.w...wwww...w.','.....wwww.....','..............'];
-let ghost;
-{
-  const c = document.createElement('canvas'); c.width = 14; c.height = 16; const g = c.getContext('2d');
-  ghostArt.forEach((r, y) => [...r].forEach((ch, x) => { if (ch === '.') return; g.fillStyle = ch === 'w' ? '#d8dbe6' : '#0a0a10'; g.fillRect(x, y, 1, 1); }));
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestFilter; t.generateMipmaps = false;
-  ghost = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 1.15), new THREE.MeshBasicMaterial({ map: t, transparent: true, alphaTest: 0.5 }));
-  ghost.position.set(22.5, 0.62, 14.5);
-  scene.add(ghost);
-}
-
 // ---------- player ----------
 function findSpot() {
   if (startMark) return { x: startMark.x + .5, z: startMark.y + .5, yaw: 0 };
@@ -125,6 +111,7 @@ function findSpot() {
   return { x: 2.5, z: 2.5, yaw: 0 };
 }
 const p = Object.assign(findSpot(), { pitch: 0, bob: 0 });
+let state = 'wait'; // wait → play → caught
 const keys = {};
 let flashOn = true, running = false;
 addEventListener('keydown', e => { keys[e.code] = true; if (e.code === 'KeyF') { flashOn = !flashOn; } });
@@ -149,7 +136,7 @@ let locked = false;
 document.addEventListener('pointerlockchange', () => { locked = document.pointerLockElement === canvas; });
 addEventListener('mousemove', e => { if (locked) look(e.movementX, e.movementY, 0.0024); else if (e.buttons === 1 && !touch) look(e.movementX, e.movementY, 0.0035); });
 function begin() {
-  $('start').style.display = 'none';
+  $('start').style.display = 'none'; if (state === 'wait') state = 'play';
   if (!touch) { try { const r = canvas.requestPointerLock(); if (r && r.catch) r.catch(() => {}); } catch (e) {} }
 }
 $('start').addEventListener('click', begin);
@@ -171,6 +158,97 @@ $('zr').addEventListener('pointerdown', e => { lid = e.pointerId; lx = e.clientX
 $('zr').addEventListener('pointermove', e => { if (e.pointerId !== lid) return; look(e.clientX - lx, e.clientY - ly, 0.0055); lx = e.clientX; ly = e.clientY; });
 const endL = e => { if (e.pointerId === lid) lid = null; };
 $('zr').addEventListener('pointerup', endL); $('zr').addEventListener('pointercancel', endL);
+
+// ---------- monster: 見つめている間は動かない ----------
+function artTex(rows) {
+  const c = document.createElement('canvas'); c.width = rows[0].length; c.height = rows.length;
+  const g = c.getContext('2d');
+  rows.forEach((row, y) => [...row].forEach((ch, x) => { if (ch === '.') return; g.fillStyle = PALETTE[ch]; g.fillRect(x, y, 1, 1); }));
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.magFilter = t.minFilter = THREE.NearestFilter; t.generateMipmaps = false;
+  return t;
+}
+const texFar = artTex(MONSTER.far), texNear = artTex(MONSTER.near);
+const mMat = new THREE.MeshLambertMaterial({ map: texFar, emissiveMap: texFar, emissive: 0xffffff, emissiveIntensity: 0.3, transparent: true, alphaTest: 0.5 });
+const mMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.85, 1.9), mMat);
+scene.add(mMesh);
+const mon = { x: 0, z: 0, watched: false, speed: 2.4 };
+const dist = new Int16Array(W * D);
+let distFor = -1;
+const walkable = (x, y) => x >= 0 && y >= 0 && x < W && y < D && !isSolid(x, y);
+function bfs(cx, cy) {
+  dist.fill(-1); const q = [cx + cy * W]; dist[q[0]] = 0;
+  for (let i = 0; i < q.length; i++) {
+    const c = q[i], x = c % W, y = (c / W) | 0;
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const nx = x + dx, ny = y + dy;
+      if (walkable(nx, ny) && dist[nx + ny * W] < 0) { dist[nx + ny * W] = dist[c] + 1; q.push(nx + ny * W); }
+    }
+  }
+  distFor = cx + cy * W;
+}
+function spawnMonster() {
+  const mark = map.marks.find(m => m.kind === 'monster');
+  if (mark) { mon.x = mark.x + .5; mon.z = mark.y + .5; }
+  else {
+    bfs(Math.floor(p.x), Math.floor(p.z));
+    let best = null, bd = 1e9;
+    for (let y = 0; y < D; y++) for (let x = 0; x < W; x++) {
+      const d = dist[x + y * W]; if (d < 0 || tiles[y][x] !== '_') continue;
+      if (Math.abs(d - 40) < bd) { bd = Math.abs(d - 40); best = [x, y]; }
+    }
+    if (best) { mon.x = best[0] + .5; mon.z = best[1] + .5; }
+  }
+  distFor = -1;
+}
+function hasLOS(ax, az, bx, bz) {
+  const n = Math.ceil(Math.hypot(bx - ax, bz - az) / 0.2);
+  for (let i = 1; i < n; i++) {
+    const t = i / n, x = ax + (bx - ax) * t, z = az + (bz - az) * t;
+    if (isSolid(Math.floor(x), Math.floor(z))) return false;
+  }
+  return true;
+}
+const frustum = new THREE.Frustum(), pm = new THREE.Matrix4(), tmp = new THREE.Vector3();
+function isWatched() {
+  camera.updateMatrixWorld(); pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); frustum.setFromProjectionMatrix(pm);
+  const seen = [0.2, 0.95, 1.7].some(y => frustum.containsPoint(tmp.set(mon.x, y, mon.z)));
+  return seen && hasLOS(p.x, p.z, mon.x, mon.z);
+}
+function updateMonster(dt) {
+  mon.watched = isWatched();
+  const d = Math.hypot(p.x - mon.x, p.z - mon.z);
+  if (!mon.watched && state === 'play') {
+    let tx = p.x, tz = p.z;
+    const mc = Math.floor(mon.x) + Math.floor(mon.z) * W, pcx = Math.floor(p.x), pcy = Math.floor(p.z);
+    if (distFor !== pcx + pcy * W) bfs(pcx, pcy);
+    if (mc !== distFor) {
+      const mx = Math.floor(mon.x), my = Math.floor(mon.z), cur = dist[mc];
+      let found = false;
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const nx = mx + dx, ny = my + dy;
+        if (nx >= 0 && ny >= 0 && nx < W && ny < D && dist[nx + ny * W] >= 0 && dist[nx + ny * W] === cur - 1) { tx = nx + .5; tz = ny + .5; found = true; break; }
+      }
+      if (!found) { tx = mon.x; tz = mon.z; }
+    }
+    const l = Math.hypot(tx - mon.x, tz - mon.z);
+    if (l > 0.001) { const st = Math.min(l, mon.speed * dt); mon.x += (tx - mon.x) / l * st; mon.z += (tz - mon.z) / l * st; }
+  }
+  mMesh.position.set(mon.x, 0.95, mon.z);
+  mMesh.rotation.y = Math.atan2(p.x - mon.x, p.z - mon.z);
+  const tx = d < 3.5 ? texNear : texFar;
+  if (mMat.map !== tx) { mMat.map = mMat.emissiveMap = tx; mMat.needsUpdate = true; }
+  if (state === 'play' && d < 0.75) caught();
+}
+function caught() {
+  state = 'caught'; $('over').style.display = 'flex';
+  if (document.pointerLockElement) document.exitPointerLock();
+}
+function retry() {
+  Object.assign(p, findSpot(), { pitch: 0 }); spawnMonster(); state = 'play'; $('over').style.display = 'none';
+  if (!touch) { try { canvas.requestPointerLock(); } catch (e) {} }
+}
+$('over').addEventListener('click', retry);
+spawnMonster();
 
 // ---------- minimap ----------
 const mini = $('mini'), MS = 3;
@@ -211,12 +289,12 @@ function frame(now) {
   // nearest ceiling lights
   const ds = lightsOn.map(q => ({ q, d: (q.x + .5 - p.x) ** 2 + (q.y + .5 - p.z) ** 2 })).sort((a, b) => a.d - b.d);
   pool.forEach((pl, i) => { const q = ds[i]; if (q) pl.position.set(q.q.x + .5, H - 0.3, q.q.y + .5); });
-  ghost.rotation.y = Math.atan2(p.x - ghost.position.x, p.z - ghost.position.z);
+  if (state !== 'wait') updateMonster(dt); else mMesh.position.set(mon.x, 0.95, mon.z);
   renderer.render(scene, camera);
   drawMini();
   $('pos').textContent = `x ${p.x.toFixed(1)}  z ${p.z.toFixed(1)}`;
   requestAnimationFrame(frame);
 }
 $('go').textContent = touch ? 'タップして開始' : 'クリックして開始';
-window.__dbg = { p, camera, scene };
+window.__dbg = { p, camera, scene, mon, get state() { return state; }, retry };
 requestAnimationFrame(frame);
