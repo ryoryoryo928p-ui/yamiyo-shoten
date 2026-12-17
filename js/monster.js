@@ -105,4 +105,4 @@ $('over').addEventListener('click', retry);
 // 扉が開いて通れる所が変わったら、道の計算をやり直す
 function resetPath() { distFor = -1; }
 
-export { mMesh, spawnMonster, updateMonster, caught, retry, resetPath };
+export { mMesh, spawnMonster, updateMonster, caught, retry, resetPath, hasLOS };

@@ -3,6 +3,8 @@ import { $, leftUnlocked, EXITS, openCells, entranceSpot, blockedAt, relockAll }
 import { placeKeys } from './keys.js';
 import { resetItems, toggleFlash } from './items.js';
 import { placeKasa } from './kasa.js';
+import { resetYuka } from './yuka.js';
+import { resetHita } from './hita.js';
 import { canvas } from './scene.js';
 import { setExitSigns, setSeal } from './doors.js';
 import { G, p, START_FREEZE } from './state.js';
@@ -37,7 +39,7 @@ function begin(name) {
   setSeal(!(leftUnlocked() && (G.startName === 'left' || G.exitName === 'left')));
   Object.assign(p, entranceSpot(name), { pitch: 0 });
   relockAll(); G.keys.clear();                 // 鍵と扉は毎回はじめから（旧出入口の鍵の記録だけは残る）
-  setMonster(!G.tourMode); spawnMonster(); newList(); placeKeys(); resetItems(); placeKasa();
+  setMonster(!G.tourMode); spawnMonster(); newList(); placeKeys(); resetItems(); placeKasa(); resetYuka(); resetHita();
   G.state = 'play'; G.startTime = performance.now(); G.freezeT = START_FREEZE;
   $('start').style.display = 'none'; $('over').style.display = 'none'; $('win').style.display = 'none';
   $('memo').style.display = 'block'; document.body.classList.remove('title');
