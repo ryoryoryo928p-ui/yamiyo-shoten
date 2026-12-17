@@ -45,6 +45,22 @@ for (let y = 0; y < D; y++) for (let x = 0; x < W; x++) {
   }
   SB[x + ',' + y] = box;
 }
+// 生鮮（畜産 d・水産 j・農産/青果 h）：壁や棚に背中が付いていれば冷蔵の多段ケース、島なら平台(d,j)かカゴの台(h)
+const FRESH = {}; // "x,y" → { kind: 'case'|'flat'|'basket', front:[fx,fz] }
+for (let y = 0; y < D; y++) for (let x = 0; x < W; x++) {
+  const t = tileAt(x, y), key = x + ',' + y, b = SB[key];
+  if (!'djh'.includes(t) || !b || !isShelfAt(x, y)) continue;
+  const offX = b.cx - (x + .5), offZ = b.cz - (y + .5);
+  if (Math.abs(offX) > 0.01 || Math.abs(offZ) > 0.01) {         // 背中付き → 多段ケース（奥行き0.8m）
+    const bx = Math.sign(offX), bz = Math.sign(offZ), dep = 0.8, o = 0.5 - dep / 2;
+    SB[key] = bx ? { cx: x + .5 + bx * o, cz: y + .5, sx: dep, sz: 1.0 } : { cx: x + .5, cz: y + .5 + bz * o, sx: 1.0, sz: dep };
+    FRESH[key] = { kind: 'case', front: [-bx, -bz] };
+  } else {
+    const alongX = b.sx >= b.sz;
+    SB[key] = { cx: x + .5, cz: y + .5, sx: alongX ? 1.0 : 0.9, sz: alongX ? 0.9 : 1.0 };
+    FRESH[key] = { kind: t === 'h' ? 'basket' : 'flat', alongX };
+  }
+}
 const inBox = (b, px, pz, pad = 0) => Math.abs(px - b.cx) < b.sx / 2 + pad && Math.abs(pz - b.cz) < b.sz / 2 + pad;
 // 視線をさえぎる高さ（目の高さ1.6m付近より低いものは、向こうが見える）
 // サッカー台：壁ぞいの奥行き0.6mの台。背中は隣の壁（なければ通れない側）に付ける
@@ -62,6 +78,8 @@ function sightHeight(x, y) {
   if (!isSolid(x, y)) return 0;
   const t = tileAt(x, y);
   if (blocked.has(x + ',' + y) && (t === 'P' || t === 'D')) return 2.3;
+  const fk = FRESH[x + ',' + y];
+  if (fk && fk.kind !== 'case') return heightOf(x, y, 1.0);   // 平台やカゴの台は低いので向こうが見える
   if (SHELF.includes(t)) return heightOf(x, y, 1.75);
   if (t === '.' || t === 'H' || t === 'K' || t === 'X' || t === 'N') return DEFAULT_H[t];
   return heightOf(x, y, DEFAULT_H[t] ?? H);
@@ -212,7 +230,7 @@ for (let y = 0; y < D; y++) for (let x = 0; x < W; x++) {
   // 高さに合わせて段の数が変わる（0.4mごとに段板）
   const G = [], M = [];
   for (const [x, y, k] of shelfCells) {
-    const bx = SB[x + ',' + y]; if (!bx) continue;
+    const bx = SB[x + ',' + y]; if (!bx || FRESH[x + ',' + y]) continue;
     const { cx, cz, sx, sz } = bx, base = new THREE.Color(SHELF_COL[k]);
     const h = heightOf(x, y, 1.75), nb = Math.max(2, Math.floor((h - 0.12) / 0.4) + 1), top = 0.12 + (nb - 1) * 0.4;
     M.push([cx, 0.05, cz, sx - 0.02, 0.1, sz - 0.02, 0x5d626d]);
@@ -229,6 +247,78 @@ for (let y = 0; y < D; y++) for (let x = 0; x < W; x++) {
   const put = (mesh, i, [px, py, pz, sx, sy, sz, c]) => { m.compose(new THREE.Vector3(px, py, pz), q, new THREE.Vector3(sx, sy, sz)); mesh.setMatrixAt(i, m); mesh.setColorAt(i, col.set(c)); };
   G.forEach((g, i) => put(goods, i, g)); M.forEach((g, i) => put(metal, i, g));
   scene.add(goods, metal);
+}
+
+// ---------- 生鮮売り場：冷蔵の多段ケース（光る棚にパック）、平台、野菜のカゴ ----------
+{
+  const B = [], L = [], V = [];                                  // B=箱(色つき) L=光る帯 V=野菜(多面体)
+  const PACK = { d: [0xd97a86, 0xc95b6b, 0xe8a0a8, 0xb84a5a, 0xe3b9a0], j: [0xf0e8e0, 0xe86f5a, 0x6f8fc9, 0xd9d2c8, 0xf2a07a], h: [0x6fbf4a, 0x3f8f35, 0xe08a2a, 0xd23a2a, 0x8a4fa8, 0xf0d050] };
+  const VEG = [[0xa9d16b, 1.5, 1.2], [0x2f6b2a, 1.1, 1.0], [0xe07a2a, 0.5, 1.6], [0xd23a2a, 0.75, 0.7], [0xc9a06a, 0.8, 0.75], [0x8ec46b, 0.45, 2.2]];
+  for (const [x, y, k] of shelfCells) {
+    const f = FRESH[x + ',' + y]; if (!f) continue;
+    const b = SB[x + ',' + y], pal = PACK[k];
+    const pc = i => pal[Math.floor(rnd(x * 13 + i, y * 7 + i * 3) * pal.length)];
+    if (f.kind === 'case') {
+      // ローカル座標：u=横、v=背中からの距離、y=高さ
+      const [fx, fz] = f.front, depth = 0.8;
+      const backX = b.cx - fx * depth / 2, backZ = b.cz - fz * depth / 2;
+      const put = (arr, u, v, py, su, sv, sy, c) => arr.push(fx ? [backX + fx * v, py, b.cz + u, sv, sy, su, c] : [b.cx + u, py, backZ + fz * v, su, sy, sv, c]);
+      const trim = k === 'h' ? 0x2f7d3a : 0x2a2d33;
+      put(B, 0, 0.04, 1.0, 1.0, 0.08, 2.0, 0x1c1e23);              // 背板
+      put(B, 0, 0.4, 0.27, 1.0, 0.8, 0.54, trim);                  // 下の台（深いケース）
+      put(B, 0, 0.78, 0.6, 1.0, 0.04, 0.14, 0xd8dde3);             // 手前のガラスのふち
+      put(B, 0, 0.22, 2.02, 1.0, 0.44, 0.08, trim);                // 上の屋根
+      put(L, 0, 0.4, 1.97, 0.96, 0.05, 0.02, 0xf4fbff);            // 屋根の照明
+      for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) {    // 下のケースに寝かせたパック
+        const c = pc(i * 2 + j + 40);
+        put(B, -0.32 + i * 0.32, 0.3 + j * 0.24, 0.57, 0.28, 0.2, 0.02, 0xf2f2f2);
+        put(B, -0.32 + i * 0.32, 0.3 + j * 0.24, 0.6, 0.24, 0.16, 0.04, c);
+      }
+      for (let lv = 0; lv < 4; lv++) {                             // 上ほど奥行きが浅い棚
+        const py = 0.86 + lv * 0.27, end = 0.66 - lv * 0.07;
+        put(B, 0, (0.08 + end) / 2, py, 1.0, end - 0.08, 0.025, 0x8f959f);
+        put(B, 0, end, py - 0.01, 1.0, 0.012, 0.05, 0xf2e6a0);     // 値札の帯
+        put(L, 0, end - 0.06, py - 0.02, 0.94, 0.03, 0.01, 0xeaf6ff); // 棚の下の照明
+        for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) {
+          const v = end - 0.12 - j * 0.2; if (v < 0.14) continue;
+          const c = pc(lv * 9 + i * 2 + j);
+          put(B, -0.32 + i * 0.32, v, py + 0.025, 0.28, 0.18, 0.02, 0xf2f2f2);  // 白いトレー
+          put(B, -0.32 + i * 0.32, v, py + 0.055, 0.24, 0.14, 0.045, c);        // 中身
+        }
+      }
+    } else if (f.kind === 'flat') {
+      // 平台：腰の高さの冷蔵ケース。上からパックが見える
+      const lw = f.alongX ? 1.0 : 0.9, ld = f.alongX ? 0.9 : 1.0;
+      B.push([b.cx, 0.38, b.cz, lw, 0.76, ld, 0x2a2d33]);
+      B.push([b.cx, 0.79, b.cz, lw, 0.06, ld, 0x9aa0ac]);
+      L.push([b.cx, 0.8, b.cz, lw * 0.9, 0.012, ld * 0.85, 0xdfefff]);
+      for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) {
+        const px = b.cx + (-0.3 + i * 0.3) * (f.alongX ? 1 : 0.9), pz = b.cz + (-0.28 + j * 0.28) * (f.alongX ? 0.9 : 1);
+        B.push([px, 0.84, pz, 0.26, 0.02, 0.22, 0xf2f2f2]); B.push([px, 0.87, pz, 0.22, 0.045, 0.18, pc(i * 3 + j)]);
+      }
+      for (const s of [-1, 1]) B.push(f.alongX ? [b.cx, 0.72, b.cz + s * 0.455, 1.0, 0.05, 0.012, 0xf2e6a0] : [b.cx + s * 0.455, 0.72, b.cz, 0.012, 0.05, 1.0, 0xf2e6a0]);
+    } else {
+      // 野菜のカゴ：木の台にカゴを段々に置いて山盛り
+      const low = 0.55, top = 0.95;
+      B.push([b.cx, low / 2, b.cz, 0.98, low, 0.9, 0x6b4426]);
+      B.push([b.cx, low + (top - low) / 2, b.cz, 0.42, top - low, 0.42, 0x7d5130]);
+      const spots = [[-0.26, -0.22, low], [0.26, -0.22, low], [-0.26, 0.22, low], [0.26, 0.22, low], [0, 0, top]];
+      spots.forEach(([ox, oz, by], si) => {
+        B.push([b.cx + ox, by + 0.06, b.cz + oz, 0.4, 0.12, 0.36, 0xa77b45]);
+        const vk = VEG[Math.floor(rnd(x * 5 + si, y * 9 + si) * VEG.length)];
+        for (let n = 0; n < 5; n++) {
+          const a = rnd(x * 7 + si, y * 5 + n) * Math.PI * 2, rr = n === 4 ? 0 : 0.1;
+          V.push([b.cx + ox + Math.cos(a) * rr, by + 0.17 + (n === 4 ? 0.07 : 0), b.cz + oz + Math.sin(a) * rr, vk[0], vk[1], vk[2], rnd(n, x + y + si)]);
+        }
+      });
+    }
+  }
+  const m = new THREE.Matrix4(), col = new THREE.Color(), q = new THREE.Quaternion(), e = new THREE.Euler();
+  const inst = (geo, mat, arr, fn) => { if (!arr.length) return; const im = new THREE.InstancedMesh(geo, mat, arr.length); arr.forEach((a, i) => { fn(a); im.setMatrixAt(i, m); im.setColorAt(i, col.set(a[6] !== undefined && geo === unit ? a[6] : a[3])); }); scene.add(im); };
+  inst(unit, new THREE.MeshLambertMaterial(), B, a => m.compose(new THREE.Vector3(a[0], a[1], a[2]), q.identity(), new THREE.Vector3(a[3], a[4], a[5])));
+  inst(unit, new THREE.MeshBasicMaterial(), L, a => m.compose(new THREE.Vector3(a[0], a[1], a[2]), q.identity(), new THREE.Vector3(a[3], a[4], a[5])));
+  inst(new THREE.IcosahedronGeometry(0.1, 0), new THREE.MeshLambertMaterial({ flatShading: true }), V,
+    a => m.compose(new THREE.Vector3(a[0], a[1], a[2]), q.setFromEuler(e.set(a[6] * 3, a[6] * 6, a[5] > 1.5 ? 1.3 : 0)), new THREE.Vector3(a[4], a[4] * (a[5] > 1.5 ? 0.6 : 0.85), a[4] * a[5])));
 }
 
 // ---------- bakery: 焼きたてパン（木のひな壇にカゴ、丸いパンを山盛り） ----------
