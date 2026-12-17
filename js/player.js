@@ -16,6 +16,7 @@ import { placeHiso } from './hiso.js';
 import { placeOkai } from './okai.js';
 import { placePito } from './pito.js';
 import { applyCarry } from './carry.js';
+import { setTonight, rollTonight, tonightNow } from './tonight.js';
 // 1回の挑戦で出る怪異（案）：店内は のっぺり＋（びゅんびゅんさま／ネジネジくん／ぐるぐるさん から1種類）。
 // バックヤードは カサカサさん＋どろどろさん。ゆかは条件つき、ヒタヒタさんは演出なので数えない
 const EXTRA = ['byun', 'neji', 'guru', 'hiso', 'okai', 'nico'];   // 店内：のっぺり＋このうち1種類
@@ -24,7 +25,7 @@ import { canvas } from './scene.js';
 import { setExitSigns, setSeal } from './doors.js';
 import { G, p, START_FREEZE } from './state.js';
 import { mMesh, spawnMonster } from './monster.js';
-import { newList } from './shop.js';
+import { newList, toast } from './shop.js';
 
 // ---------- player ----------
 const keys = {};
@@ -46,11 +47,12 @@ let locked = false;
 document.addEventListener('pointerlockchange', () => { locked = document.pointerLockElement === canvas; });
 addEventListener('mousemove', e => { if (locked) look(e.movementX, e.movementY, 0.0024); else if (e.buttons === 1 && !touch) look(e.movementX, e.movementY, 0.0035); });
 // 開始画面で選んだ出入口から入る。出口は毎回ランダム（右・搬入口、解放済みなら左も）。入った扉が出口になることもある
-// opt：続きから遊ぶとき、出口と追加の怪異と持ち込みを前と同じにする（{ exit, extra, extraBack, carry }）
+// opt：続きから遊ぶとき、出口と追加の怪異と持ち込みと今夜の条件を前と同じにする（{ exit, extra, extraBack, carry, tonight }）
 function begin(name, opt = {}) {
   if (name === 'left' && !leftUnlocked()) return;
   if (!opt.exit) clearRun();                     // 新しく始めたら、途中のセーブは消す
   G.startName = name;
+  setTonight(opt.tonight !== undefined ? opt.tonight : G.tonight);   // 今夜の条件（開始画面で出ていたもの。続きから遊ぶときは保存したもの）
   applyCarry(opt.carry);                          // 持ち込みアイテム（開始画面で選んだもの。続きから遊ぶときは保存したもの）
   const cand = ['right', 'dock', ...(leftUnlocked() ? ['left'] : [])].filter(n => EXITS[n]);
   G.exitName = opt.exit && EXITS[opt.exit] ? opt.exit : cand[Math.floor(Math.random() * cand.length)];
@@ -65,11 +67,13 @@ function begin(name, opt = {}) {
   placeHiso(G.extra === 'hiso'); placeOkai(G.extra === 'okai'); placeNico(G.extra === 'nico');
   placeDoro(G.extraBack === 'doro'); placePito(G.extraBack === 'pito');
   G.state = 'play'; G.startTime = performance.now(); G.freezeT = START_FREEZE;
+  if (G.tonight) toast('🌙 今夜は、' + tonightNow().name);
   $('start').style.display = 'none'; $('over').style.display = 'none'; $('win').style.display = 'none';
   $('memo').style.display = 'block'; document.body.classList.remove('title');
   if (!touch) { try { const r = canvas.requestPointerLock(); if (r && r.catch) r.catch(() => {}); } catch (e) {} }
 }
 function showStart() {
+  rollTonight();
   G.state = 'wait'; $('over').style.display = 'none'; $('win').style.display = 'none'; $('memo').style.display = 'none';
   $('start').style.display = 'flex'; document.body.classList.add('title'); refreshLeft(); renderRecords(); refreshContinue();
   if (document.pointerLockElement) document.exitPointerLock();
