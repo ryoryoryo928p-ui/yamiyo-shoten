@@ -63,6 +63,19 @@ function renderSnd() { $('snd').textContent = isMuted() ? '🔇' : '🔊'; }
 $('snd').addEventListener('pointerdown', e => { e.stopPropagation(); setMuted(!isMuted()); renderSnd(); });
 addEventListener('keydown', e => { if (e.code === 'KeyV' && !e.repeat) { setMuted(!isMuted()); renderSnd(); } });
 renderSnd();
+// 全画面（ブラウザの上の帯を消す）：PC と Android で使える。iPhone の Safari は対応していないので、ボタンを出さない（「ホーム画面に追加」で全画面になる）
+{
+  const el = document.documentElement, req = el.requestFullscreen || el.webkitRequestFullscreen;
+  const standalone = matchMedia('(display-mode: fullscreen)').matches || matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+  if (req && !standalone) {
+    $('fs').style.display = 'flex';
+    $('fs').addEventListener('pointerdown', e => {
+      e.stopPropagation();
+      if (document.fullscreenElement || document.webkitFullscreenElement) (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+      else { const r = req.call(el); if (r && r.catch) r.catch(() => {}); try { screen.orientation.lock('landscape').catch(() => {}); } catch (err) {} }
+    });
+  }
+}
 
 // ---------- loop ----------
 function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
