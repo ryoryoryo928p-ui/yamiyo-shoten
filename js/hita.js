@@ -46,4 +46,4 @@ function updateHita(dt) {
   if (H_.t >= H_.dur) { H_.state = 'off'; H_.wait = rnd(GAP_MIN, GAP_MAX); mesh.visible = false; }
 }
 function hideHita() { mesh.visible = false; }
-export { H_ as hita, resetHita, updateHita, hideHita };
+export { H_ as hita, resetHita, updateHita, hideHita, mat as hitaMat };

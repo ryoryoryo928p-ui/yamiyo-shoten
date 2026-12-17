@@ -2,14 +2,14 @@
 // - 冷凍ケースが開く：近くの冷凍ケースの扉がひとりでに開いて、冷気が流れ出る。しばらくして閉まる
 // - 缶が浮く：床の上に、ジュースの缶がふわりと浮かんで、あとで落ちて転がる
 // - 停電：店内の灯りが一瞬で消えて、しばらくして、ちらつきながら戻る
-// - 床から浮き上がる：目の前の床から、ひそひそさんに似た影が浮き上がって、こちらを向いて、沈んでいく（当たらない）
+// - 床から浮き上がる：目の前の床から、偽物のヒタヒタさん（長い黒髪で顔が見えない白い服）が浮き上がって、しばらく漂って、沈んでいく（当たらない）
 import * as THREE from '../vendor/three.module.js';
 import { STORE, BACK, regionAt, isSolid } from './map.js';
 import { scene } from './scene.js';
 import { G, p } from './state.js';
 import { freezerDoors } from './shelves.js';
 import { onTubes } from './lights.js';
-import { hisoTex } from './hiso.js';
+import { hitaMat } from './hita.js';
 import { spatial, burst, tone, thud } from './sound.js';
 import { randomFloor } from './grid.js';
 
@@ -38,8 +38,8 @@ function mist() {
 }
 function riser() {
   if (!riseMesh) {
-    const m = new THREE.MeshBasicMaterial({ map: hisoTex.back, transparent: true, alphaTest: 0.5, color: 0xc8c8d0 });
-    riseMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.95, 1.7), m); riseMesh.visible = false; scene.add(riseMesh);
+    const m = new THREE.MeshBasicMaterial({ map: hitaMat.map, transparent: true, alphaTest: 0.5, color: 0xc8c8d0 });
+    riseMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 1.75), m); riseMesh.visible = false; scene.add(riseMesh);
   }
   return riseMesh;
 }
@@ -90,8 +90,8 @@ const START = {
     const los = (x, z) => { for (let i = 1; i < 10; i++) if (isSolid(Math.floor(p.x + (x - p.x) * i / 10), Math.floor(p.z + (z - p.z) * i / 10))) return false; return true; };
     const c = randomFloor(STORE, (x, y) => { const dx = x + .5 - p.x, dz = y + .5 - p.z, d = Math.hypot(dx, dz); return d > 4 && d < 7 && (dx * fx + dz * fz) / d > 0.64 && los(x + .5, y + .5); });
     if (!c) return false;
-    const m = riser(); m.material.map = hisoTex.back; m.material.needsUpdate = true; m.visible = true;
-    S.act = { id: 'rise', t: 0, x: c[0] + .5, z: c[1] + .5, face: false, sn: 0 };
+    riser().visible = true;
+    S.act = { id: 'rise', t: 0, x: c[0] + .5, z: c[1] + .5, sn: 0 };
     return true;
   },
 };
@@ -150,10 +150,9 @@ const STEP = {
   rise(a, dt) {
     const m = riser(), T = 6.6;
     const k = a.t < 2.8 ? ease(a.t / 2.8) : a.t < 4.6 ? 1 : 1 - ease((a.t - 4.6) / 2);
-    m.position.set(a.x, -0.9 + (1.05 + 0.9) * k + (k === 1 ? Math.sin(a.t * 2) * 0.03 : 0), a.z);   // 床から出てくる（床の下は見えない）
+    m.position.set(a.x, -0.95 + (1.1 + 0.95) * k + (k === 1 ? Math.sin(a.t * 2) * 0.03 : 0), a.z);   // 床から出てくる（床の下は見えない）
     m.rotation.y = Math.atan2(p.x - a.x, p.z - a.z);
-    if (a.t > 3.9 && !a.face) { a.face = true; m.material.map = hisoTex.front; m.material.needsUpdate = true; burst({ vol: 0.16, freq: 2500, q: 0.6, dur: 0.35 }); }
-    a.sn -= dt; if (a.sn <= 0 && a.t < 5.6) { const s = spatial(a.x, a.z, 12); burst({ vol: 0.18 * s.vol, pan: s.pan, freq: 4200 + Math.random() * 1800, q: 1.5, dur: 0.06 + Math.random() * 0.1 }); a.sn = 0.07 + Math.random() * 0.25; }   // ひそひそ声
+    a.sn -= dt; if (a.sn <= 0 && a.t < 5.6) { const s = spatial(a.x, a.z, 12); burst({ vol: 0.22 * s.vol, pan: s.pan, freq: 700 + Math.random() * 300, q: 0.8, dur: 0.5, type: 'lowpass' }); a.sn = 0.9 + Math.random() * 0.4; }   // 息のような、低い音
     return a.t >= T;
   },
 };
