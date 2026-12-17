@@ -61,6 +61,7 @@ function placeItems() {
   const keyPos = Object.values(keyItems).filter(k => k.pos).map(k => k.pos);
   const ok = ([x, y]) => (tileAt(x, y) === '_' || tileAt(x, y) === 'B') && Math.hypot(x + .5 - p.x, y + .5 - p.z) > 6
     && keyPos.every(k => Math.hypot(k[0] - x - .5, k[2] - y - .5) > 1.5)
+    && G.list.every(i => Math.abs(i.cell[0] - x) + Math.abs(i.cell[1] - y) > 2)   // メモの商品のマスの近くには置かない（「取る」と重ならないように）
     && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => isSolid(x + dx, y + dy));   // 壁や棚のきわに落ちている
   let storeSeed = null, backSeed = null;
   for (let y = 0; y < D && !(storeSeed && backSeed); y++) for (let x = 0; x < W; x++) {
