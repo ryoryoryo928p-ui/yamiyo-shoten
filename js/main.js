@@ -5,8 +5,10 @@ const H = 3.0, EYE = 1.6, RAD = 0.28;
 const SHELF = 'abcdefghijklmno';
 const SOLID = new Set(['.', '#', 'R', 'X', 'N', 'H', 'K', '1', '2', '3', '4', ...SHELF]);
 const SHELF_COL = {a:0xd9622b,b:0x3aa6a0,c:0x7fb3e6,d:0xc4435a,e:0xb58a3a,f:0x8e7fd1,g:0x8a4b2a,h:0x5aa63a,i:0xd9a35c,j:0x4f8fd9,k:0xe8dcae,l:0xa9c8e8,m:0xa8483a,n:0x3fae7a,o:0xc9569a};
-const FLOOR_COL = {_:'#323946', B:'#4a3d5e', T:'#33527f', C:'#2c7487', P:'#6b4a2a', D:'#2f7f4f', '3':'#323946'};
+const FLOOR_COL = {_:'#b9bec9', B:'#4a3d5e', T:'#33527f', C:'#2c7487', P:'#6b4a2a', D:'#2f7f4f', '3':'#323946'};
 const $ = id => document.getElementById(id);
+// 場所から決まる疑似乱数（毎回同じ見た目になる）
+function rnd(a, b) { let h = (Math.imul(a + 7, 374761393) + Math.imul(b + 13, 668265263)) >>> 0; h = Math.imul(h ^ (h >>> 13), 1274126177) >>> 0; return ((h ^ (h >>> 16)) >>> 0) / 4294967296; }
 
 const map = await (await fetch('data/map.json')).json();
 const W = map.w, D = map.h, tiles = map.tiles;
@@ -39,10 +41,19 @@ scene.add(new THREE.AmbientLight(0x6670a0, 0.55));
   for (let y = 0; y < D; y++) for (let x = 0; x < W; x++) {
     const t = tiles[y][x];
     if (t === '.') continue;
+    if (t === '_') {
+      // 白っぽいタイル：1マスを2×2枚のタイルにして、目地を入れる
+      g.fillStyle = '#7d8391'; g.fillRect(x * S, y * S, S, S);
+      for (let ty = 0; ty < 2; ty++) for (let tx = 0; tx < 2; tx++) {
+        const v = 182 + Math.floor(rnd(x * 2 + tx, y * 2 + ty) * 22);
+        g.fillStyle = `rgb(${v},${v + 3},${v + 10})`;
+        g.fillRect(x * S + tx * 8 + 1, y * S + ty * 8 + 1, 7, 7);
+      }
+      continue;
+    }
     g.fillStyle = FLOOR_COL[t] || FLOOR_COL._;
     g.fillRect(x * S, y * S, S, S);
     g.strokeStyle = '#0003'; g.strokeRect(x * S + .5, y * S + .5, S - 1, S - 1);
-    if ((x + y) % 2 === 0) { g.fillStyle = '#ffffff08'; g.fillRect(x * S, y * S, S, S); }
   }
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace; tex.magFilter = THREE.NearestFilter; tex.minFilter = THREE.LinearFilter; tex.generateMipmaps = false;
@@ -63,13 +74,14 @@ function stripeMat() {
   return new THREE.MeshLambertMaterial({ map: t });
 }
 const boxes = []; // {x,y,h,w,d,color,yoff}
+const wallCells = [], shelfCells = [];
 const stripe = stripeMat(), stripedMeshes = [];
 const unit = new THREE.BoxGeometry(1, 1, 1);
 for (let y = 0; y < D; y++) for (let x = 0; x < W; x++) {
   const t = tiles[y][x], blk = blocked.has(x + ',' + y);
   const add = (h, color, o = {}) => boxes.push({ x, y, h, color, w: o.w || 0.98, d: o.d || 0.98, yo: o.yo || 0 });
-  if (t === '#') add(H, 0x5b6275, { w: 1, d: 1 });
-  else if (SHELF.includes(t)) { const c = new THREE.Color(SHELF_COL[t]).multiplyScalar(0.8); add(1.8, c); add(0.12, 0x222428, { yo: 1.8, w: 1, d: 1 }); }
+  if (t === '#') wallCells.push([x, y]);
+  else if (SHELF.includes(t)) shelfCells.push([x, y, t]);
   else if (t === 'R') add(1.0, 0xd9a521);
   else if (t === 'H') add(H, 0x7e8798, { w: 1, d: 1 });
   else if (t === 'K') add(2.2, 0x8b2e2e);
@@ -92,6 +104,73 @@ for (let y = 0; y < D; y++) for (let x = 0; x < W; x++) {
   scene.add(mesh);
 }
 
+// ---------- walls: 白い壁に下だけ色の帯 + レジ側の貼り紙 ----------
+{
+  const c = document.createElement('canvas'); c.width = 16; c.height = 48; const g = c.getContext('2d');
+  g.fillStyle = '#c9ccd3'; g.fillRect(0, 0, 16, 48);
+  for (let i = 0; i < 18; i++) { g.fillStyle = 'rgba(110,115,130,0.07)'; g.fillRect(Math.floor(rnd(i, 1) * 16), Math.floor(rnd(i, 2) * 30), 1, 1 + Math.floor(rnd(i, 3) * 3)); }
+  g.fillStyle = '#2c4c52'; g.fillRect(0, 31, 16, 1);
+  g.fillStyle = '#3f6b73'; g.fillRect(0, 32, 16, 16);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.magFilter = THREE.NearestFilter; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter;
+  const mesh = new THREE.InstancedMesh(unit, new THREE.MeshLambertMaterial({ map: t }), wallCells.length), m = new THREE.Matrix4();
+  wallCells.forEach(([x, y], i) => { m.compose(new THREE.Vector3(x + .5, H / 2, y + .5), new THREE.Quaternion(), new THREE.Vector3(1, H, 1)); mesh.setMatrixAt(i, m); });
+  scene.add(mesh);
+  // 貼り紙（レジ側＝南寄りの壁に、場所から決まる位置で）
+  const posters = [
+    ['特売', '#c8302c', '#fff', '本日限り'], ['深夜営業', '#1d3f78', '#fff', '24時間'], ['防犯カメラ', '#e8e4d0', '#222', '作動中'],
+    ['お静かに', '#e8e4d0', '#222', ''], ['迷子の', '#f1d84a', '#222', 'お知らせ'], ['レジ混雑', '#e8e4d0', '#b22', 'します']];
+  const ptex = posters.map(([a, bg, fg, b]) => {
+    const pc = document.createElement('canvas'); pc.width = 44; pc.height = 60; const q = pc.getContext('2d');
+    q.fillStyle = bg; q.fillRect(0, 0, 44, 60); q.fillStyle = fg; q.textAlign = 'center'; q.textBaseline = 'middle';
+    q.font = 'bold 14px sans-serif'; q.fillText(a, 22, 24, 38);
+    q.font = 'bold 9px sans-serif'; q.fillText(b, 22, 42, 38); q.strokeStyle = fg + '88'; q.strokeRect(2.5, 2.5, 39, 55);
+    const tx = new THREE.CanvasTexture(pc); tx.colorSpace = THREE.SRGBColorSpace; tx.magFilter = tx.minFilter = THREE.NearestFilter; tx.generateMipmaps = false;
+    return new THREE.MeshLambertMaterial({ map: tx });
+  });
+  const pg = new THREE.PlaneGeometry(0.5, 0.68);
+  const faces = [[0, -1, Math.PI], [0, 1, 0], [-1, 0, -Math.PI / 2], [1, 0, Math.PI / 2]];
+  for (const [x, y] of wallCells) {
+    if (y < 20) continue;
+    faces.forEach(([dx, dy, rot], k) => {
+      const nx = x + dx, ny = y + dy;
+      if (nx < 0 || ny < 0 || nx >= W || ny >= D || isSolid(nx, ny) || rnd(x * 4 + k, y) > 0.3) return;
+      const pm = new THREE.Mesh(pg, ptex[Math.floor(rnd(y, x * 4 + k) * ptex.length)]);
+      pm.position.set(x + .5 + dx * 0.51, 1.5 + (rnd(x, y + k) - 0.5) * 0.3, y + .5 + dy * 0.51);
+      pm.rotation.set(0, rot, (rnd(x + k, y * 3) - 0.5) * 0.12); scene.add(pm);
+    });
+  }
+}
+
+// ---------- shelves: 金属の棚に商品が並ぶ ----------
+{
+  // 商品：高さのちがう箱や袋が並ぶ（色は売り場ごとにあとで掛ける）
+  const pc = document.createElement('canvas'); pc.width = 32; pc.height = 12; const g = pc.getContext('2d');
+  g.fillStyle = '#121216'; g.fillRect(0, 0, 32, 12);
+  for (let i = 0, x = 0; x < 32; i++) {
+    const w = 3 + Math.floor(rnd(i, 7) * 3), h = 6 + Math.floor(rnd(i, 9) * 6), v = 150 + Math.floor(rnd(i, 11) * 100);
+    g.fillStyle = `rgb(${v},${v},${v})`; g.fillRect(x, 12 - h, w - 1, h);
+    g.fillStyle = `rgb(${Math.min(255, v + 60)},${Math.min(255, v + 60)},${Math.min(255, v + 60)})`; g.fillRect(x, 12 - h + Math.floor(h / 3), w - 1, 2);
+    x += w;
+  }
+  const t = new THREE.CanvasTexture(pc); t.colorSpace = THREE.SRGBColorSpace; t.magFilter = t.minFilter = THREE.NearestFilter; t.generateMipmaps = false;
+  const goods = new THREE.InstancedMesh(unit, new THREE.MeshLambertMaterial({ map: t }), shelfCells.length * 4);
+  const metal = new THREE.InstancedMesh(unit, new THREE.MeshLambertMaterial(), shelfCells.length * 10);
+  const m = new THREE.Matrix4(), col = new THREE.Color(), q = new THREE.Quaternion();
+  let gi = 0, mi = 0;
+  const put = (mesh, i, px, py, pz, sx, sy, sz, c) => { m.compose(new THREE.Vector3(px, py, pz), q, new THREE.Vector3(sx, sy, sz)); mesh.setMatrixAt(i, m); mesh.setColorAt(i, col.set(c)); };
+  for (const [x, y, k] of shelfCells) {
+    const cx = x + .5, cz = y + .5, base = new THREE.Color(SHELF_COL[k]);
+    put(metal, mi++, cx, 0.05, cz, 0.98, 0.1, 0.98, 0x5d626d);
+    [0.12, 0.52, 0.92, 1.32, 1.72].forEach(by => put(metal, mi++, cx, by, cz, 1.0, 0.05, 1.0, 0x9aa0ac));
+    [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([a, b]) => put(metal, mi++, cx + a * 0.47, 0.88, cz + b * 0.47, 0.06, 1.76, 0.06, 0x6f7582));
+    [0.12, 0.52, 0.92, 1.32].forEach((by, lv) => {
+      const f = 0.72 + rnd(x * 5 + lv, y * 3) * 0.5;
+      put(goods, gi++, cx, by + 0.025 + 0.17, cz, 0.94, 0.34, 0.94, base.clone().multiplyScalar(f * 1.1));
+    });
+  }
+  scene.add(goods, metal);
+}
+
 // ---------- lights (emissive tubes + nearest point lights) ----------
 {
   const tube = new THREE.InstancedMesh(new THREE.BoxGeometry(1.1, 0.05, 0.18), new THREE.MeshBasicMaterial({ color: 0xe8f4ff }), lightsOn.length);
@@ -100,8 +179,9 @@ for (let y = 0; y < D; y++) for (let x = 0; x < W; x++) {
   scene.add(tube);
 }
 const pool = Array.from({ length: 8 }, () => { const l = new THREE.PointLight(0xdbeaff, 9, 13, 2); l.position.set(0, -10, 0); scene.add(l); return l; });
-const flash = new THREE.SpotLight(0xfff2cc, 22, 18, 0.5, 0.5, 1.4);
-flash.position.set(0.1, -0.1, 0); flash.target.position.set(0, 0, -1);
+const flash = new THREE.SpotLight(0xfff2cc, 2.2, 16, 0.5, 0.6, 0.8);
+flash.position.set(0.1, -0.1, 0.6); // 少し後ろから照らして、壁に近づいても白飛びしにくくする
+flash.target.position.set(0, 0, -1);
 camera.add(flash, flash.target);
 
 // ---------- player ----------
