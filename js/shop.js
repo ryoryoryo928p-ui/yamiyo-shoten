@@ -6,6 +6,7 @@ import { touch } from './player.js';
 import { spawnMonster, caught, retry } from './monster.js';
 import { placeTargets } from './target.js';
 import { itemAction, doItemAction } from './items.js';
+import { struggle } from './doro.js';
 import { keyAction, doKeyAction, keyNames } from './keys.js';
 
 // ---------- 本筋：買い物メモ → 棚から取る → 動くセルフレジで会計 → 出入口から脱出 ----------
@@ -73,6 +74,7 @@ function toast(t) { const el = $('toast'); el.textContent = t; el.style.opacity 
 // いま近くでできること
 function nearAction() {
   if (G.state !== 'play') return null;
+  if (G.grab > 0) return { type: 'struggle', label: `振りほどく（あと${G.grab}回）` };   // どろどろさんに掴まれている
   for (const it of G.list) {
     if (it.got) continue;
     const [x, y] = it.cell;   // 取れるのは、点滅しているこのマスだけ
@@ -91,6 +93,7 @@ function doAction() {
   if (a.type === 'take') { a.it.got = true; toast(`${a.it.name}をカゴに入れた`); renderMemo(); }
   else if (a.type === 'key' || a.type === 'unlock') doKeyAction(a);
   else if (a.type === 'item') doItemAction(a);
+  else if (a.type === 'struggle') struggle();
   else if (a.type === 'pay') { G.paid = true; EXITS[G.exitName].cells.forEach(([x, y]) => openCells.add(x + ',' + y)); toast('ピッ……会計が終わった。緑の誘導灯の出口へ'); renderMemo(); }
 }
 function win() {
@@ -103,10 +106,10 @@ function updateGoal() {
   $('prompt').style.display = a ? 'block' : 'none';
   if (a) $('prompt').textContent = a.type === 'none' ? a.label : (touch ? '' : 'E：') + a.label;
   $('act').style.display = touch && a && a.type !== 'none' ? 'flex' : 'none';
-  if (a && a.type !== 'none') $('act').textContent = a.type === 'pay' ? '会計' : a.type === 'unlock' ? '開ける' : a.type === 'item' ? '拾う' : a.type === 'key' ? (a.id === 'old' ? '開ける' : '拾う') : '取る';
+  if (a && a.type !== 'none') $('act').textContent = a.type === 'pay' ? '会計' : a.type === 'unlock' ? '開ける' : a.type === 'item' ? '拾う' : a.type === 'struggle' ? '振りほどく' : a.type === 'key' ? (a.id === 'old' ? '開ける' : '拾う') : '取る';
   if (G.state === 'play' && G.paid && EXITS[G.exitName].cells.some(([x, y]) => x === Math.floor(p.x) && y === Math.floor(p.z))) win();
 }
-addEventListener('keydown', e => { if (e.code === 'KeyE' || e.code === 'Space') doAction(); });
+addEventListener('keydown', e => { if ((e.code === 'KeyE' || e.code === 'Space') && !(e.repeat && G.grab > 0)) doAction(); });   // 振りほどくのは押しっぱなしでは数えない
 $('act').addEventListener('pointerdown', e => { e.stopPropagation(); doAction(); });
 $('memo').addEventListener('pointerdown', e => { e.stopPropagation(); $('memo').classList.toggle('fold'); renderMemo(); });   // スマホ：タップでたたむ／ひらく
 $('win').addEventListener('click', retry);

@@ -8,6 +8,7 @@ export const G = {
   startName: 'right', exitName: 'right', tourMode: false,
   hp: HP_MAX, safeT: 0, freezeT: 0, list: [], paid: false, startTime: 0,
   keys: new Set(),        // その回に持っている鍵（counter / backyard / office / old）
+  grab: 0, extra: '',     // grab：どろどろさんに掴まれている間、振りほどくまでの残り回数。extra：その回の店内の追加の怪異
   inv: [], battery: 90,   // 持ち物（'battery' / 'heal'、3枠）と、いま入っている電池の残り秒
 };
 const p = Object.assign(findSpot(), { pitch: 0, bob: 0 });
