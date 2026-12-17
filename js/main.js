@@ -1,0 +1,222 @@
+import * as THREE from '../vendor/three.module.js';
+
+const H = 3.0, EYE = 1.6, RAD = 0.28;
+const SHELF = 'abcdefghijklmno';
+const SOLID = new Set(['.', '#', 'R', 'X', 'N', 'H', 'K', '1', '2', '3', '4', ...SHELF]);
+const SHELF_COL = {a:0xd9622b,b:0x3aa6a0,c:0x7fb3e6,d:0xc4435a,e:0xb58a3a,f:0x8e7fd1,g:0x8a4b2a,h:0x5aa63a,i:0xd9a35c,j:0x4f8fd9,k:0xe8dcae,l:0xa9c8e8,m:0xa8483a,n:0x3fae7a,o:0xc9569a};
+const FLOOR_COL = {_:'#323946', B:'#4a3d5e', T:'#33527f', C:'#2c7487', P:'#6b4a2a', D:'#2f7f4f', '3':'#323946'};
+const $ = id => document.getElementById(id);
+
+const map = await (await fetch('data/map.json')).json();
+const W = map.w, D = map.h, tiles = map.tiles;
+const blocked = new Set(map.marks.filter(m => m.kind === 'block').map(m => m.x + ',' + m.y));
+const lightsOn = map.marks.filter(m => m.kind === 'light');
+const startMark = map.marks.find(m => m.kind === 'start');
+
+const tileAt = (x, y) => (x < 0 || y < 0 || x >= W || y >= D) ? '.' : tiles[y][x];
+const isSolid = (x, y) => SOLID.has(tileAt(x, y)) || blocked.has(x + ',' + y);
+
+// ---------- renderer / scene ----------
+const canvas = $('view');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: false });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x050508);
+scene.fog = new THREE.FogExp2(0x050508, 0.055);
+const camera = new THREE.PerspectiveCamera(72, 1, 0.05, 80);
+camera.rotation.order = 'YXZ';
+scene.add(camera);
+scene.add(new THREE.AmbientLight(0x6670a0, 0.55));
+
+// ---------- floor (pixel texture) ----------
+{
+  const S = 16, c = document.createElement('canvas');
+  c.width = W * S; c.height = D * S;
+  const g = c.getContext('2d');
+  g.fillStyle = '#000'; g.fillRect(0, 0, c.width, c.height);
+  for (let y = 0; y < D; y++) for (let x = 0; x < W; x++) {
+    const t = tiles[y][x];
+    if (t === '.') continue;
+    g.fillStyle = FLOOR_COL[t] || FLOOR_COL._;
+    g.fillRect(x * S, y * S, S, S);
+    g.strokeStyle = '#0003'; g.strokeRect(x * S + .5, y * S + .5, S - 1, S - 1);
+    if ((x + y) % 2 === 0) { g.fillStyle = '#ffffff08'; g.fillRect(x * S, y * S, S, S); }
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace; tex.magFilter = THREE.NearestFilter; tex.minFilter = THREE.LinearFilter; tex.generateMipmaps = false;
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(W, D), new THREE.MeshLambertMaterial({ map: tex }));
+  floor.rotation.x = -Math.PI / 2; floor.position.set(W / 2, 0, D / 2);
+  scene.add(floor);
+  const ceil = new THREE.Mesh(new THREE.PlaneGeometry(W, D), new THREE.MeshLambertMaterial({ color: 0x1b1d24 }));
+  ceil.rotation.x = Math.PI / 2; ceil.position.set(W / 2, H, D / 2);
+  scene.add(ceil);
+}
+
+// ---------- blocks ----------
+function stripeMat() {
+  const c = document.createElement('canvas'); c.width = c.height = 32;
+  const g = c.getContext('2d'); g.fillStyle = '#d4a017'; g.fillRect(0, 0, 32, 32); g.fillStyle = '#151515';
+  for (let i = -2; i < 4; i++) { g.beginPath(); g.moveTo(i * 16, 32); g.lineTo(i * 16 + 8, 32); g.lineTo(i * 16 + 40, 0); g.lineTo(i * 16 + 32, 0); g.fill(); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.magFilter = THREE.NearestFilter; t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  return new THREE.MeshLambertMaterial({ map: t });
+}
+const boxes = []; // {x,y,h,w,d,color,yoff}
+const stripe = stripeMat(), stripedMeshes = [];
+const unit = new THREE.BoxGeometry(1, 1, 1);
+for (let y = 0; y < D; y++) for (let x = 0; x < W; x++) {
+  const t = tiles[y][x], blk = blocked.has(x + ',' + y);
+  const add = (h, color, o = {}) => boxes.push({ x, y, h, color, w: o.w || 0.98, d: o.d || 0.98, yo: o.yo || 0 });
+  if (t === '#') add(H, 0x5b6275, { w: 1, d: 1 });
+  else if (SHELF.includes(t)) { const c = new THREE.Color(SHELF_COL[t]).multiplyScalar(0.8); add(1.8, c); add(0.12, 0x222428, { yo: 1.8, w: 1, d: 1 }); }
+  else if (t === 'R') add(1.0, 0xd9a521);
+  else if (t === 'H') add(H, 0x7e8798, { w: 1, d: 1 });
+  else if (t === 'K') add(2.2, 0x8b2e2e);
+  else if (t === '1') add(0.8, 0x5a3d8a);
+  else if (t === '2') add(1.0, 0x3d5a8a);
+  else if (t === '4') add(1.0, 0x3d8a6a);
+  else if (t === '3') add(2.2, 0x8a3d6a);
+  else if (t === 'X') { const m = new THREE.Mesh(unit, stripe); m.scale.set(0.98, 1.0, 0.5); m.position.set(x + .5, .5, y + .5); scene.add(m); }
+  else if (t === 'N') { const m = new THREE.Mesh(unit, stripe); m.scale.set(1, 0.25, 0.1); m.position.set(x + .5, 1.0, y + .5); scene.add(m); }
+  else if (t === 'P' || t === 'D') add(0.7, t === 'P' ? 0x6b4a2a : 0x2f9e5b, { yo: 2.3, w: 1, d: 1 });
+  if (blk && (t === 'P' || t === 'D')) add(2.3, 0x8b2e2e, { w: 0.9, d: 0.2 });
+}
+{
+  const mesh = new THREE.InstancedMesh(unit, new THREE.MeshLambertMaterial(), boxes.length);
+  const m = new THREE.Matrix4(), col = new THREE.Color();
+  boxes.forEach((b, i) => {
+    m.compose(new THREE.Vector3(b.x + .5, b.yo + b.h / 2, b.y + .5), new THREE.Quaternion(), new THREE.Vector3(b.w, b.h, b.d));
+    mesh.setMatrixAt(i, m); mesh.setColorAt(i, col.set(b.color));
+  });
+  scene.add(mesh);
+}
+
+// ---------- lights (emissive tubes + nearest point lights) ----------
+{
+  const tube = new THREE.InstancedMesh(new THREE.BoxGeometry(1.1, 0.05, 0.18), new THREE.MeshBasicMaterial({ color: 0xe8f4ff }), lightsOn.length);
+  const m = new THREE.Matrix4();
+  lightsOn.forEach((l, i) => { m.makeTranslation(l.x + .5, H - 0.04, l.y + .5); tube.setMatrixAt(i, m); });
+  scene.add(tube);
+}
+const pool = Array.from({ length: 8 }, () => { const l = new THREE.PointLight(0xdbeaff, 9, 13, 2); l.position.set(0, -10, 0); scene.add(l); return l; });
+const flash = new THREE.SpotLight(0xfff2cc, 22, 18, 0.5, 0.5, 1.4);
+flash.position.set(0.1, -0.1, 0); flash.target.position.set(0, 0, -1);
+camera.add(flash, flash.target);
+
+// ---------- placeholder dot-art ghost (billboard test) ----------
+const ghostArt = [
+ '....wwwwww....','..wwwwwwwwww..','.wwwwwwwwwwww.','.wwkkwwwwkkww.','.wwkkwwwwkkww.','.wwwwwwwwwwww.',
+ '.wwwwwkkwwwww.','.wwwwwkkwwwww.','.wwwwwwwwwwww.','.wwwwwwwwwwww.','.wwwwwwwwwwww.','.wwwwwwwwwwww.',
+ '.ww.wwwwww.ww.','.w...wwww...w.','.....wwww.....','..............'];
+let ghost;
+{
+  const c = document.createElement('canvas'); c.width = 14; c.height = 16; const g = c.getContext('2d');
+  ghostArt.forEach((r, y) => [...r].forEach((ch, x) => { if (ch === '.') return; g.fillStyle = ch === 'w' ? '#d8dbe6' : '#0a0a10'; g.fillRect(x, y, 1, 1); }));
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestFilter; t.generateMipmaps = false;
+  ghost = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 1.15), new THREE.MeshBasicMaterial({ map: t, transparent: true, alphaTest: 0.5 }));
+  ghost.position.set(22.5, 0.62, 14.5);
+  scene.add(ghost);
+}
+
+// ---------- player ----------
+function findSpot() {
+  if (startMark) return { x: startMark.x + .5, z: startMark.y + .5, yaw: 0 };
+  for (let y = D - 2; y > 0; y--) for (let x = 0; x < W; x++) if (tileAt(x, y + 1) === 'D' && !blocked.has(x + ',' + (y + 1)) && !isSolid(x, y)) return { x: x + .5, z: y + .5, yaw: 0 };
+  return { x: 2.5, z: 2.5, yaw: 0 };
+}
+const p = Object.assign(findSpot(), { pitch: 0, bob: 0 });
+const keys = {};
+let flashOn = true, running = false;
+addEventListener('keydown', e => { keys[e.code] = true; if (e.code === 'KeyF') { flashOn = !flashOn; } });
+addEventListener('keyup', e => { keys[e.code] = false; });
+const stick = { x: 0, y: 0 };
+
+function blockedAt(nx, nz) {
+  for (let cy = Math.floor(nz - RAD); cy <= Math.floor(nz + RAD); cy++)
+    for (let cx = Math.floor(nx - RAD); cx <= Math.floor(nx + RAD); cx++) if (isSolid(cx, cy)) return true;
+  return false;
+}
+function move(dx, dz) {
+  if (!blockedAt(p.x + dx, p.z)) p.x += dx;
+  if (!blockedAt(p.x, p.z + dz)) p.z += dz;
+}
+
+// ---------- input ----------
+const touch = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
+if (touch) document.body.classList.add('touch');
+function look(dx, dy, s) { p.yaw -= dx * s; p.pitch = Math.max(-1.2, Math.min(1.2, p.pitch - dy * s)); }
+let locked = false;
+document.addEventListener('pointerlockchange', () => { locked = document.pointerLockElement === canvas; });
+addEventListener('mousemove', e => { if (locked) look(e.movementX, e.movementY, 0.0024); else if (e.buttons === 1 && !touch) look(e.movementX, e.movementY, 0.0035); });
+function begin() {
+  $('start').style.display = 'none';
+  if (!touch) { try { const r = canvas.requestPointerLock(); if (r && r.catch) r.catch(() => {}); } catch (e) {} }
+}
+$('start').addEventListener('click', begin);
+canvas.addEventListener('click', () => { if (!touch && $('start').style.display === 'none' && !locked) { try { canvas.requestPointerLock(); } catch (e) {} } });
+$('fl').addEventListener('pointerdown', e => { e.stopPropagation(); flashOn = !flashOn; });
+$('how').textContent = touch ? '左をなぞって移動、右をなぞって見回し、右上の🔦で懐中電灯' : 'WASD / 矢印キーで移動、マウスで見回し（ドラッグでも可）、Shiftで走る、Fで懐中電灯、Escでカーソル解除';
+$('go').textContent = touch ? 'タップして開始' : 'クリックして開始';
+// touch zones
+const sk = $('stick'), kb = $('knob');
+let sid = null, sx = 0, sy = 0, lid = null, lx = 0, ly = 0;
+$('zl').addEventListener('pointerdown', e => { sid = e.pointerId; sx = e.clientX; sy = e.clientY; e.target.setPointerCapture(sid); sk.style.display = 'block'; sk.style.left = sx + 'px'; sk.style.top = sy + 'px'; });
+$('zl').addEventListener('pointermove', e => {
+  if (e.pointerId !== sid) return; let dx = e.clientX - sx, dy = e.clientY - sy; const l = Math.hypot(dx, dy), m = 45;
+  if (l > m) { dx *= m / l; dy *= m / l; } stick.x = dx / m; stick.y = dy / m; kb.style.left = (30 + dx) + 'px'; kb.style.top = (30 + dy) + 'px';
+});
+const endS = e => { if (e.pointerId !== sid) return; sid = null; stick.x = stick.y = 0; sk.style.display = 'none'; kb.style.left = kb.style.top = '30px'; };
+$('zl').addEventListener('pointerup', endS); $('zl').addEventListener('pointercancel', endS);
+$('zr').addEventListener('pointerdown', e => { lid = e.pointerId; lx = e.clientX; ly = e.clientY; e.target.setPointerCapture(lid); });
+$('zr').addEventListener('pointermove', e => { if (e.pointerId !== lid) return; look(e.clientX - lx, e.clientY - ly, 0.0055); lx = e.clientX; ly = e.clientY; });
+const endL = e => { if (e.pointerId === lid) lid = null; };
+$('zr').addEventListener('pointerup', endL); $('zr').addEventListener('pointercancel', endL);
+
+// ---------- minimap ----------
+const mini = $('mini'), MS = 3;
+mini.width = W * MS; mini.height = D * MS;
+const base = document.createElement('canvas'); base.width = mini.width; base.height = mini.height;
+{
+  const g = base.getContext('2d');
+  for (let y = 0; y < D; y++) for (let x = 0; x < W; x++) {
+    const t = tiles[y][x]; if (t === '.') continue;
+    g.fillStyle = blocked.has(x + ',' + y) ? '#a33' : t === '#' ? '#778' : SHELF.includes(t) ? '#' + SHELF_COL[t].toString(16).padStart(6, '0') : SOLID.has(t) ? '#a86' : (FLOOR_COL[t] || '#333');
+    g.fillRect(x * MS, y * MS, MS, MS);
+  }
+}
+function drawMini() {
+  const g = mini.getContext('2d'); g.drawImage(base, 0, 0);
+  g.fillStyle = '#ff0'; g.beginPath(); g.arc(p.x * MS, p.z * MS, 3, 0, 7); g.fill();
+  g.strokeStyle = '#ff0'; g.beginPath(); g.moveTo(p.x * MS, p.z * MS); g.lineTo(p.x * MS - Math.sin(p.yaw) * 9, p.z * MS - Math.cos(p.yaw) * 9); g.stroke();
+}
+
+// ---------- loop ----------
+function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
+addEventListener('resize', resize); resize();
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  let fx = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0) + stick.x;
+  let fz = (keys.KeyS ? 1 : 0) - (keys.KeyW ? 1 : 0) + stick.y;
+  if (keys.ArrowLeft) p.yaw += 1.9 * dt; if (keys.ArrowRight) p.yaw -= 1.9 * dt;
+  if (keys.ArrowUp) fz -= 1; if (keys.ArrowDown) fz += 1;
+  const l = Math.hypot(fx, fz); if (l > 1) { fx /= l; fz /= l; }
+  const sp = ((keys.ShiftLeft || keys.ShiftRight) ? 5.2 : 3.0) * dt;
+  const s = Math.sin(p.yaw), c = Math.cos(p.yaw);
+  move((fx * c + fz * s) * sp, (-fx * s + fz * c) * sp);
+  if (l > 0.05) p.bob += dt * ((keys.ShiftLeft || keys.ShiftRight) ? 11 : 7.5);
+  camera.position.set(p.x, EYE + Math.sin(p.bob) * 0.025 * Math.min(1, l), p.z);
+  camera.rotation.set(p.pitch, p.yaw, 0);
+  flash.visible = flashOn;
+  // nearest ceiling lights
+  const ds = lightsOn.map(q => ({ q, d: (q.x + .5 - p.x) ** 2 + (q.y + .5 - p.z) ** 2 })).sort((a, b) => a.d - b.d);
+  pool.forEach((pl, i) => { const q = ds[i]; if (q) pl.position.set(q.q.x + .5, H - 0.3, q.q.y + .5); });
+  ghost.rotation.y = Math.atan2(p.x - ghost.position.x, p.z - ghost.position.z);
+  renderer.render(scene, camera);
+  drawMini();
+  $('pos').textContent = `x ${p.x.toFixed(1)}  z ${p.z.toFixed(1)}`;
+  requestAnimationFrame(frame);
+}
+$('go').textContent = touch ? 'タップして開始' : 'クリックして開始';
+window.__dbg = { p, camera, scene };
+requestAnimationFrame(frame);
