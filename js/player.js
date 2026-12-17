@@ -1,4 +1,5 @@
 // 操作：キーボード、マウス、タッチ、歩く、開始画面と、選んだ扉から入る
+import { renderRecords } from './save.js';
 import { $, leftUnlocked, EXITS, openCells, entranceSpot, blockedAt, relockAll } from './map.js';
 import { placeKeys } from './keys.js';
 import { resetItems, toggleFlash } from './items.js';
@@ -57,7 +58,7 @@ function begin(name) {
 }
 function showStart() {
   G.state = 'wait'; $('over').style.display = 'none'; $('win').style.display = 'none'; $('memo').style.display = 'none';
-  $('start').style.display = 'flex'; document.body.classList.add('title'); refreshLeft();
+  $('start').style.display = 'flex'; document.body.classList.add('title'); refreshLeft(); renderRecords();
   if (document.pointerLockElement) document.exitPointerLock();
 }
 $('goR').addEventListener('click', e => { e.stopPropagation(); begin('right'); });
@@ -70,7 +71,7 @@ $('how').textContent = touch ? '左をなぞって移動、右をなぞって見
 $('goR').textContent = '右の出入口から入る';
 // 左の出入口のボタン：旧出入口の鍵を拾ったことがあれば選べる（開始画面を出すたびに見なおす）
 function refreshLeft() { const u = leftUnlocked(); $('goL').classList.toggle('lock', !u); $('goL').innerHTML = u ? '左の出入口（旧出入口）から入る' : '🔒 左の出入口（旧出入口）<small>旧出入口の鍵を手に入れると選べる</small>'; }
-refreshLeft();
+refreshLeft(); renderRecords();
 // touch zones
 const sk = $('stick'), kb = $('knob');
 let sid = null, sx = 0, sy = 0, lid = null, lx = 0, ly = 0;

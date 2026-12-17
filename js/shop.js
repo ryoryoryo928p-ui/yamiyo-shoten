@@ -1,8 +1,9 @@
 // 買い物の流れ：買い物メモ → 棚から取る → 動くセルフレジで会計 → 出入口から脱出。体力と、捕まったときの結果
+import { recordWin, fmt } from './save.js';
 import { sfx } from './sound.js';
 import { $, blocked, EXITS, openCells, isSolid, SB, findSpot } from './map.js';
 import { shelfCells, bakeryCells, regCells } from './store.js';
-import { G, HP_MAX, SAFE_SEC, p } from './state.js';
+import { G, hpMax, SAFE_SEC, p } from './state.js';
 import { touch } from './player.js';
 import { spawnMonster, caught, retry } from './monster.js';
 import { placeTargets } from './target.js';
@@ -18,7 +19,7 @@ const ITEMS = { a: ['ポテトチップス', 'チョコレート'], b: ['お茶 
 const LIST_N = 3;
 // 怪異ごとの「捕まったときの結果」：hurt=体力が1減る（0で最初から） / steal=カゴの商品を1つ取られる（カゴが空なら最初から） / restart=すぐ最初から
 const MONSTER_KIND = { name: 'のっぺり', onCatch: 'hurt' };
-function renderHp() { $('hp').textContent = '体力 ' + '♥'.repeat(Math.max(0, G.hp)) + '♡'.repeat(HP_MAX - Math.max(0, G.hp)); renderInv(); }   // 救急箱の「使う」の目印も合わせる
+function renderHp() { $('hp').textContent = '体力 ' + '♥'.repeat(Math.max(0, G.hp)) + '♡'.repeat(hpMax() - Math.max(0, G.hp)); renderInv(); }   // 救急箱の「使う」の目印も合わせる
 function hurtFlash() { const el = $('hurt'); el.style.transition = 'none'; el.style.opacity = 1; requestAnimationFrame(() => { el.style.transition = 'opacity .9s'; el.style.opacity = 0; }); }
 // 怪異ごとのダメージ（カサカサさんなど）。少しの間は続けて受けない
 function hurt(n, msg) {
@@ -61,7 +62,7 @@ function newList() {
   // cell：この商品を取れるマス。その売り場のマスから毎回ランダムに1つ選ぶ（近づくと点滅する）
   G.list = cats.map(k => ({ k, name: ITEMS[k][Math.floor(Math.random() * ITEMS[k].length)], got: false, cell: catCells[k][Math.floor(Math.random() * catCells[k].length)] }));
   placeTargets(G.list);
-  G.paid = false; G.startTime = performance.now(); G.hp = HP_MAX; G.safeT = 0; renderHp(); renderMemo();
+  G.paid = false; G.startTime = performance.now(); G.hp = hpMax(); G.safeT = 0; renderHp(); renderMemo();
 }
 function renderMemo() {
   const all = G.list.every(i => i.got);
@@ -100,7 +101,8 @@ function doAction() {
 }
 function win() {
   G.state = 'win'; sfx('win'); const t = (performance.now() - G.startTime) / 1000;
-  $('wintime').textContent = `かかった時間 ${Math.floor(t / 60)}分${Math.floor(t % 60)}秒`; $('win').style.display = 'flex';
+  const best = recordWin(t);
+  $('wintime').textContent = `かかった時間 ${fmt(t)}` + (best ? '（最速！）' : ''); $('win').style.display = 'flex';
   if (document.pointerLockElement) document.exitPointerLock();
 }
 function updateGoal() {
