@@ -43,6 +43,7 @@
   - `player.js`：操作、開始画面、選んだ扉から入る（`begin`）
   - `monster.js`：怪異の動き、捕まった画面
   - `shop.js`：買い物メモ、取る、会計、脱出、体力、捕まったときの結果（`MONSTER_KIND`）
+  - `target.js`：メモの商品を取れるマスの点滅（近づく `BLINK_NEAR`＝5m 以内で、周期 `BLINK_SEC`＝1秒）。取れるマスは、`shop.js` の `newList` が商品ごとに `cell` として選ぶ
   - `minimap.js`：ミニマップ
 - `js/sprites.js`：怪異のドット絵（仮絵）
 - `data/map.json`：地図（58×30。タイル、目印、凡例）

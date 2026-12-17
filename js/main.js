@@ -11,6 +11,7 @@ import { keys, stick, move, begin, showStart } from './player.js';
 import { mMesh, spawnMonster, updateMonster, retry } from './monster.js';
 import { MONSTER_KIND, onCatch, catCells, regCell, newList, nearAction, doAction, updateGoal } from './shop.js';
 import { drawMini } from './minimap.js';
+import { updateTargets } from './target.js';
 
 // 最初の怪異の位置と、最初の買い物メモ（この順番で決める）
 spawnMonster();
@@ -38,7 +39,7 @@ function frame(now) {
   const ds = lightsOn.map(q => ({ q, d: (q.x + .5 - p.x) ** 2 + (q.y + .5 - p.z) ** 2 })).sort((a, b) => a.d - b.d);
   pool.forEach((pl, i) => { const q = ds[i]; if (q) pl.position.set(q.q.x + .5, H - 0.3, q.q.y + .5); });
   updateDoors(dt); updateExitDoors(dt);
-  updateGoal();
+  updateGoal(); updateTargets();
   if (G.state === 'play') G.safeT = Math.max(0, G.safeT - dt);
   if (!G.monsterOn) mon.watched = false;
   else if (G.state !== 'wait') updateMonster(dt); else mMesh.position.set(mon.x, 0.95, mon.z);

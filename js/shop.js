@@ -4,6 +4,7 @@ import { shelfCells, bakeryCells, regCells } from './store.js';
 import { G, HP_MAX, SAFE_SEC, p } from './state.js';
 import { touch } from './player.js';
 import { spawnMonster, caught, retry } from './monster.js';
+import { placeTargets } from './target.js';
 
 // ---------- 本筋：買い物メモ → 棚から取る → 動くセルフレジで会計 → 出入口から脱出 ----------
 const CAT_NAME = { a: 'お菓子', b: '飲料', c: '冷凍食品', d: '精肉', e: 'お惣菜', f: '日用品', g: 'お酒', h: '野菜・果物', i: 'パン', j: '水産', k: '卵', l: '乳製品', m: '調味料', o: '雑誌', q: 'ベーカリー' };
@@ -45,7 +46,9 @@ for (const [x, y, k] of [...shelfCells, ...bakeryCells.map(([x, y]) => [x, y, 'q
 const regCell = regCells.find(c => c[2] === 'R');
 function newList() {
   const cats = Object.keys(catCells).sort((a, b) => Math.random() - 0.5).slice(0, LIST_N);
-  G.list = cats.map(k => ({ k, name: ITEMS[k][Math.floor(Math.random() * ITEMS[k].length)], got: false }));
+  // cell：この商品を取れるマス。その売り場のマスから毎回ランダムに1つ選ぶ（近づくと点滅する）
+  G.list = cats.map(k => ({ k, name: ITEMS[k][Math.floor(Math.random() * ITEMS[k].length)], got: false, cell: catCells[k][Math.floor(Math.random() * catCells[k].length)] }));
+  placeTargets(G.list);
   G.paid = false; G.startTime = performance.now(); G.hp = HP_MAX; G.safeT = 0; renderHp(); renderMemo();
 }
 function renderMemo() {
@@ -61,11 +64,10 @@ function nearAction() {
   if (G.state !== 'play') return null;
   for (const it of G.list) {
     if (it.got) continue;
-    for (const [x, y] of catCells[it.k]) {
-      const b = SB[x + ',' + y] || { cx: x + .5, cz: y + .5, sx: 1, sz: 1 };
-      const qx = Math.max(b.cx - b.sx / 2, Math.min(p.x, b.cx + b.sx / 2)), qz = Math.max(b.cz - b.sz / 2, Math.min(p.z, b.cz + b.sz / 2));
-      if (Math.hypot(p.x - qx, p.z - qz) < 1.05) return { type: 'take', it, label: `${it.name}を取る` };
-    }
+    const [x, y] = it.cell;   // 取れるのは、点滅しているこのマスだけ
+    const b = SB[x + ',' + y] || { cx: x + .5, cz: y + .5, sx: 1, sz: 1 };
+    const qx = Math.max(b.cx - b.sx / 2, Math.min(p.x, b.cx + b.sx / 2)), qz = Math.max(b.cz - b.sz / 2, Math.min(p.z, b.cz + b.sz / 2));
+    if (Math.hypot(p.x - qx, p.z - qz) < 1.05) return { type: 'take', it, label: `${it.name}を取る` };
   }
   if (regCell && !G.paid && Math.hypot(p.x - regCell[0] - .5, p.z - regCell[1] - .5) < 1.3)
     return G.list.every(i => i.got) ? { type: 'pay', label: '会計する' } : { type: 'none', label: 'まだメモの物がそろっていない' };
