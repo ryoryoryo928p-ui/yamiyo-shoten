@@ -5,9 +5,9 @@ import { audio, out } from './sound.js';
 let subT = 0;
 // tone：small（小さい子の声）、low（低く沈んだ声）、melt（ゆがんだ声）
 function say(who, text, tone = 'small') {
-  const el = $('sub'); el.innerHTML = `<b>${who}</b>「${text}」`; el.style.opacity = 1;
+  const el = $('sub'); el.innerHTML = who ? `<b>${who}</b>「${text}」` : text; el.style.opacity = 1;
   clearTimeout(subT); subT = setTimeout(() => el.style.opacity = 0, 1500 + text.length * 120);
-  const a = audio(); if (!a || a.state !== 'running') return;
+  const a = audio(); if (!a || a.state !== 'running' || tone === 'none') return;
   // 字数に合わせて、短い音を並べる（話し声らしく、高さを少しずつ変える）
   const n = Math.min(14, Math.ceil(text.replace(/[……。、？！　\s]/g, '').length * 0.6)), base = tone === 'low' ? 330 : tone === 'melt' ? 210 : 520;
   for (let i = 0; i < n; i++) {

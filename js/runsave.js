@@ -24,7 +24,7 @@ function collect() {
     keys: [...G.keys], unlocked: Object.entries(LOCKS).filter(([, l]) => !l.cells.some(([x, y]) => lockedCells.has(x + ',' + y))).map(([n]) => n),
     keyPos: Object.fromEntries(Object.entries(keyItems).map(([id, k]) => [id, k.pos])),
     items: items.map(i => [i.x, i.z, i.got]), inv: G.inv, battery: G.battery, flashOn: G.flashOn,
-    yuka: { used: yuka.used, state: yuka.state, x: yuka.x, z: yuka.z, away: yuka.away, escort: yuka.escort },
+    yuka: { used: yuka.used, state: yuka.state, x: yuka.x, z: yuka.z, away: yuka.away, escort: yuka.escort, lost: yuka.lost },
   };
 }
 function saveRun() { if (G.state !== 'play' && G.state !== 'carried') return; try { localStorage.setItem(KEY, JSON.stringify(collect())); } catch (e) {} }
@@ -41,7 +41,8 @@ function resume() {
   s.items.forEach(([x, z, got], i) => { const it = items[i]; if (!it) return; it.x = x; it.z = z; it.got = got; it.holder.position.set(x, 0, z); });
   G.inv = s.inv; G.battery = s.battery; G.flashOn = s.flashOn; renderInv();
   Object.assign(yuka, { used: s.yuka.used });
-  if (s.yuka.state === 'saved') Object.assign(yuka, { state: 'saved', x: s.yuka.x, z: s.yuka.z });
+  if (s.yuka.state === 'lost') Object.assign(yuka, { state: 'lost', x: s.yuka.x, z: s.yuka.z, lost: Math.min(s.yuka.lost || 0, 45), cryT: 0 });
+  else if (s.yuka.state === 'saved') Object.assign(yuka, { state: 'saved', x: s.yuka.x, z: s.yuka.z });
   else if (s.yuka.state === 'follow' || s.yuka.state === 'melt') Object.assign(yuka, { state: 'follow', x: p.x, z: p.z + 1.5, away: Math.min(s.yuka.away, 50), escort: s.yuka.escort });
   spawnMonster();   // のっぺりは、いまの場所から離れた所に出なおす
   renderMemo();
