@@ -2,11 +2,12 @@
 // 持ち物は3枠。買い物のカゴとは別。枠に入るのは電池と救急箱だけ。枠がいっぱいなら拾えない（答え19）
 // 懐中電灯は電池式。点けている間だけ減る。切れそうになるとちらつく。切れたら予備の電池に自動で入れかえる（答え18）
 // 救急箱は体力+1。PC は数字キー1〜3、スマホは枠をタップして使う（案。Maro の確認待ち）
+import { sfx } from './sound.js';
 import * as THREE from '../vendor/three.module.js';
 import { $, W, D, tileAt, isSolid, regionAt, STORE, BACK } from './map.js';
 import { scene } from './scene.js';
 import { flash } from './lights.js';
-import { G, p, HP_MAX } from './state.js';
+import { G, p, hpMax } from './state.js';
 import { toast, renderHp } from './shop.js';
 import { touch } from './player.js';
 import { sparkTex } from './spark.js';
@@ -60,6 +61,7 @@ function placeItems() {
   const keyPos = Object.values(keyItems).filter(k => k.pos).map(k => k.pos);
   const ok = ([x, y]) => (tileAt(x, y) === '_' || tileAt(x, y) === 'B') && Math.hypot(x + .5 - p.x, y + .5 - p.z) > 6
     && keyPos.every(k => Math.hypot(k[0] - x - .5, k[2] - y - .5) > 1.5)
+    && G.list.every(i => Math.abs(i.cell[0] - x) + Math.abs(i.cell[1] - y) > 2)   // メモの商品のマスの近くには置かない（「取る」と重ならないように）
     && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => isSolid(x + dx, y + dy));   // 壁や棚のきわに落ちている
   let storeSeed = null, backSeed = null;
   for (let y = 0; y < D && !(storeSeed && backSeed); y++) for (let x = 0; x < W; x++) {
@@ -86,12 +88,12 @@ function renderInv() {
   const inv = G.inv || [];
   $('inv').innerHTML = Array.from({ length: SLOTS }, (_, i) => {
     const k = inv[i];
-    const ready = k === 'heal' && G.hp < HP_MAX;
+    const ready = k === 'heal' && G.hp < hpMax();
     return `<div class="slot ${k || 'empty'}${ready ? ' ready' : ''}" data-i="${i}">${k ? INFO[k].icon : ''}<span class="n">${i + 1}</span>${k === 'heal' ? '<span class="use">使う</span>' : ''}</div>`;
   }).join('');
   // 体力が減っていて救急箱があるときは、使い方を出す
   const hi = inv.indexOf('heal'), el = $('healhint');
-  el.style.display = hi >= 0 && G.hp < HP_MAX && G.state === 'play' ? 'block' : 'none';
+  el.style.display = hi >= 0 && G.hp < hpMax() && G.state === 'play' ? 'block' : 'none';
   el.textContent = touch ? '✚ 救急箱の枠をタップで回復' : `✚ ${hi + 1} キーで回復`;
 }
 function renderBattery() {
@@ -111,7 +113,7 @@ function itemAction() {
   return null;
 }
 function doItemAction(a) {
-  a.it.got = true; G.inv.push(a.it.kind); renderInv();
+  a.it.got = true; G.inv.push(a.it.kind); renderInv(); sfx('pick');
   const n = G.inv.length;
   toast(a.it.kind === 'heal' ? `救急箱を拾った（体力が減ったら ${touch ? '枠をタップ' : n + ' キー'} で使う）` : `電池を拾った（切れたら自動で入れかえる）`);
 }
@@ -119,16 +121,17 @@ function useSlot(i) {
   if (G.state !== 'play') return;
   const k = G.inv[i]; if (!k) return;
   if (k === 'heal') {
-    if (G.hp >= HP_MAX) return toast('体力は減っていない');
-    G.hp++; G.inv.splice(i, 1); renderHp(); renderInv(); toast('救急箱を使った。体力が1つ戻った');
+    if (G.hp >= hpMax()) return toast('体力は減っていない');
+    G.hp++; G.inv.splice(i, 1); renderHp(); renderInv(); sfx('heal'); toast('救急箱を使った。体力が1つ戻った');
   } else toast('電池は、切れたら自動で入れかえる');
 }
 // 予備の電池に入れかえる。なければ false
 function swapBattery() {
   const i = G.inv.indexOf('battery'); if (i < 0) return false;
-  G.inv.splice(i, 1); G.battery = BATTERY_SEC; renderInv(); return true;
+  G.inv.splice(i, 1); G.battery = BATTERY_SEC; renderInv(); sfx('swap'); return true;
 }
 function toggleFlash() {
+  sfx('click');
   if (G.flashOn) { G.flashOn = false; return; }
   if (G.battery <= 0 && !swapBattery()) return toast('電池がない');
   G.flashOn = true;

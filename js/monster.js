@@ -1,4 +1,6 @@
 // 怪異：見つめている間は動かない。見ていないと、床をたどって近づいてくる
+import { recordCaught } from './save.js';
+import { sfx } from './sound.js';
 import * as THREE from '../vendor/three.module.js';
 import { PALETTE, MONSTER } from './sprites.js';
 import { $, map, W, D, tiles, isSolid, SB, inBox, sightHeight, regionAt, STORE } from './map.js';
@@ -106,6 +108,7 @@ function updateMonster(dt) {
   if (G.state === 'play' && d < 0.75 && !(mon.giveup > 0)) onCatch();
 }
 function caught() {
+  sfx('caught'); recordCaught();
   G.state = 'caught'; $('over').style.display = 'flex';
   if (document.pointerLockElement) document.exitPointerLock();
 }

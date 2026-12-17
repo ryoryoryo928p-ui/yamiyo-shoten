@@ -1,12 +1,13 @@
 // 鍵（段階2）：棚の「サービスカウンターの鍵」→ サービスカウンターの中の「バックヤードの鍵」→ バックヤードのどこかの「事務所の鍵」
 // → 事務所の机の引き出しの「旧出入口の鍵」（これだけ次の回へ持ち越し。拾った瞬間に記録）。
 // 鍵はキラリと光って見える。持ち物の枠は取らない。置き場所は毎回ランダム（旧出入口の鍵は事務所の机）
+import { sfx } from './sound.js';
 import * as THREE from '../vendor/three.module.js';
-import { W, D, tileAt, SB, LOCKS, lockedCells, unlock, saveLeftUnlocked, isSolid } from './map.js';
+import { W, D, tileAt, SB, LOCKS, lockedCells, unlock, saveLeftUnlocked, leftUnlocked, isSolid } from './map.js';
 import { scene } from './scene.js';
 import { sparkTex } from './spark.js';
 import { G, p } from './state.js';
-import { catCells, toast, renderMemo } from './shop.js';
+import { catCells, toast, renderMemo, renderHp } from './shop.js';
 import { resetPath } from './monster.js';
 
 const KEY_INFO = {
@@ -89,11 +90,15 @@ function keyAction() {
 }
 function doKeyAction(a) {
   if (a.type === 'key') {
-    G.keys.add(a.id);
-    if (a.id === 'old') { saveLeftUnlocked(); toast('引き出しに、旧出入口の鍵があった。次から左の出入口を選べる'); }
+    G.keys.add(a.id); sfx('key');
+    if (a.id === 'old') {
+      const first = !leftUnlocked(); saveLeftUnlocked();
+      if (first) { G.hp++; renderHp(); }   // 体力の最大が1つ増える（次の回からも4つ）。いまの回も1つ回復
+      toast(first ? '引き出しに、旧出入口の鍵があった。体力のハートが1つ増えた。次から左の出入口も選べる' : '引き出しに、旧出入口の鍵があった');
+    }
     else toast(`${KEY_INFO[a.id].name}を手に入れた`);
     renderMemo();
-  } else if (a.type === 'unlock') { unlock(a.lock); resetPath(); toast(a.lock === 'backyard' && LOCKS.backyard.extra.length ? 'バックヤードの扉を開けた。売り場の上の「立入禁止の扉」も通れるようになった' : `${LOCKS[a.lock].name}の扉を開けた`); }
+  } else if (a.type === 'unlock') { unlock(a.lock); resetPath(); sfx('unlock'); toast(a.lock === 'backyard' && LOCKS.backyard.extra.length ? 'バックヤードの扉を開けた。売り場の上の「立入禁止の扉」も通れるようになった' : `${LOCKS[a.lock].name}の扉を開けた`); }
 }
 const keyNames = () => [...G.keys].map(id => KEY_INFO[id].name);
 

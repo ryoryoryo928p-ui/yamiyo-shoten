@@ -1,4 +1,6 @@
 // 操作：キーボード、マウス、タッチ、歩く、開始画面と、選んだ扉から入る
+import { clearRun, refreshContinue } from './runsave.js';
+import { renderRecords } from './save.js';
 import { $, leftUnlocked, EXITS, openCells, entranceSpot, blockedAt, relockAll } from './map.js';
 import { placeKeys } from './keys.js';
 import { resetItems, toggleFlash } from './items.js';
@@ -38,17 +40,19 @@ let locked = false;
 document.addEventListener('pointerlockchange', () => { locked = document.pointerLockElement === canvas; });
 addEventListener('mousemove', e => { if (locked) look(e.movementX, e.movementY, 0.0024); else if (e.buttons === 1 && !touch) look(e.movementX, e.movementY, 0.0035); });
 // 開始画面で選んだ出入口から入る。出口は毎回ランダム（右・搬入口、解放済みなら左も）。入った扉が出口になることもある
-function begin(name) {
+// opt：続きから遊ぶとき、出口と追加の怪異を前と同じにする（{ exit, extra }）
+function begin(name, opt = {}) {
   if (name === 'left' && !leftUnlocked()) return;
+  if (!opt.exit) clearRun();                     // 新しく始めたら、途中のセーブは消す
   G.startName = name;
   const cand = ['right', 'dock', ...(leftUnlocked() ? ['left'] : [])].filter(n => EXITS[n]);
-  G.exitName = cand[Math.floor(Math.random() * cand.length)];
+  G.exitName = opt.exit && EXITS[opt.exit] ? opt.exit : cand[Math.floor(Math.random() * cand.length)];
   openCells.clear(); setExitSigns(G.exitName);
   setSeal(!(leftUnlocked() && (G.startName === 'left' || G.exitName === 'left')));
   Object.assign(p, entranceSpot(name), { pitch: 0 });
   relockAll(); G.keys.clear();                 // 鍵と扉は毎回はじめから（旧出入口の鍵の記録だけは残る）
   setMonster(!G.tourMode); spawnMonster(); newList(); placeKeys(); resetItems(); placeKasa(); resetYuka(); resetHita();
-  G.extra = G.forceExtra || EXTRA[Math.floor(Math.random() * EXTRA.length)];
+  G.extra = opt.extra || G.forceExtra || EXTRA[Math.floor(Math.random() * EXTRA.length)];
   placeByun(G.extra === 'byun'); placeNeji(G.extra === 'neji'); placeGuru(G.extra === 'guru'); placeDoro(true);
   G.state = 'play'; G.startTime = performance.now(); G.freezeT = START_FREEZE;
   $('start').style.display = 'none'; $('over').style.display = 'none'; $('win').style.display = 'none';
@@ -57,7 +61,7 @@ function begin(name) {
 }
 function showStart() {
   G.state = 'wait'; $('over').style.display = 'none'; $('win').style.display = 'none'; $('memo').style.display = 'none';
-  $('start').style.display = 'flex'; document.body.classList.add('title'); refreshLeft();
+  $('start').style.display = 'flex'; document.body.classList.add('title'); refreshLeft(); renderRecords(); refreshContinue();
   if (document.pointerLockElement) document.exitPointerLock();
 }
 $('goR').addEventListener('click', e => { e.stopPropagation(); begin('right'); });
@@ -70,7 +74,7 @@ $('how').textContent = touch ? '左をなぞって移動、右をなぞって見
 $('goR').textContent = '右の出入口から入る';
 // 左の出入口のボタン：旧出入口の鍵を拾ったことがあれば選べる（開始画面を出すたびに見なおす）
 function refreshLeft() { const u = leftUnlocked(); $('goL').classList.toggle('lock', !u); $('goL').innerHTML = u ? '左の出入口（旧出入口）から入る' : '🔒 左の出入口（旧出入口）<small>旧出入口の鍵を手に入れると選べる</small>'; }
-refreshLeft();
+refreshLeft(); renderRecords();
 // touch zones
 const sk = $('stick'), kb = $('knob');
 let sid = null, sx = 0, sy = 0, lid = null, lx = 0, ly = 0;
