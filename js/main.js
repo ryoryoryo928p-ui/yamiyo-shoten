@@ -3,7 +3,7 @@ import { PALETTE, MONSTER } from './sprites.js';
 
 const H = 3.0, EYE = 1.6, RAD = 0.28;
 const SHELF = 'abcdefghijklmno';
-const SOLID = new Set(['.', '#', 'R', 'X', 'N', 'H', 'K', '1', '2', '3', '4', ...SHELF]);
+const SOLID = new Set(['.', '#', 'R', 'X', 'N', 'H', 'K', '1', '2', '3', '4', 'q', ...SHELF]);
 const SHELF_COL = {a:0xd9622b,b:0x3aa6a0,c:0x7fb3e6,d:0xc4435a,e:0xb58a3a,f:0x8e7fd1,g:0x8a4b2a,h:0x5aa63a,i:0xd9a35c,j:0x4f8fd9,k:0xe8dcae,l:0xa9c8e8,m:0xa8483a,n:0x3fae7a,o:0xc9569a};
 const FLOOR_COL = {_:'#b9bec9', B:'#4a3d5e', T:'#33527f', C:'#2c7487', P:'#6b4a2a', D:'#2f7f4f', '3':'#323946'};
 const $ = id => document.getElementById(id);
@@ -22,7 +22,7 @@ const isSolid = (x, y) => SOLID.has(tileAt(x, y)) || blocked.has(x + ',' + y);
 const HT = {}; (map.heights || []).forEach(h => { HT[h.x + ',' + h.y] = h.level; });
 const LEVEL_H = { low: 0.95, high: 2.3, ceil: H };
 const heightOf = (x, y, def) => LEVEL_H[HT[x + ',' + y]] ?? def;
-const DEFAULT_H = { '#': H, R: 1.0, '1': 0.8, '2': 1.0, '3': 2.2, '4': 1.0, H: H, K: 2.2, X: 1.0, N: 0, '.': H };
+const DEFAULT_H = { '#': H, R: 1.0, '1': 0.8, '2': 1.0, '3': 2.2, '4': 1.0, q: 1.1, H: H, K: 2.2, X: 1.0, N: 0, '.': H };
 // ---------- 薄い棚：並びの向きを隣のマスから自動で決める ----------
 const SHELF_DEPTH = 0.5;
 const isShelfAt = (x, y) => SHELF.includes(tileAt(x, y)) && !blocked.has(x + ',' + y);
@@ -111,7 +111,7 @@ function stripeMat() {
   return new THREE.MeshLambertMaterial({ map: t });
 }
 const boxes = []; // {x,y,h,w,d,color,yoff}
-const wallCells = [], shelfCells = [];
+const wallCells = [], shelfCells = [], bakeryCells = [];
 const stripe = stripeMat(), stripedMeshes = [];
 const unit = new THREE.BoxGeometry(1, 1, 1);
 for (let y = 0; y < D; y++) for (let x = 0; x < W; x++) {
@@ -119,6 +119,7 @@ for (let y = 0; y < D; y++) for (let x = 0; x < W; x++) {
   const add = (h, color, o = {}) => boxes.push({ x, y, h, color, w: o.w || 0.98, d: o.d || 0.98, yo: o.yo || 0 });
   if (t === '#') wallCells.push([x, y]);
   else if (SHELF.includes(t)) shelfCells.push([x, y, t]);
+  else if (t === 'q') bakeryCells.push([x, y]);
   else if (t === 'R') add(heightOf(x, y, 1.0), 0xd9a521);
   else if (t === 'H') add(H, 0x7e8798, { w: 1, d: 1 });
   else if (t === 'K') add(2.2, 0x8b2e2e);
@@ -210,6 +211,38 @@ for (let y = 0; y < D; y++) for (let x = 0; x < W; x++) {
   const put = (mesh, i, [px, py, pz, sx, sy, sz, c]) => { m.compose(new THREE.Vector3(px, py, pz), q, new THREE.Vector3(sx, sy, sz)); mesh.setMatrixAt(i, m); mesh.setColorAt(i, col.set(c)); };
   G.forEach((g, i) => put(goods, i, g)); M.forEach((g, i) => put(metal, i, g));
   scene.add(goods, metal);
+}
+
+// ---------- bakery: 焼きたてパン（木のひな壇にカゴ、丸いパンを山盛り） ----------
+if (bakeryCells.length) {
+  const wood = [], baskets = [], buns = [];
+  const BUN = [0xc98a3f, 0xb06a28, 0xdcae6a, 0x8f4f1e, 0xe8c58c, 0xa35a26];
+  for (const [x, y] of bakeryCells) {
+    const cx = x + .5, cz = y + .5, top = heightOf(x, y, 1.1);
+    const low = Math.max(0.5, top - 0.35);
+    wood.push([cx, low / 2, cz, 0.98, low, 0.98, 0x6b4426]);            // 下の台
+    wood.push([cx, low + (top - low) / 2, cz, 0.5, top - low, 0.5, 0x7d5130]); // 上の段（真ん中が高い）
+    const spots = [[-0.27, -0.27, low], [0.27, -0.27, low], [-0.27, 0.27, low], [0.27, 0.27, low], [0, 0, top]];
+    spots.forEach(([ox, oz, by], si) => {
+      baskets.push([cx + ox, by + 0.05, cz + oz, si === 4 ? 0.42 : 0.4, 0.1, si === 4 ? 0.42 : 0.4, 0xa77b45]);
+      for (let b = 0; b < 5; b++) {
+        const a = rnd(x * 7 + si, y * 5 + b) * Math.PI * 2, rr = b === 4 ? 0 : 0.1 + rnd(x + b, y + si) * 0.04;
+        buns.push([cx + ox + Math.cos(a) * rr, by + 0.13 + (b === 4 ? 0.06 : 0), cz + oz + Math.sin(a) * rr,
+          BUN[Math.floor(rnd(x * 3 + b, y * 11 + si) * BUN.length)], rnd(b, x * y + si)]);
+      }
+    });
+  }
+  const m = new THREE.Matrix4(), col = new THREE.Color(), q = new THREE.Quaternion(), e = new THREE.Euler();
+  const mk = (geo, mat, arr, fn) => { const im = new THREE.InstancedMesh(geo, mat, arr.length); arr.forEach((a, i) => { fn(a); im.setMatrixAt(i, m); im.setColorAt(i, col.set(a[a.length === 7 ? 6 : 3])); }); scene.add(im); };
+  const box = a => m.compose(new THREE.Vector3(a[0], a[1], a[2]), q.identity(), new THREE.Vector3(a[3], a[4], a[5]));
+  mk(unit, new THREE.MeshLambertMaterial(), wood, box);
+  mk(unit, new THREE.MeshLambertMaterial(), baskets, box);
+  // 丸いパン：ローポリの球を平たくつぶして、少し回す
+  mk(new THREE.IcosahedronGeometry(0.1, 0), new THREE.MeshLambertMaterial({ flatShading: true, emissive: 0x3a1a00 }), buns,
+    a => m.compose(new THREE.Vector3(a[0], a[1], a[2]), q.setFromEuler(e.set(0, a[4] * 6, 0)), new THREE.Vector3(1.15, 0.7, 1.0)));
+  // 売り場だけ少し暖かい光
+  const c = bakeryCells.reduce((s, [x, y]) => [s[0] + x + .5, s[1] + y + .5], [0, 0]).map(v => v / bakeryCells.length);
+  const warm = new THREE.PointLight(0xffb86b, 6, 9, 1.6); warm.position.set(c[0], 2.4, c[1]); scene.add(warm);
 }
 
 // ---------- lights (emissive tubes + nearest point lights) ----------
@@ -390,7 +423,7 @@ const base = document.createElement('canvas'); base.width = mini.width; base.hei
   const g = base.getContext('2d');
   for (let y = 0; y < D; y++) for (let x = 0; x < W; x++) {
     const t = tiles[y][x]; if (t === '.') continue;
-    g.fillStyle = blocked.has(x + ',' + y) ? '#a33' : t === '#' ? '#778' : SHELF.includes(t) ? '#' + SHELF_COL[t].toString(16).padStart(6, '0') : SOLID.has(t) ? '#a86' : (FLOOR_COL[t] || '#333');
+    g.fillStyle = blocked.has(x + ',' + y) ? '#a33' : t === '#' ? '#778' : SHELF.includes(t) ? '#' + SHELF_COL[t].toString(16).padStart(6, '0') : t === 'q' ? '#b8742e' : SOLID.has(t) ? '#a86' : (FLOOR_COL[t] || '#333');
     g.fillRect(x * MS, y * MS, MS, MS);
   }
 }
