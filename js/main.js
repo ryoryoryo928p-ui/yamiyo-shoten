@@ -32,6 +32,7 @@ import { updateWhistle } from './carry.js';
 import { lightMul, ambientMul, monMul } from './tonight.js';
 import { sfx, setMuted, isMuted } from './sound.js';
 import { updateBgm, setThreat } from './bgm.js';
+import { updateLate } from './late.js';
 import { updateEvents, lightEv, ambientEv, triggerEvent, evState } from './events.js';
 
 const AMBIENT_STORE = 0.35, AMBIENT_BACK = 0.12;   // 全体の明るさ：店内／バックヤード
@@ -117,6 +118,7 @@ function frame(now) {
   if (G.state === 'play') { G.safeT = Math.max(0, G.safeT - dt); G.freezeT = Math.max(0, G.freezeT - dt); }
   // ホイッスルで止まっている間（G.whistleT > 0）は、怪異をまったく動かさない（当たりも、タイマーも止まる）
   updateWhistle(dt);
+  updateLate(dt);        // 5分たつと、店内の怪異がもう1体ふえる
   updateEvents(dt);      // 夜の途中の出来事（冷凍ケース、缶、停電、床から浮き上がる）
   const frozen = G.whistleT > 0;
   if (G.monsterOn) { if (!frozen) { const md = dt * monMul(); updateKasa(md); updateYuka(dt); updateHita(dt); updateByun(md); updateNeji(md); updateGuru(md); updateDoro(md); updateNico(dt); updateHiso(md); updateOkai(md); updatePito(dt); } }
