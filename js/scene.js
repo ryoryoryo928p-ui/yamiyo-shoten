@@ -8,10 +8,10 @@ renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x050508);
-scene.fog = new THREE.FogExp2(0x050508, 0.055);
+scene.fog = new THREE.FogExp2(0x050508, 0.065);
 const camera = new THREE.PerspectiveCamera(72, 1, 0.05, 80);
 camera.rotation.order = 'YXZ';
 scene.add(camera);
-scene.add(new THREE.AmbientLight(0x6670a0, 0.55));
+scene.add(new THREE.AmbientLight(0x6670a0, 0.35));
 
 export { canvas, renderer, scene, camera };
