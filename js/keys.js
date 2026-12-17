@@ -1,6 +1,6 @@
 // 鍵（段階2）：棚の「サービスカウンターの鍵」→ サービスカウンターの中の「バックヤードの鍵」→ バックヤードのどこかの「事務所の鍵」
-// → 事務所の机の引き出しの「旧出入口の鍵」（これだけ次の回へ持ち越し。拾った瞬間に記録）。
-// 鍵はキラリと光って見える。持ち物の枠は取らない。置き場所は毎回ランダム（旧出入口の鍵は事務所の机）
+// → 事務所の机の引き出しの「西出入口の鍵」（これだけ次の回へ持ち越し。拾った瞬間に記録）。
+// 鍵はキラリと光って見える。持ち物の枠は取らない。置き場所は毎回ランダム（西出入口の鍵は事務所の机）
 import { sfx } from './sound.js';
 import * as THREE from '../vendor/three.module.js';
 import { W, D, tileAt, SB, LOCKS, lockedCells, unlock, saveLeftUnlocked, leftUnlocked, isSolid } from './map.js';
@@ -14,7 +14,7 @@ const KEY_INFO = {
   counter: { name: 'サービスカウンターの鍵', opens: 'counter' },
   backyard: { name: 'バックヤードの鍵', opens: 'backyard' },
   office: { name: '事務所の鍵', opens: 'office' },
-  old: { name: '旧出入口の鍵' },
+  old: { name: '西出入口の鍵' },
 };
 const PICK_DIST = 1.05, DOOR_DIST = 1.3;
 const OFFICE = { x0: 54, x1: 56, y0: 1, y1: 7 };          // 事務所の部屋（事務所の鍵は、ここ以外のバックヤードに置く）
@@ -58,7 +58,7 @@ function placeKeys() {
     if ([[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => tileAt(x + dx, y + dy) === '#')) by.push([x, y]);
   }
   const oc = pick(by); if (oc) put('office', oc[0] + .5 + (Math.random() - .5) * 0.4, 0.03, oc[1] + .5 + (Math.random() - .5) * 0.4, Math.random() * 6);
-  // 旧出入口の鍵：事務所の机（引き出し）
+  // 西出入口の鍵：事務所の机（引き出し）
   for (let y = OFFICE.y0; y <= OFFICE.y1; y++) for (let x = OFFICE.x0; x <= OFFICE.x1; x++) if (tileAt(x, y) === 'S' && !keys.old.pos) put('old', x + .5, 0.95, y + .5);
 }
 function updateKeys() {
@@ -94,7 +94,7 @@ function doKeyAction(a) {
     if (a.id === 'old') {
       const first = !leftUnlocked(); saveLeftUnlocked();
       if (first) { G.hp++; renderHp(); }   // 体力の最大が1つ増える（次の回からも4つ）。いまの回も1つ回復
-      toast(first ? '引き出しに、旧出入口の鍵があった。体力のハートが1つ増えた。次から左の出入口も選べる' : '引き出しに、旧出入口の鍵があった');
+      toast(first ? '引き出しに、西出入口の鍵があった。体力のハートが1つ増えた。次から西出入口も選べる' : '引き出しに、西出入口の鍵があった');
     }
     else toast(`${KEY_INFO[a.id].name}を手に入れた`);
     renderMemo();

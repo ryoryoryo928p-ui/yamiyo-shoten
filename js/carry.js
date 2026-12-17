@@ -4,7 +4,8 @@
 // 3 安全第一：体力が1つ増える
 // 4 ランニングシューズ：歩く・走る・忍び足が、すべて1.2倍の速さ（案：「120%」は、元の速さの120%と受け取った）
 // 5 ホイッスル：1回だけ使える。使うと、すべての怪異が10秒止まる（PC は Q キー、スマホは右の📣）。どろどろさんに掴まれていても外れる
-import { $ } from './map.js';
+// 持ち込みは、西出入口（左の出入口）の鍵を1度でも拾ったあとに使える。それまでは、選べない（選んだものを覚えていても、使われない）
+import { $, leftUnlocked } from './map.js';
 import { G } from './state.js';
 import { sfx } from './sound.js';
 import { toast } from './shop.js';
@@ -23,13 +24,17 @@ const KEY = 'yamiyo.carry';
 const valid = id => CARRY.some(c => c.id === id);
 let choice = (() => { try { const v = localStorage.getItem(KEY) || ''; return valid(v) ? v : ''; } catch (e) { return ''; } })();
 const chosen = () => choice;
-function setChoice(id) { if (!valid(id)) id = ''; choice = id; try { localStorage.setItem(KEY, id); } catch (e) {} renderCarry(); }
+const open = () => leftUnlocked();
+function setChoice(id) { if (!open()) { renderCarry(id); return; } if (!valid(id)) id = ''; choice = id; try { localStorage.setItem(KEY, id); } catch (e) {} renderCarry(); }
 
 // 開始画面の選び方
-function renderCarry() {
+function renderCarry(peek) {   // peek：しめているときに、押された持ち込みの説明だけ見せる
   const el = $('carry'); if (!el) return;
-  el.innerHTML = CARRY.map(c => `<span class="cc${c.id === choice ? ' on' : ''}" data-id="${c.id}"><i>${c.icon}</i>${c.name}</span>`).join('');
-  $('carryInfo').textContent = CARRY.find(c => c.id === choice).info;
+  const o = open(), head = $('carryHead');
+  if (head) head.textContent = o ? '持ち込み（1つ選べる）' : '🔒 持ち込み（西出入口の鍵を拾うと、使える）';
+  el.innerHTML = CARRY.map(c => `<span class="cc${o && c.id === choice ? ' on' : ''}${o ? '' : ' lock'}" data-id="${c.id}"><i>${c.icon}</i>${c.name}</span>`).join('');
+  const shown = o ? CARRY.find(c => c.id === choice) : CARRY.find(c => c.id === peek);
+  $('carryInfo').textContent = o ? shown.info : shown ? `🔒 ${shown.info}` : '西出入口の鍵を見つけて拾うと、使えるようになる。';
 }
 // タップ（pointerup）で選ぶ。押した瞬間にしないのは、開始画面をスクロールする指で選んでしまわないため
 $('carry').addEventListener('pointerup', e => { const s = e.target.closest('.cc'); if (!s) return; e.stopPropagation(); setChoice(s.dataset.id); sfx('click'); });
@@ -37,7 +42,7 @@ renderCarry();
 
 // 遊び始めるとき：持ち込みを決める（続きから遊ぶときは、保存した id を渡す）
 function applyCarry(id) {
-  G.carry = valid(id) ? id : choice;
+  G.carry = !open() ? '' : valid(id) ? id : choice;
   G.whistleLeft = G.carry === 'whistle' ? 1 : 0; G.whistleT = 0;
   G.batCap = BATTERY_SEC * (G.carry === 'light' ? LIGHT_MUL : 1) * batMul();
   renderWhistle();

@@ -16,7 +16,7 @@ export const G = {
 const p = Object.assign(findSpot(), { pitch: 0, bob: 0 });
 const mon = { region: 1, x: 0, z: 0, watched: false, speed: 2.4 };   // region：いる領域（1＝店内、2＝バックヤード）
 
-// 体力の最大：3。旧出入口の鍵を手に入れたら（ブラウザに記録）4
+// 体力の最大：3。西出入口の鍵を手に入れたら（ブラウザに記録）4
 const hpMax = () => HP_BASE + (leftUnlocked() ? 1 : 0) + (G.carry === 'vest' ? 1 : 0);   // 持ち込み「安全第一」で+1
 const slotCount = () => 3 + (G.carry === 'bag' ? 1 : 0);                                  // 持ち込み「マイバッグ」で枠が4つ
 const speedMul = () => G.carry === 'shoes' ? 1.2 : 1;                                     // 持ち込み「ランニングシューズ」
