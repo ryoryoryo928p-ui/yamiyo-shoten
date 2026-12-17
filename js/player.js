@@ -102,7 +102,7 @@ $('tour').addEventListener('click', e => { e.stopPropagation(); G.tourMode = !G.
 $('guideBtn').addEventListener('pointerup', e => { e.stopPropagation(); $('guide').style.display = 'block'; $('guide').scrollTop = 0; });
 $('guideClose').addEventListener('pointerup', e => { e.stopPropagation(); $('guide').style.display = 'none'; });
 $('how').innerHTML = (touch ? ['左をなぞって移動', '右をなぞって見回し', '右上の🔦で懐中電灯', '「忍」で忍び足', '持ち物の枠をタップで使う'] : ['WASD / 矢印キーで移動', 'マウスで見回し（ドラッグでも可）', 'Shiftで走る', 'Cで忍び足', 'Fで懐中電灯', '1〜3で持ち物', 'Vで音', 'Escでカーソル解除']).map(t => '<span>' + t + '</span>').join('、');
-$('goR').textContent = '右の出入口から入る';
+$('goR').textContent = '東出入口（右）から入る';
 // 左の出入口のボタン：西出入口の鍵を拾ったことがあれば選べる（開始画面を出すたびに見なおす）
 function refreshLeft() { const u = leftUnlocked(); $('goL').classList.toggle('lock', !u); $('goL').innerHTML = u ? '西出入口（左）から入る' : '🔒 西出入口（左）<small>西出入口の鍵を手に入れると選べる</small>'; }
 refreshLeft(); renderRecords();
