@@ -7,7 +7,7 @@ import { scene, camera } from './scene.js';
 import { G, p } from './state.js';
 import { hurt } from './shop.js';
 import { spatial, burst, thud } from './sound.js';
-import { chaseTick, resetChase } from './grid.js';
+import { chaseTick, resetChase, GIVEUP_SEC } from './grid.js';
 
 const COUNT = 4, DAMAGE = 2;
 const UNDER_R = 0.6;          // 「真下」とみなす横の距離（m）
@@ -117,7 +117,7 @@ function updateKasa(dt) {
       k.t += dt; k.y = CEIL - (CEIL - 0.35) * Math.min(1, (k.t / FALL_SEC) ** 2);
       if (k.t >= FALL_SEC) {
         thud(0.7);
-        if (play && dist < HIT_R) hurt(DAMAGE, 'カサカサさんが落ちてきた');
+        if (play && dist < HIT_R && hurt(DAMAGE, 'カサカサさんが落ちてきた')) { k.giveup = GIVEUP_SEC; k.chaseT = 0; }   // 当てたら、天井へ戻って離れていく
         k.state = 'climb'; k.t = 0;
       }
     } else if (k.state === 'climb') {
