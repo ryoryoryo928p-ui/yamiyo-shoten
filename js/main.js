@@ -32,6 +32,7 @@ import { updateWhistle } from './carry.js';
 import { lightMul, ambientMul, monMul } from './tonight.js';
 import { sfx, setMuted, isMuted } from './sound.js';
 import { updateBgm, setThreat } from './bgm.js';
+import { updateEvents, lightEv, ambientEv, triggerEvent, evState } from './events.js';
 
 const AMBIENT_STORE = 0.35, AMBIENT_BACK = 0.12;   // 全体の明るさ：店内／バックヤード
 const LIGHT_STORE = 6.5, LIGHT_BACK = 3.5;          // 天井の明かり：店内／バックヤードのちらつく明かり
@@ -107,15 +108,16 @@ function frame(now) {
   // nearest ceiling lights
   const ds = lightsOn.map(q => ({ q, d: (q.x + .5 - p.x) ** 2 + (q.y + .5 - p.z) ** 2 })).sort((a, b) => a.d - b.d);
   updateFlicker(now / 1000);
-  pool.forEach((pl, i) => { const q = ds[i]; if (q) { pl.position.set(q.q.x + .5, H - 0.3, q.q.y + .5); pl.intensity = q.q.mode === 'flicker' ? LIGHT_BACK * q.q.level : LIGHT_STORE * lightMul(); } });
+  pool.forEach((pl, i) => { const q = ds[i]; if (q) { pl.position.set(q.q.x + .5, H - 0.3, q.q.y + .5); pl.intensity = q.q.mode === 'flicker' ? LIGHT_BACK * q.q.level : LIGHT_STORE * lightMul() * lightEv(); } });
   // バックヤードにいる間は、全体の明るさを下げる（懐中電灯が頼り）
   const inBack = regionAt(Math.floor(p.x), Math.floor(p.z)) === BACK;
-  ambient.intensity += ((inBack ? AMBIENT_BACK : AMBIENT_STORE * ambientMul()) - ambient.intensity) * Math.min(1, dt * 3);
+  ambient.intensity += ((inBack ? AMBIENT_BACK : AMBIENT_STORE * ambientMul() * ambientEv()) - ambient.intensity) * Math.min(1, dt * 3);
   updateDoors(dt); updateExitDoors(dt);
   updateGoal(); updateTargets(); updateKeys(); updateItems(dt);
   if (G.state === 'play') { G.safeT = Math.max(0, G.safeT - dt); G.freezeT = Math.max(0, G.freezeT - dt); }
   // ホイッスルで止まっている間（G.whistleT > 0）は、怪異をまったく動かさない（当たりも、タイマーも止まる）
   updateWhistle(dt);
+  updateEvents(dt);      // 夜の途中の出来事（冷凍ケース、缶、停電、床から浮き上がる）
   const frozen = G.whistleT > 0;
   if (G.monsterOn) { if (!frozen) { const md = dt * monMul(); updateKasa(md); updateYuka(dt); updateHita(dt); updateByun(md); updateNeji(md); updateGuru(md); updateDoro(md); updateNico(dt); updateHiso(md); updateOkai(md); updatePito(dt); } }
   else { hideKasa(); hideYuka(); hideHita(); hideByun(); hideNeji(); hideGuru(); hideDoro(); hideNico(); hideHiso(); hideOkai(); hidePito(); lure.t = 0; }   // 怪異 OFF（見学モード）では、ほかの怪異も出ない
@@ -128,5 +130,5 @@ function frame(now) {
   $('pos').textContent = `x ${p.x.toFixed(1)}  z ${p.z.toFixed(1)}`;
   requestAnimationFrame(frame);
 }
-window.__dbg = { EXITS, openCells, get exitName() { return G.exitName; }, get startName() { return G.startName; }, begin, showStart, exitDoors, leftUnlocked, get safeLeft() { return G.safeT; }, onCatch, get hp() { return G.hp; }, MONSTER_KIND, get list() { return G.list; }, get paid() { return G.paid; }, doAction, nearAction, catCells, regCell, swingDoors, slideDoors, p, camera, scene, mon, SB, blockedAt, get state() { return G.state; }, retry, lockedCells, keyItems, get keys() { return [...G.keys]; }, regionAt, ambient, G, items, useSlot, kasas, yuka, hita, byun, neji, guru, doro, nico, hiso, okai, pitos, lure };
+window.__dbg = { triggerEvent, evState, EXITS, openCells, get exitName() { return G.exitName; }, get startName() { return G.startName; }, begin, showStart, exitDoors, leftUnlocked, get safeLeft() { return G.safeT; }, onCatch, get hp() { return G.hp; }, MONSTER_KIND, get list() { return G.list; }, get paid() { return G.paid; }, doAction, nearAction, catCells, regCell, swingDoors, slideDoors, p, camera, scene, mon, SB, blockedAt, get state() { return G.state; }, retry, lockedCells, keyItems, get keys() { return [...G.keys]; }, regionAt, ambient, G, items, useSlot, kasas, yuka, hita, byun, neji, guru, doro, nico, hiso, okai, pitos, lure };
 requestAnimationFrame(frame);

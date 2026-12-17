@@ -12,7 +12,7 @@ function tubes(list, color) {
   list.forEach((l, i) => { tm.makeTranslation(l.x + .5, H - 0.04, l.y + .5); mesh.setMatrixAt(i, tm); });
   scene.add(mesh); return mesh;
 }
-tubes(lightsAll.filter(l => l.mode === 'on'), 0xe8f4ff);
+const onTubes = tubes(lightsAll.filter(l => l.mode === 'on'), 0xe8f4ff);   // 出来事の停電で、色を暗くする
 tubes(lightsAll.filter(l => l.mode === 'dark'), 0x2a2d33);
 const flickers = lightsAll.filter(l => l.mode === 'flicker');
 const flickTubes = tubes(flickers, 0xffffff);
@@ -35,4 +35,4 @@ flash.position.set(0.1, -0.1, 0.6); // 少し後ろから照らして、壁に�
 flash.target.position.set(0, 0, -1);
 camera.add(flash, flash.target);
 
-export { pool, flash, updateFlicker };
+export { pool, flash, updateFlicker, onTubes };
