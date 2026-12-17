@@ -1,4 +1,4 @@
-// 今夜の条件：遊ぶたびに、条件が1つ決まる。開始画面に出る（選べない）。続きから遊ぶときは、保存したものを使う
+// 今夜の条件：遊ぶたびに、条件が1つ決まる（おまかせ）。開始画面で「条件なし」にもできる（選んだものは覚える）。続きから遊ぶときは、保存したものを使う
 // 条件は、ほんの少しだけ遊びを変える。数値は案（変えるときはこのファイルの先頭）
 import { $ } from './map.js';
 import { G } from './state.js';
@@ -14,6 +14,9 @@ const TONIGHT = [
   { id: 'quiet', name: '静かな夜', info: '音楽が止まっている。自分の足音が、よく響く。', w: 1 },
   { id: 'many', name: '買い物の多い夜', info: '買い物メモが、5品ある。', w: 1 },
 ];
+const KEY = 'yamiyo.tonightMode';
+let mode = 'auto';   // 'auto'＝おまかせ、'none'＝条件なし
+try { if (localStorage.getItem(KEY) === 'none') mode = 'none'; } catch (e) {}
 const cur = () => TONIGHT.find(t => t.id === G.tonight) || TONIGHT[0];
 const is = id => G.tonight === id;
 // 条件ごとの数値
@@ -35,9 +38,20 @@ function setTonight(id) {
 // 開始画面を出すたびに、新しく決める（G.forceTonight：試験用に固定）
 function rollTonight() {
   if (G.forceTonight !== undefined) return setTonight(G.forceTonight);
+  if (mode === 'none') return setTonight('');
   const sum = TONIGHT.reduce((a, t) => a + t.w, 0); let r = Math.random() * sum;
   for (const t of TONIGHT) { r -= t.w; if (r < 0) return setTonight(t.id); }
   setTonight('');
 }
-rollTonight();
+function renderMode() {
+  const el = $('tmode'); if (!el) return;
+  el.innerHTML = [['auto', 'おまかせ'], ['none', '条件なし']].map(([id, n]) => `<span class="cc${mode === id ? ' on' : ''}" data-id="${id}">${n}</span>`).join('');
+}
+const tm = $('tmode');
+if (tm) tm.addEventListener('pointerup', e => {
+  const s = e.target.closest('.cc'); if (!s) return; e.stopPropagation();
+  mode = s.dataset.id; try { localStorage.setItem(KEY, mode); } catch (er) {}
+  renderMode(); rollTonight();
+});
+renderMode(); rollTonight();
 export { TONIGHT, cur as tonightNow, setTonight, rollTonight, lightMul, ambientMul, fogMul, batMul, monMul, quiet, listN };
