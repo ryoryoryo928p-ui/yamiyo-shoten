@@ -18,6 +18,20 @@ const startMark = map.marks.find(m => m.kind === 'start');
 
 const tileAt = (x, y) => (x < 0 || y < 0 || x >= W || y >= D) ? '.' : tiles[y][x];
 const isSolid = (x, y) => SOLID.has(tileAt(x, y)) || blocked.has(x + ',' + y);
+// 場所ごとの高さ（地図の heights）。塗っていないマスは種類ごとの標準の高さ
+const HT = {}; (map.heights || []).forEach(h => { HT[h.x + ',' + h.y] = h.level; });
+const LEVEL_H = { low: 0.95, high: 2.3, ceil: H };
+const heightOf = (x, y, def) => LEVEL_H[HT[x + ',' + y]] ?? def;
+const DEFAULT_H = { '#': H, R: 1.0, '1': 0.8, '2': 1.0, '3': 2.2, '4': 1.0, H: H, K: 2.2, X: 1.0, N: 0, '.': H };
+// 視線をさえぎる高さ（目の高さ1.6m付近より低いものは、向こうが見える）
+function sightHeight(x, y) {
+  if (!isSolid(x, y)) return 0;
+  const t = tileAt(x, y);
+  if (blocked.has(x + ',' + y) && (t === 'P' || t === 'D')) return 2.3;
+  if (SHELF.includes(t)) return heightOf(x, y, 1.75);
+  if (t === '.' || t === 'H' || t === 'K' || t === 'X' || t === 'N') return DEFAULT_H[t];
+  return heightOf(x, y, DEFAULT_H[t] ?? H);
+}
 
 // ---------- renderer / scene ----------
 const canvas = $('view');
@@ -82,13 +96,13 @@ for (let y = 0; y < D; y++) for (let x = 0; x < W; x++) {
   const add = (h, color, o = {}) => boxes.push({ x, y, h, color, w: o.w || 0.98, d: o.d || 0.98, yo: o.yo || 0 });
   if (t === '#') wallCells.push([x, y]);
   else if (SHELF.includes(t)) shelfCells.push([x, y, t]);
-  else if (t === 'R') add(1.0, 0xd9a521);
+  else if (t === 'R') add(heightOf(x, y, 1.0), 0xd9a521);
   else if (t === 'H') add(H, 0x7e8798, { w: 1, d: 1 });
   else if (t === 'K') add(2.2, 0x8b2e2e);
-  else if (t === '1') add(0.8, 0x5a3d8a);
-  else if (t === '2') add(1.0, 0x3d5a8a);
-  else if (t === '4') add(1.0, 0x3d8a6a);
-  else if (t === '3') add(2.2, 0x8a3d6a);
+  else if (t === '1') add(heightOf(x, y, 0.8), 0x5a3d8a);
+  else if (t === '2') add(heightOf(x, y, 1.0), 0x3d5a8a);
+  else if (t === '4') add(heightOf(x, y, 1.0), 0x3d8a6a);
+  else if (t === '3') add(heightOf(x, y, 2.2), 0x8a3d6a);
   else if (t === 'X') { const m = new THREE.Mesh(unit, stripe); m.scale.set(0.98, 1.0, 0.5); m.position.set(x + .5, .5, y + .5); scene.add(m); }
   else if (t === 'N') { const m = new THREE.Mesh(unit, stripe); m.scale.set(1, 0.25, 0.1); m.position.set(x + .5, 1.0, y + .5); scene.add(m); }
   else if (t === 'P' || t === 'D') add(0.7, t === 'P' ? 0x6b4a2a : 0x2f9e5b, { yo: 2.3, w: 1, d: 1 });
@@ -113,7 +127,7 @@ for (let y = 0; y < D; y++) for (let x = 0; x < W; x++) {
   g.fillStyle = '#3f6b73'; g.fillRect(0, 32, 16, 16);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.magFilter = THREE.NearestFilter; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter;
   const mesh = new THREE.InstancedMesh(unit, new THREE.MeshLambertMaterial({ map: t }), wallCells.length), m = new THREE.Matrix4();
-  wallCells.forEach(([x, y], i) => { m.compose(new THREE.Vector3(x + .5, H / 2, y + .5), new THREE.Quaternion(), new THREE.Vector3(1, H, 1)); mesh.setMatrixAt(i, m); });
+  wallCells.forEach(([x, y], i) => { const h = heightOf(x, y, H); m.compose(new THREE.Vector3(x + .5, h / 2, y + .5), new THREE.Quaternion(), new THREE.Vector3(1, h, 1)); mesh.setMatrixAt(i, m); });
   scene.add(mesh);
   // 貼り紙（レジ側＝南寄りの壁に、場所から決まる位置で）
   const posters = [
@@ -153,21 +167,24 @@ for (let y = 0; y < D; y++) for (let x = 0; x < W; x++) {
     x += w;
   }
   const t = new THREE.CanvasTexture(pc); t.colorSpace = THREE.SRGBColorSpace; t.magFilter = t.minFilter = THREE.NearestFilter; t.generateMipmaps = false;
-  const goods = new THREE.InstancedMesh(unit, new THREE.MeshLambertMaterial({ map: t }), shelfCells.length * 4);
-  const metal = new THREE.InstancedMesh(unit, new THREE.MeshLambertMaterial(), shelfCells.length * 10);
-  const m = new THREE.Matrix4(), col = new THREE.Color(), q = new THREE.Quaternion();
-  let gi = 0, mi = 0;
-  const put = (mesh, i, px, py, pz, sx, sy, sz, c) => { m.compose(new THREE.Vector3(px, py, pz), q, new THREE.Vector3(sx, sy, sz)); mesh.setMatrixAt(i, m); mesh.setColorAt(i, col.set(c)); };
+  // 高さに合わせて段の数が変わる（0.4mごとに段板）
+  const G = [], M = [];
   for (const [x, y, k] of shelfCells) {
     const cx = x + .5, cz = y + .5, base = new THREE.Color(SHELF_COL[k]);
-    put(metal, mi++, cx, 0.05, cz, 0.98, 0.1, 0.98, 0x5d626d);
-    [0.12, 0.52, 0.92, 1.32, 1.72].forEach(by => put(metal, mi++, cx, by, cz, 1.0, 0.05, 1.0, 0x9aa0ac));
-    [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([a, b]) => put(metal, mi++, cx + a * 0.47, 0.88, cz + b * 0.47, 0.06, 1.76, 0.06, 0x6f7582));
-    [0.12, 0.52, 0.92, 1.32].forEach((by, lv) => {
+    const h = heightOf(x, y, 1.75), nb = Math.max(2, Math.floor((h - 0.12) / 0.4) + 1), top = 0.12 + (nb - 1) * 0.4;
+    M.push([cx, 0.05, cz, 0.98, 0.1, 0.98, 0x5d626d]);
+    for (let b = 0; b < nb; b++) M.push([cx, 0.12 + b * 0.4, cz, 1.0, 0.05, 1.0, 0x9aa0ac]);
+    [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([a, c]) => M.push([cx + a * 0.47, (top + 0.03) / 2, cz + c * 0.47, 0.06, top + 0.03, 0.06, 0x6f7582]));
+    for (let lv = 0; lv < nb - 1; lv++) {
       const f = 0.72 + rnd(x * 5 + lv, y * 3) * 0.5;
-      put(goods, gi++, cx, by + 0.025 + 0.17, cz, 0.94, 0.34, 0.94, base.clone().multiplyScalar(f * 1.1));
-    });
+      G.push([cx, 0.12 + lv * 0.4 + 0.025 + 0.17, cz, 0.94, 0.34, 0.94, base.clone().multiplyScalar(f * 1.1)]);
+    }
   }
+  const goods = new THREE.InstancedMesh(unit, new THREE.MeshLambertMaterial({ map: t }), G.length);
+  const metal = new THREE.InstancedMesh(unit, new THREE.MeshLambertMaterial(), M.length);
+  const m = new THREE.Matrix4(), col = new THREE.Color(), q = new THREE.Quaternion();
+  const put = (mesh, i, [px, py, pz, sx, sy, sz, c]) => { m.compose(new THREE.Vector3(px, py, pz), q, new THREE.Vector3(sx, sy, sz)); mesh.setMatrixAt(i, m); mesh.setColorAt(i, col.set(c)); };
+  G.forEach((g, i) => put(goods, i, g)); M.forEach((g, i) => put(metal, i, g));
   scene.add(goods, metal);
 }
 
@@ -286,7 +303,7 @@ function hasLOS(ax, az, bx, bz) {
   const n = Math.ceil(Math.hypot(bx - ax, bz - az) / 0.2);
   for (let i = 1; i < n; i++) {
     const t = i / n, x = ax + (bx - ax) * t, z = az + (bz - az) * t;
-    if (isSolid(Math.floor(x), Math.floor(z))) return false;
+    if (sightHeight(Math.floor(x), Math.floor(z)) >= 1.5) return false;
   }
   return true;
 }
