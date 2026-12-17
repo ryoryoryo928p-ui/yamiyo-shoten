@@ -6,7 +6,7 @@ const HP_MAX = 3, SAFE_SEC = 5, START_FREEZE = 5;   // SAFE_SEC：捕まった�
 export const G = {
   state: 'wait', flashOn: true, running: false, monsterOn: true,
   startName: 'right', exitName: 'right', tourMode: false,
-  hp: HP_MAX, safeT: 0, freezeT: 0, list: [], paid: false, startTime: 0,
+  hp: HP_MAX, safeT: 0, freezeT: 0, keys: new Set(),   // keys：その回に持っている鍵（counter / backyard / office / old） list: [], paid: false, startTime: 0,
 };
 const p = Object.assign(findSpot(), { pitch: 0, bob: 0 });
 const mon = { x: 0, z: 0, watched: false, speed: 2.4 };

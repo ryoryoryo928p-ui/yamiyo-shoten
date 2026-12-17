@@ -101,4 +101,7 @@ function caught() {
 function retry() { showStart(); }  // やり直しは開始画面から（入る扉を選び直す）
 $('over').addEventListener('click', retry);
 
-export { mMesh, spawnMonster, updateMonster, caught, retry };
+// 扉が開いて通れる所が変わったら、道の計算をやり直す
+function resetPath() { distFor = -1; }
+
+export { mMesh, spawnMonster, updateMonster, caught, retry, resetPath };

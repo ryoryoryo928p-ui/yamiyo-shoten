@@ -1,5 +1,5 @@
 // 闇夜商店：入口。ファイルを読み込む順番が、店を組み立てる順番になる
-import { $, EYE, H, lightsOn, EXITS, openCells, SB, blockedAt, leftUnlocked } from './map.js';
+import { $, EYE, H, lightsOn, EXITS, openCells, SB, blockedAt, leftUnlocked, lockedCells } from './map.js';
 import { G, p, mon } from './state.js';
 import { renderer, scene, camera } from './scene.js';
 import './store.js';
@@ -13,6 +13,7 @@ import { mMesh, spawnMonster, updateMonster, retry } from './monster.js';
 import { MONSTER_KIND, onCatch, catCells, regCell, newList, nearAction, doAction, updateGoal } from './shop.js';
 import { drawMini } from './minimap.js';
 import { updateTargets } from './target.js';
+import { updateKeys, keys as keyItems } from './keys.js';
 
 // 最初の怪異の位置と、最初の買い物メモ（この順番で決める）
 spawnMonster();
@@ -40,7 +41,7 @@ function frame(now) {
   const ds = lightsOn.map(q => ({ q, d: (q.x + .5 - p.x) ** 2 + (q.y + .5 - p.z) ** 2 })).sort((a, b) => a.d - b.d);
   pool.forEach((pl, i) => { const q = ds[i]; if (q) pl.position.set(q.q.x + .5, H - 0.3, q.q.y + .5); });
   updateDoors(dt); updateExitDoors(dt);
-  updateGoal(); updateTargets();
+  updateGoal(); updateTargets(); updateKeys();
   if (G.state === 'play') { G.safeT = Math.max(0, G.safeT - dt); G.freezeT = Math.max(0, G.freezeT - dt); }
   if (!G.monsterOn) mon.watched = false;
   else if (G.state !== 'wait') updateMonster(dt); else mMesh.position.set(mon.x, 0.95, mon.z);
@@ -49,5 +50,5 @@ function frame(now) {
   $('pos').textContent = `x ${p.x.toFixed(1)}  z ${p.z.toFixed(1)}`;
   requestAnimationFrame(frame);
 }
-window.__dbg = { EXITS, openCells, get exitName() { return G.exitName; }, get startName() { return G.startName; }, begin, showStart, exitDoors, leftUnlocked, get safeLeft() { return G.safeT; }, onCatch, get hp() { return G.hp; }, MONSTER_KIND, get list() { return G.list; }, get paid() { return G.paid; }, doAction, nearAction, catCells, regCell, swingDoors, slideDoors, p, camera, scene, mon, SB, blockedAt, get state() { return G.state; }, retry };
+window.__dbg = { EXITS, openCells, get exitName() { return G.exitName; }, get startName() { return G.startName; }, begin, showStart, exitDoors, leftUnlocked, get safeLeft() { return G.safeT; }, onCatch, get hp() { return G.hp; }, MONSTER_KIND, get list() { return G.list; }, get paid() { return G.paid; }, doAction, nearAction, catCells, regCell, swingDoors, slideDoors, p, camera, scene, mon, SB, blockedAt, get state() { return G.state; }, retry, lockedCells, keyItems, get keys() { return [...G.keys]; } };
 requestAnimationFrame(frame);

@@ -18,7 +18,9 @@ const tileAt = (x, y) => (x < 0 || y < 0 || x >= W || y >= D) ? '.' : tiles[y][x
 // ---------- 出入口：右（最初から）／左（旧出入口。鍵を取った次の回から）／搬入口（バックヤードのシャッター） ----------
 // 出入口のマス（D と L）は扉。会計して、その回の出口になった扉だけが開く（openCells に入る）
 const LS_LEFT = 'yamiyo.leftUnlocked';
-const leftUnlocked = (() => { try { return localStorage.getItem(LS_LEFT) === '1'; } catch (e) { return false; } })();
+// 旧出入口の鍵を拾ったことがあるか（ブラウザに記録）。拾った瞬間に記録するので、毎回読みなおす
+const leftUnlocked = () => { try { return localStorage.getItem(LS_LEFT) === '1'; } catch (e) { return false; } };
+const saveLeftUnlocked = () => { try { localStorage.setItem(LS_LEFT, '1'); } catch (e) {} };
 const EXITS = {}; // right / left / dock → { cells:[[x,y]...], kind:'auto'|'shutter', cx, cz, inX, inZ（内側の向き） }
 {
   const groups = [];
@@ -44,7 +46,15 @@ const EXITS = {}; // right / left / dock → { cells:[[x,y]...], kind:'auto'|'sh
   if (EXITS.left) EXITS.left.cells.forEach(([x, y]) => blocked.delete(x + ',' + y));
 }
 const openCells = new Set();
-const isSolid = (x, y) => { const t = tileAt(x, y), k = x + ',' + y; if (t === 'D' || t === 'L') return !openCells.has(k); return SOLID.has(t) || blocked.has(k); };
+// ---------- 鍵のかかる扉（段階2）：遊び始めるたびに全部閉まり、対応する鍵を持っていると開けられる ----------
+// backyard：売り場とバックヤードをつなぐ左下の扉 / counter：サービスカウンターの入口 / office：事務所の入口
+const LOCKS = { backyard: { name: 'バックヤード', cells: [[2, 18]] }, counter: { name: 'サービスカウンター', cells: [[32, 28]] }, office: { name: '事務所', cells: [[53, 4]] } };
+for (const l of Object.values(LOCKS)) l.cells = l.cells.filter(([x, y]) => tileAt(x, y) === 'P');   // 地図が変わって扉がなくなっていたら外す
+const lockedCells = new Set();
+function relockAll() { lockedCells.clear(); for (const l of Object.values(LOCKS)) for (const [x, y] of l.cells) lockedCells.add(x + ',' + y); }
+function unlock(name) { for (const [x, y] of LOCKS[name].cells) lockedCells.delete(x + ',' + y); }
+relockAll();
+const isSolid = (x, y) => { const t = tileAt(x, y), k = x + ',' + y; if (lockedCells.has(k)) return true; if (t === 'D' || t === 'L') return !openCells.has(k); return SOLID.has(t) || blocked.has(k); };
 // 場所ごとの高さ（地図の heights）。塗っていないマスは種類ごとの標準の高さ
 const HT = {}; (map.heights || []).forEach(h => { HT[h.x + ',' + h.y] = h.level; });
 const LEVEL_H = { low: 0.95, high: 2.3, ceil: H };
@@ -142,5 +152,5 @@ function blockedAt(nx, nz) {
 }
 
 export { H, EYE, RAD, SHELF, SOLID, SHELF_COL, FLOOR_COL, $, rnd, map, W, D, tiles, blocked, lightsOn, startMark, tileAt,
-  LS_LEFT, leftUnlocked, EXITS, openCells, isSolid, heightOf, DEFAULT_H, isShelfAt, SB, FRESH, inBox, sackerBack, sightHeight,
+  LS_LEFT, leftUnlocked, saveLeftUnlocked, EXITS, openCells, LOCKS, lockedCells, relockAll, unlock, isSolid, heightOf, DEFAULT_H, isShelfAt, SB, FRESH, inBox, sackerBack, sightHeight,
   findSpot, entranceSpot, blockedAt };
