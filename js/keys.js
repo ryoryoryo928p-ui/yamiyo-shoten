@@ -47,7 +47,7 @@ function placeKeys() {
   }
   // バックヤードの鍵：サービスカウンターの中。カウンター（入口の扉と同じ並びのレジ台）の内側のふち
   const [cx0, cy0] = LOCKS.counter.cells[0] || [32, 28];
-  const desks = []; for (let x = cx0 - 1; x <= cx0 + 4; x++) if (tileAt(x, cy0 - 1) === 'S') desks.push(x);
+  const desks = []; for (let x = cx0 + 1; x <= cx0 + 4; x++) if (tileAt(x, cy0 - 1) === 'S') desks.push(x);   // 扉より奥の机だけ
   if (desks.length) put('backyard', pick(desks) + .5, 0.95, cy0 - 0.04);
   // 事務所の鍵：事務所以外のバックヤードの床のどこか（壁ぎわ）
   const by = [];
@@ -70,10 +70,13 @@ function updateKeys() {
   }
 }
 // いま近くでできること（鍵を拾う、扉の鍵を開ける）。なければ null
+// サービスカウンターの中（扉より奥の、扉と同じ行の床）にいるか
+function inCounter() { const [cx0, cy0] = LOCKS.counter.cells[0] || [32, 28]; return Math.floor(p.z) === cy0 && Math.floor(p.x) > cx0; }
 function keyAction() {
   if (G.state !== 'play') return null;
   for (const [id, k] of Object.entries(keys)) {
     if (!k.pos || G.keys.has(id)) continue;
+    if (id === 'backyard' && !inCounter()) continue;   // サービスカウンターの中に入らないと拾えない（外から手をのばしても取れない）
     if (Math.hypot(p.x - k.pos[0], p.z - k.pos[2]) < PICK_DIST) return { type: 'key', id, label: id === 'old' ? '机の引き出しを開ける' : `${KEY_INFO[id].name}を拾う` };
   }
   for (const [name, l] of Object.entries(LOCKS)) {
@@ -90,7 +93,7 @@ function doKeyAction(a) {
     if (a.id === 'old') { saveLeftUnlocked(); toast('引き出しに、旧出入口の鍵があった。次から左の出入口を選べる'); }
     else toast(`${KEY_INFO[a.id].name}を手に入れた`);
     renderMemo();
-  } else if (a.type === 'unlock') { unlock(a.lock); resetPath(); toast(`${LOCKS[a.lock].name}の扉を開けた`); }
+  } else if (a.type === 'unlock') { unlock(a.lock); resetPath(); toast(a.lock === 'backyard' && LOCKS.backyard.extra.length ? 'バックヤードの扉を開けた。売り場の上の「立入禁止の扉」も通れるようになった' : `${LOCKS[a.lock].name}の扉を開けた`); }
 }
 const keyNames = () => [...G.keys].map(id => KEY_INFO[id].name);
 

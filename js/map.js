@@ -52,11 +52,15 @@ const EXITS = {}; // right / left / dock → { cells:[[x,y]...], kind:'auto'|'sh
 const openCells = new Set();
 // ---------- 鍵のかかる扉（段階2）：遊び始めるたびに全部閉まり、対応する鍵を持っていると開けられる ----------
 // backyard：売り場とバックヤードをつなぐ左下の扉 / counter：サービスカウンターの入口 / office：事務所の入口
-const LOCKS = { backyard: { name: 'バックヤード', cells: [[2, 18]] }, counter: { name: 'サービスカウンター', cells: [[32, 28]] }, office: { name: '事務所', cells: [[53, 4]] } };
+// cells：鍵を開ける扉（その前で開ける）。extra：いっしょに開く扉
+// バックヤードの鍵は、ベーカリーの裏の扉（2列18行）で開ける。開けると、売り場の上の「立入禁止の扉」（K）もぜんぶ通れるようになる
+const LOCKS = { backyard: { name: 'バックヤード', cells: [[2, 18]], extra: [] }, counter: { name: 'サービスカウンター', cells: [[32, 28]] }, office: { name: '事務所', cells: [[53, 4]] } };
 for (const l of Object.values(LOCKS)) l.cells = l.cells.filter(([x, y]) => tileAt(x, y) === 'P');   // 地図が変わって扉がなくなっていたら外す
 const lockedCells = new Set();
-function relockAll() { lockedCells.clear(); for (const l of Object.values(LOCKS)) for (const [x, y] of l.cells) lockedCells.add(x + ',' + y); }
-function unlock(name) { for (const [x, y] of LOCKS[name].cells) lockedCells.delete(x + ',' + y); }
+for (let y = 0; y < D; y++) for (let x = 0; x < W; x++) if (tileAt(x, y) === 'K') LOCKS.backyard.extra.push([x, y]);
+const lockCells = l => [...l.cells, ...(l.extra || [])];
+function relockAll() { lockedCells.clear(); for (const l of Object.values(LOCKS)) for (const [x, y] of lockCells(l)) lockedCells.add(x + ',' + y); }
+function unlock(name) { for (const [x, y] of lockCells(LOCKS[name])) lockedCells.delete(x + ',' + y); }
 relockAll();
 // 領域（段階3）：1＝店内、2＝バックヤード、3＝境界の扉（プレイヤーは通れる、怪異は通れない）
 const STORE = 1, BACK = 2, BORDER = 3;
@@ -67,15 +71,16 @@ const region = new Uint8Array(W * D);
   for (let y = 0; y < D; y++) for (let x = 0; x < W; x++) {
     const t = tileAt(x, y);
     if (back(x, y)) region[x + y * W] = BACK;
-    else if (t === 'P') {
-      const open = nb(x, y).filter(([a, b]) => { const u = tileAt(a, b); return u !== '#' && u !== '.' && u !== 'P'; });
+    else if (t === 'P' || t === 'K') {
+      const open = nb(x, y).filter(([a, b]) => { const u = tileAt(a, b); return u !== '#' && u !== '.' && u !== 'P' && u !== 'K'; });
       const nB = open.filter(([a, b]) => back(a, b)).length;
       region[x + y * W] = nB === 0 ? STORE : nB === open.length ? BACK : BORDER;
     } else if (t !== '#' && t !== '.') region[x + y * W] = STORE;
   }
 }
 const regionAt = (x, y) => (x < 0 || y < 0 || x >= W || y >= D) ? 0 : region[x + y * W];
-const isSolid = (x, y) => { const t = tileAt(x, y), k = x + ',' + y; if (lockedCells.has(k)) return true; if (t === 'D' || t === 'L') return !openCells.has(k); return SOLID.has(t) || blocked.has(k); };
+const isSolid = (x, y) => { const t = tileAt(x, y), k = x + ',' + y; if (lockedCells.has(k)) return true; if (t === 'K') return false;   // 立入禁止の扉は、バックヤードの鍵を開けたら通れる
+  if (t === 'D' || t === 'L') return !openCells.has(k); return SOLID.has(t) || blocked.has(k); };
 // 場所ごとの高さ（地図の heights）。塗っていないマスは種類ごとの標準の高さ
 const HT = {}; (map.heights || []).forEach(h => { HT[h.x + ',' + h.y] = h.level; });
 const LEVEL_H = { low: 0.95, high: 2.3, ceil: H };
