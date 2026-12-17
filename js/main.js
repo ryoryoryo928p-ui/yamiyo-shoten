@@ -187,17 +187,19 @@ function bfs(cx, cy) {
   distFor = cx + cy * W;
 }
 function spawnMonster() {
-  const mark = map.marks.find(m => m.kind === 'monster');
-  if (mark) { mon.x = mark.x + .5; mon.z = mark.y + .5; }
-  else {
-    bfs(Math.floor(p.x), Math.floor(p.z));
-    let best = null, bd = 1e9;
+  // やるたびにランダム。「怪異の出現」の目印があればその中から、なければスタートから遠い床（歩いて25〜80マス）から選ぶ
+  const marks = map.marks.filter(m => m.kind === 'monster');
+  bfs(Math.floor(p.x), Math.floor(p.z));
+  const pick = a => a[Math.floor(Math.random() * a.length)];
+  let cand = marks.filter(m => dist[m.x + m.y * W] >= 12).map(m => [m.x, m.y]);
+  if (!cand.length) {
     for (let y = 0; y < D; y++) for (let x = 0; x < W; x++) {
-      const d = dist[x + y * W]; if (d < 0 || tiles[y][x] !== '_') continue;
-      if (Math.abs(d - 40) < bd) { bd = Math.abs(d - 40); best = [x, y]; }
+      const d = dist[x + y * W]; if (d >= 25 && d <= 80 && tiles[y][x] === '_') cand.push([x, y]);
     }
-    if (best) { mon.x = best[0] + .5; mon.z = best[1] + .5; }
   }
+  if (!cand.length) for (let y = 0; y < D; y++) for (let x = 0; x < W; x++) if (dist[x + y * W] >= 10 && tiles[y][x] === '_') cand.push([x, y]);
+  const c = pick(cand);
+  if (c) { mon.x = c[0] + .5; mon.z = c[1] + .5; }
   distFor = -1;
 }
 function hasLOS(ax, az, bx, bz) {
