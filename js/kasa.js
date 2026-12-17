@@ -1,5 +1,5 @@
-// カサカサさん（段階5、バックヤード）：人の顔に蜘蛛の手足。半ブロックくらい。天井を這う。4体（答え22）
-// 真下に約1秒いると落ちてくる（予兆あり。同時に落ちるのは1体まで）。当たると体力-2。外れたら天井に戻る（答え22）
+// カサカサさん（段階5、バックヤード）：人の顔に蜘蛛の手足。半ブロックくらい。天井を這う。8体（もとは4体。バックヤードに満遍なく散らす）
+// 真下に約1秒いると落ちてくる（予兆あり。同時に落ちるのは1体まで）。当たると体力-1（もとは-2）。外れたら天井に戻る（答え22）
 // 懐中電灯の光を0.5秒当てると、その個体は逃げて戻ってこない。姿は暗くても見える
 import * as THREE from '../vendor/three.module.js';
 import { W, D, H, EYE, tileAt, isSolid, regionAt, BACK } from './map.js';
@@ -9,7 +9,7 @@ import { hurt } from './shop.js';
 import { spatial, burst, thud } from './sound.js';
 import { chaseTick, resetChase, GIVEUP_SEC, lure, lureFor } from './grid.js';
 
-const COUNT = 4, DAMAGE = 2;
+const COUNT = 8, DAMAGE = 1;
 const UNDER_R = 0.6;          // 「真下」とみなす横の距離（m）
 const DROP_AFTER = 1.0;       // 真下にいてから落ちるまで（秒）。0.4秒から予兆
 const WARN_AT = 0.4;
@@ -57,14 +57,17 @@ const okCell = (x, z) => { const cx = Math.floor(x), cz = Math.floor(z); return 
 const pick = a => a[Math.floor(Math.random() * a.length)];
 
 function placeKasa() {
+  // 満遍なく散らす：最初の1体は無作為。あとは「すでにいる仲間から遠い場所」の上位から、無作為に選ぶ
+  const cand = ceilCells.filter(q => Math.hypot(q[0] + .5 - 2.5, q[1] + .5 - 17.5) >= 6);   // バックヤードの入口の真上はさける
   const used = [];
   for (const k of kasas) {
     let c = null;
-    for (let tries = 0; tries < 60; tries++) {
-      const q = pick(ceilCells); if (!q) break;
-      if (Math.hypot(q[0] + .5 - 2.5, q[1] + .5 - 17.5) < 6) continue;          // バックヤードの入口の真上はさける
-      if (used.some(u => Math.hypot(u[0] - q[0], u[1] - q[1]) < 6)) continue;   // ばらけさせる
-      c = q; break;
+    if (cand.length) {
+      if (!used.length) c = pick(cand);
+      else {
+        const sc = cand.map(q => [Math.min(...used.map(u => Math.hypot(u[0] - q[0], u[1] - q[1]))), q]).sort((a, b) => b[0] - a[0]);
+        c = pick(sc.slice(0, Math.max(3, Math.floor(sc.length * 0.04))))[1];
+      }
     }
     if (!c) { k.state = 'gone'; k.mesh.visible = false; continue; }
     used.push(c);

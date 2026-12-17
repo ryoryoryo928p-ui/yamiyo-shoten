@@ -17,9 +17,9 @@ import { placeOkai } from './okai.js';
 import { placePito } from './pito.js';
 import { applyCarry, renderCarry } from './carry.js';
 import { setTonight, rollTonight, tonightNow } from './tonight.js';
-// 1回の挑戦で出る怪異（案）：店内は のっぺり＋（びゅんびゅんさま／ネジネジくん／ぐるぐるさん から1種類）。
+// 1回の挑戦で出る怪異（案）：店内は のっぺり／びゅんびゅんさま／ネジネジくん／ぐるぐるさん／ひそひそさん／おかいけいさん／ニコニコさん から1種類（のっぺりは出やすく、重み3。ほかは重み1）。
 // バックヤードは カサカサさん＋どろどろさん。ゆかは条件つき、ヒタヒタさんは演出なので数えない
-const EXTRA = ['byun', 'neji', 'guru', 'hiso', 'okai', 'nico'];   // 店内：のっぺり＋このうち1種類
+const EXTRA = ['noppe', 'noppe', 'noppe', 'byun', 'neji', 'guru', 'hiso', 'okai', 'nico'];   // 店内：このうち1種類（のっぺりは3枚で出やすい）
 const EXTRA_BACK = ['doro', 'pito'];                              // バックヤード：カサカサさん＋このうち1種類
 import { canvas } from './scene.js';
 import { setExitSigns, setSeal } from './doors.js';
@@ -29,7 +29,7 @@ import { newList, toast } from './shop.js';
 
 // ---------- player ----------
 const keys = {};
-function setMonster(v) { G.monsterOn = v; mMesh.visible = v; $('mon').textContent = v ? '👻 ON' : '👻 OFF'; }
+function setMonster(v) { G.monsterOn = v; mMesh.visible = v && G.noppe; $('mon').textContent = v ? '👻 ON' : '👻 OFF'; }
 addEventListener('keydown', e => { keys[e.code] = true; if (e.code === 'KeyF' && !e.repeat) toggleFlash(); if (e.code === 'KeyM') setMonster(!G.monsterOn); });
 addEventListener('keyup', e => { keys[e.code] = false; });
 const stick = { x: 0, y: 0 };
@@ -63,6 +63,7 @@ function begin(name, opt = {}) {
   setMonster(!G.tourMode); spawnMonster(); newList(); placeKeys(); resetItems(); placeKasa(); resetYuka(); resetHita();
   G.extra = opt.extra || G.forceExtra || EXTRA[Math.floor(Math.random() * EXTRA.length)];
   G.extraBack = opt.extraBack || G.forceBack || EXTRA_BACK[Math.floor(Math.random() * EXTRA_BACK.length)];
+  G.noppe = G.extra === 'noppe'; mMesh.visible = G.monsterOn && G.noppe;   // のっぺりは、毎回出るとはかぎらない
   placeByun(G.extra === 'byun'); placeNeji(G.extra === 'neji'); placeGuru(G.extra === 'guru');
   placeHiso(G.extra === 'hiso'); placeOkai(G.extra === 'okai'); placeNico(G.extra === 'nico');
   placeDoro(G.extraBack === 'doro'); placePito(G.extraBack === 'pito');
