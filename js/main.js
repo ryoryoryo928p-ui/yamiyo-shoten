@@ -5,7 +5,7 @@ const H = 3.0, EYE = 1.6, RAD = 0.28;
 const SHELF = 'abcdefghijklmno';
 const SOLID = new Set(['.', '#', 'R', 'X', 'N', 'H', 'K', '1', '2', '3', '4', 'q', 'r', 'S', 'Y', ...SHELF]);
 const SHELF_COL = {a:0xd9622b,b:0x3aa6a0,c:0x7fb3e6,d:0xc4435a,e:0xb58a3a,f:0x8e7fd1,g:0x8a4b2a,h:0x5aa63a,i:0xd9a35c,j:0x4f8fd9,k:0xe8dcae,l:0xa9c8e8,m:0xa8483a,n:0x3fae7a,o:0xc9569a};
-const FLOOR_COL = {_:'#b9bec9', B:'#4a3d5e', T:'#33527f', C:'#2c7487', P:'#6b4a2a', D:'#2f7f4f', '3':'#323946'};
+const FLOOR_COL = {_:'#b9bec9', B:'#4a3d5e', T:'#33527f', C:'#2c7487', P:'#6b4a2a', D:'#3d4048', L:'#3a3d44', '3':'#323946'};
 const $ = id => document.getElementById(id);
 // 場所から決まる疑似乱数（毎回同じ見た目になる）
 function rnd(a, b) { let h = (Math.imul(a + 7, 374761393) + Math.imul(b + 13, 668265263)) >>> 0; h = Math.imul(h ^ (h >>> 13), 1274126177) >>> 0; return ((h ^ (h >>> 16)) >>> 0) / 4294967296; }
@@ -17,7 +17,36 @@ const lightsOn = map.marks.filter(m => m.kind === 'light');
 const startMark = map.marks.find(m => m.kind === 'start');
 
 const tileAt = (x, y) => (x < 0 || y < 0 || x >= W || y >= D) ? '.' : tiles[y][x];
-const isSolid = (x, y) => SOLID.has(tileAt(x, y)) || blocked.has(x + ',' + y);
+// ---------- 出入口：右（最初から）／左（旧出入口。鍵を取った次の回から）／搬入口（バックヤードのシャッター） ----------
+// 出入口のマス（D と L）は扉。会計して、その回の出口になった扉だけが開く（openCells に入る）
+const LS_LEFT = 'yamiyo.leftUnlocked';
+const leftUnlocked = (() => { try { return localStorage.getItem(LS_LEFT) === '1'; } catch (e) { return false; } })();
+const EXITS = {}; // right / left / dock → { cells:[[x,y]...], kind:'auto'|'shutter', cx, cz, inX, inZ（内側の向き） }
+{
+  const groups = [];
+  for (let y = 0; y < D; y++) for (let x = 0; x < W; x++) {
+    const t = tiles[y][x]; if (t !== 'D' && t !== 'L') continue;
+    const g = groups.find(g => g.t === t && g.cells.some(([a, b]) => Math.abs(a - x) + Math.abs(b - y) === 1));
+    if (g) g.cells.push([x, y]); else groups.push({ t, cells: [[x, y]] });
+  }
+  const doors = groups.filter(g => g.t === 'D').sort((a, b) => a.cells[0][0] - b.cells[0][0]);
+  const dock = groups.find(g => g.t === 'L');
+  const set = (name, g, kind) => {
+    if (!g) return;
+    const cx = g.cells.reduce((s, c) => s + c[0] + .5, 0) / g.cells.length, cz = g.cells.reduce((s, c) => s + c[1] + .5, 0) / g.cells.length;
+    const [x0, y0] = g.cells[0];
+    // 内側＝床がある方。外側は「なし（外）」
+    const inner = [[0, -1], [0, 1], [-1, 0], [1, 0]].find(([dx, dy]) => { const t = (x0 + dx < 0 || y0 + dy < 0 || x0 + dx >= W || y0 + dy >= D) ? '.' : tiles[y0 + dy][x0 + dx]; return t !== '.' && t !== '#'; }) || [0, -1];
+    EXITS[name] = { name, cells: g.cells, kind, cx, cz, inX: inner[0], inZ: inner[1], alongX: g.cells.length < 2 || g.cells[0][1] === g.cells[1][1] };
+  };
+  if (doors.length > 1) set('left', doors[0], 'auto');
+  set('right', doors[doors.length - 1], 'auto');
+  set('dock', dock, 'shutter');
+  // 左の出入口の「最初から閉鎖」は地図の目印ではなく、ここで扱う（解放済みでその回に使うときだけ外す）
+  if (EXITS.left) EXITS.left.cells.forEach(([x, y]) => blocked.delete(x + ',' + y));
+}
+const openCells = new Set();
+const isSolid = (x, y) => { const t = tileAt(x, y), k = x + ',' + y; if (t === 'D' || t === 'L') return !openCells.has(k); return SOLID.has(t) || blocked.has(k); };
 // 場所ごとの高さ（地図の heights）。塗っていないマスは種類ごとの標準の高さ
 const HT = {}; (map.heights || []).forEach(h => { HT[h.x + ',' + h.y] = h.level; });
 const LEVEL_H = { low: 0.95, high: 2.3, ceil: H };
@@ -83,6 +112,7 @@ function sightHeight(x, y) {
   if (fk && (fk.kind === 'flat' || fk.kind === 'basket' || fk.kind === 'deli')) return heightOf(x, y, 1.0);   // 平台やカゴの台は低いので向こうが見える
   if (SHELF.includes(t)) return heightOf(x, y, 1.75);
   if (t === '.' || t === 'H' || t === 'K' || t === 'X' || t === 'N') return DEFAULT_H[t];
+  if (t === 'D' || t === 'L') return H;
   return heightOf(x, y, DEFAULT_H[t] ?? H);
 }
 
@@ -165,8 +195,9 @@ for (let y = 0; y < D; y++) for (let x = 0; x < W; x++) {
     const toilet = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => tileAt(x + dx, y + dy) === 'T');
     if (t === 'P' && toilet) slideCells.push([x, y, blk]);          // トイレは引き戸
     else if (t === 'P' && !blk) swingCells.push([x, y, false]);
-    add(0.7, t === 'P' ? 0x6b4a2a : 0x2f9e5b, { yo: 2.3, w: 1, d: 1 });
+    add(0.7, t === 'P' ? 0x6b4a2a : 0x4d525c, { yo: 2.3, w: 1, d: 1 });
   }
+  else if (t === 'L') add(0.7, 0x4d525c, { yo: 2.3, w: 1, d: 1 });
   if (blk && (t === 'D' || (t === 'P' && !slideCells.some(q => q[0] === x && q[1] === y)))) add(2.3, 0x8b2e2e, { w: 0.9, d: 0.2 });
 }
 {
@@ -598,6 +629,85 @@ function updateDoors(dt) {
   }
 }
 
+// ---------- 出入口の扉：ガラスの自動ドア（右・左）とシャッター（搬入口）。上に誘導灯の箱。本物の出口だけ点灯 ----------
+const exitDoors = [];
+{
+  const box = (g, w, h, d, mat, x, y, z) => { const m = new THREE.Mesh(unit, mat); m.scale.set(w, h, d); m.position.set(x, y, z); g.add(m); return m; };
+  const alu = new THREE.MeshPhongMaterial({ color: 0x8c939c, specular: 0x555555, shininess: 30 });
+  const glass = new THREE.MeshPhongMaterial({ color: 0x7fa6b4, specular: 0xffffff, shininess: 90, transparent: true, opacity: 0.32, depthWrite: false });
+  const sealMat = new THREE.MeshLambertMaterial({ color: 0x8b2e2e });
+  const canvasTex = (w, h, draw) => { const cv = document.createElement('canvas'); cv.width = w; cv.height = h; draw(cv.getContext('2d')); const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.magFilter = THREE.NearestFilter; return t; };
+  // シャッター：横の溝が入った灰色の板
+  const shutterTex = canvasTex(32, 64, g => { g.fillStyle = '#8d929a'; g.fillRect(0, 0, 32, 64); for (let y = 0; y < 64; y += 4) { g.fillStyle = '#6c717a'; g.fillRect(0, y, 32, 1); g.fillStyle = '#a4a9b0'; g.fillRect(0, y + 1, 32, 1); } });
+  shutterTex.wrapS = shutterTex.wrapT = THREE.RepeatWrapping;
+  const shutterMat = new THREE.MeshLambertMaterial({ map: shutterTex });
+  const label = (txt, bg, fg) => new THREE.MeshLambertMaterial({ map: canvasTex(128, 32, g => { g.fillStyle = bg; g.fillRect(0, 0, 128, 32); g.fillStyle = fg; g.font = 'bold 18px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(txt, 64, 17); }) });
+  // 誘導灯：緑の地に白い走る人と「出口」
+  const signTex = canvasTex(96, 36, g => {
+    g.fillStyle = '#12a04a'; g.fillRect(0, 0, 96, 36); g.fillStyle = '#f4fff6';
+    g.fillRect(4, 4, 26, 28); g.fillStyle = '#12a04a';                           // 白い戸口
+    g.beginPath(); g.arc(17, 10, 3, 0, 7); g.fill();                             // 頭
+    g.lineWidth = 3; g.strokeStyle = '#12a04a'; g.beginPath();
+    g.moveTo(16, 14); g.lineTo(13, 22); g.lineTo(8, 29); g.moveTo(13, 22); g.lineTo(19, 25); g.lineTo(20, 31);   // 胴と脚
+    g.moveTo(9, 16); g.lineTo(16, 14); g.lineTo(23, 18); g.stroke();             // 腕
+    g.fillStyle = '#f4fff6'; g.font = 'bold 18px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('出口', 62, 19);
+  });
+  const signOn = new THREE.MeshBasicMaterial({ map: signTex });
+  const signOff = new THREE.MeshLambertMaterial({ map: signTex, color: 0x2a332c });
+  const signBody = new THREE.MeshLambertMaterial({ color: 0xd8dadc });
+  for (const e of Object.values(EXITS)) {
+    const n = e.cells.length, g = new THREE.Group();
+    g.position.set(e.cx, 0, e.cz); g.rotation.y = e.alongX ? 0 : Math.PI / 2; scene.add(g);
+    // ローカル z の向き：内側（店の中）を +z にそろえる
+    const inLocal = e.alongX ? e.inZ : -e.inX;
+    const d = { e, g, a: 0, panels: [], shutter: null, seal: null };
+    if (e.kind === 'auto') {
+      box(g, 0.08, 2.3, 0.14, alu, -n / 2 + 0.04, 1.15, 0); box(g, 0.08, 2.3, 0.14, alu, n / 2 - 0.04, 1.15, 0); box(g, n, 0.1, 0.16, alu, 0, 2.27, 0);
+      for (const side of [-1, 1]) {
+        const pg = new THREE.Group(); g.add(pg); const w = n / 2 - 0.06;
+        box(pg, w, 2.12, 0.03, glass, side * w / 2, 1.1, 0);
+        box(pg, w, 0.06, 0.05, alu, side * w / 2, 2.15, 0); box(pg, w, 0.1, 0.05, alu, side * w / 2, 0.07, 0);
+        box(pg, 0.05, 2.15, 0.05, alu, side * (w - 0.025), 1.1, 0); box(pg, 0.05, 2.15, 0.05, alu, side * 0.025, 1.1, 0);
+        d.panels.push({ pg, side, w });
+      }
+      const st = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.12), label('自動ドア', '#e8eef2', '#2a5a8a'));
+      st.position.set(0, 1.05, inLocal * 0.04); st.rotation.y = inLocal > 0 ? 0 : Math.PI; g.add(st);
+      // 旧出入口の封鎖（解放済みで、その回に使うときだけ外す）
+      if (e.name === 'left') { d.seal = new THREE.Group(); g.add(d.seal); box(d.seal, n - 0.1, 2.3, 0.2, sealMat, 0, 1.15, inLocal * 0.2); box(d.seal, n, 0.25, 0.1, stripe, 0, 1.0, inLocal * 0.33); box(d.seal, n, 0.25, 0.1, stripe, 0, 1.6, inLocal * 0.33); }
+    } else {
+      d.shutter = box(g, n, 2.3, 0.08, shutterMat, 0, 1.15, 0);
+      shutterTex.repeat.set(n, 1);
+      box(g, n, 0.08, 0.12, alu, 0, 0.04, 0);                     // 下の座
+      const lb = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.22), label('搬入口', '#e8c82a', '#222'));
+      lb.position.set(0, 1.7, inLocal * 0.06); lb.rotation.y = inLocal > 0 ? 0 : Math.PI; g.add(lb); d.label = lb;
+    }
+    // 誘導灯の箱（扉の上、内側の面）
+    const sg = new THREE.Group(); sg.position.set(0, 2.62, inLocal * 0.56); g.add(sg);
+    box(sg, 0.7, 0.28, 0.1, signBody, 0, 0, 0);
+    const face = new THREE.Mesh(new THREE.PlaneGeometry(0.64, 0.24), signOff); face.position.z = inLocal * 0.051; face.rotation.y = inLocal > 0 ? 0 : Math.PI; sg.add(face);
+    d.sign = face;
+    d.signPos = new THREE.Vector3(e.cx + (e.alongX ? 0 : e.inX * 0.9), 2.4, e.cz + (e.alongX ? e.inZ * 0.9 : 0));
+    exitDoors.push(d);
+  }
+  var exitLight = new THREE.PointLight(0x3dff7a, 4, 7, 2); exitLight.position.set(0, -10, 0); scene.add(exitLight);
+  var setExitSigns = name => {
+    for (const d of exitDoors) d.sign.material = d.e.name === name ? signOn : signOff;
+    const cur = exitDoors.find(d => d.e.name === name);
+    if (cur) exitLight.position.copy(cur.signPos); else exitLight.position.set(0, -10, 0);
+  };
+  var setSeal = sealed => { const d = exitDoors.find(d => d.seal); if (d) d.seal.visible = sealed; };
+}
+function updateExitDoors(dt) {
+  for (const d of exitDoors) {
+    const open = openCells.has(d.e.cells[0][0] + ',' + d.e.cells[0][1]);
+    const near = Math.hypot(p.x - d.e.cx, p.z - d.e.cz) < 2.6;
+    const target = open && (d.e.kind === 'shutter' || near) ? 1 : 0;
+    d.a += (target - d.a) * Math.min(1, dt * (d.e.kind === 'shutter' ? 2 : target ? 5 : 2.5));
+    for (const q of d.panels) q.pg.position.x = q.side * q.w * 0.95 * d.a;
+    if (d.shutter) { const k = Math.max(0.04, 1 - d.a); d.shutter.scale.y = 2.3 * k; d.shutter.position.y = 2.3 - 2.3 * k / 2; d.label.visible = d.a < 0.5; }
+  }
+}
+
 // ---------- 天井から吊るした番号札（R1, R2…、セルフレジは「セルフ」） ----------
 if (regCells.length) {
   const sorted = [...regCells].sort((p, q) => p[0] - q[0] || p[1] - q[1]);
@@ -664,6 +774,11 @@ function findSpot() {
   for (let y = D - 2; y > 0; y--) for (let x = 0; x < W; x++) if (tileAt(x, y + 1) === 'D' && !blocked.has(x + ',' + (y + 1)) && !isSolid(x, y)) return { x: x + .5, z: y + .5, yaw: 0 };
   return { x: 2.5, z: 2.5, yaw: 0 };
 }
+// 出入口から入ったときの立ち位置：扉のすぐ内側で、店の中を向く
+function entranceSpot(name) {
+  const e = EXITS[name]; if (!e) return findSpot();
+  return { x: e.cx + e.inX, z: e.cz + e.inZ, yaw: Math.atan2(-e.inX, -e.inZ) };
+}
 const p = Object.assign(findSpot(), { pitch: 0, bob: 0 });
 let state = 'wait'; // wait → play → caught
 const keys = {};
@@ -697,18 +812,37 @@ function look(dx, dy, s) { p.yaw -= dx * s; p.pitch = Math.max(-1.2, Math.min(1.
 let locked = false;
 document.addEventListener('pointerlockchange', () => { locked = document.pointerLockElement === canvas; });
 addEventListener('mousemove', e => { if (locked) look(e.movementX, e.movementY, 0.0024); else if (e.buttons === 1 && !touch) look(e.movementX, e.movementY, 0.0035); });
-function begin() {
-  $('start').style.display = 'none'; if (state === 'wait') { state = 'play'; startTime = performance.now(); }
+// 開始画面で選んだ出入口から入る。出口は毎回ランダム（右・搬入口、解放済みなら左も）。入った扉が出口になることもある
+let startName = 'right', exitName = 'right', tourMode = false;
+function begin(name) {
+  if (name === 'left' && !leftUnlocked) return;
+  startName = name;
+  const cand = ['right', 'dock', ...(leftUnlocked ? ['left'] : [])].filter(n => EXITS[n]);
+  exitName = cand[Math.floor(Math.random() * cand.length)];
+  openCells.clear(); setExitSigns(exitName);
+  setSeal(!(leftUnlocked && (startName === 'left' || exitName === 'left')));
+  Object.assign(p, entranceSpot(name), { pitch: 0 });
+  setMonster(!tourMode); spawnMonster(); newList();
+  state = 'play'; startTime = performance.now();
+  $('start').style.display = 'none'; $('over').style.display = 'none'; $('win').style.display = 'none';
   $('memo').style.display = 'block';
   if (!touch) { try { const r = canvas.requestPointerLock(); if (r && r.catch) r.catch(() => {}); } catch (e) {} }
 }
-$('start').addEventListener('click', begin);
+function showStart() {
+  state = 'wait'; $('over').style.display = 'none'; $('win').style.display = 'none'; $('memo').style.display = 'none';
+  $('start').style.display = 'flex';
+  if (document.pointerLockElement) document.exitPointerLock();
+}
+$('goR').addEventListener('click', e => { e.stopPropagation(); begin('right'); });
+$('goL').addEventListener('click', e => { e.stopPropagation(); begin('left'); });
+if (!leftUnlocked) $('goL').classList.add('lock');
 canvas.addEventListener('click', () => { if (!touch && $('start').style.display === 'none' && !locked) { try { canvas.requestPointerLock(); } catch (e) {} } });
 $('fl').addEventListener('pointerdown', e => { e.stopPropagation(); flashOn = !flashOn; });
 $('mon').addEventListener('pointerdown', e => { e.stopPropagation(); setMonster(!monsterOn); });
-$('tour').addEventListener('click', e => { e.stopPropagation(); setMonster(false); begin(); });
+$('tour').addEventListener('click', e => { e.stopPropagation(); tourMode = !tourMode; $('tour').classList.toggle('on', tourMode); $('tour').textContent = '見学モード（怪異なし）：' + (tourMode ? 'ON' : 'OFF'); });
 $('how').textContent = touch ? '左をなぞって移動、右をなぞって見回し、右上の🔦で懐中電灯' : 'WASD / 矢印キーで移動、マウスで見回し（ドラッグでも可）、Shiftで走る、Fで懐中電灯、Escでカーソル解除';
-$('go').textContent = touch ? 'タップして開始' : 'クリックして開始';
+$('goR').textContent = '右の出入口から入る';
+$('goL').innerHTML = leftUnlocked ? '左の出入口（旧出入口）から入る' : '🔒 左の出入口（旧出入口）<small>旧出入口の鍵を手に入れると選べる</small>';
 // touch zones
 const sk = $('stick'), kb = $('knob');
 let sid = null, sx = 0, sy = 0, lid = null, lx = 0, ly = 0;
@@ -812,10 +946,7 @@ function caught() {
   state = 'caught'; $('over').style.display = 'flex';
   if (document.pointerLockElement) document.exitPointerLock();
 }
-function retry() {
-  Object.assign(p, findSpot(), { pitch: 0 }); spawnMonster(); state = 'play'; $('over').style.display = 'none'; $('win').style.display = 'none'; newList();
-  if (!touch) { try { canvas.requestPointerLock(); } catch (e) {} }
-}
+function retry() { showStart(); }  // やり直しは開始画面から（入る扉を選び直す）
 $('over').addEventListener('click', retry);
 spawnMonster();
 
@@ -869,7 +1000,7 @@ function renderMemo() {
   const all = list.every(i => i.got);
   $('memo').innerHTML = '<h3>買い物メモ</h3>' + list.map(i => `<div class="${i.got ? 'done' : ''}">${i.got ? '☑' : '☐'} ${i.name} <span class="sub">（${CAT_NAME[i.k]}）</span></div>`).join('')
     + `<div class="step ${paid ? 'done' : ''}">${paid ? '☑' : '☐'} 動くセルフレジで会計 <span class="sub">（R1）</span></div>`
-    + `<div class="${paid ? '' : 'sub'}">☐ 出口から出る</div>` + (all && !paid ? '<div class="sub">全部そろった。レジへ</div>' : '');
+    + `<div class="${paid ? '' : 'sub'}">☐ 緑の誘導灯の出口から出る</div>` + (all && !paid ? '<div class="sub">全部そろった。レジへ</div>' : '');
 }
 let toastT = 0;
 function toast(t) { const el = $('toast'); el.textContent = t; el.style.opacity = 1; clearTimeout(toastT); toastT = setTimeout(() => el.style.opacity = 0, 1600); }
@@ -891,7 +1022,7 @@ function nearAction() {
 function doAction() {
   const a = nearAction(); if (!a) return;
   if (a.type === 'take') { a.it.got = true; toast(`${a.it.name}をカゴに入れた`); renderMemo(); }
-  else if (a.type === 'pay') { paid = true; toast('ピッ……会計が終わった。出口へ'); renderMemo(); }
+  else if (a.type === 'pay') { paid = true; EXITS[exitName].cells.forEach(([x, y]) => openCells.add(x + ',' + y)); toast('ピッ……会計が終わった。緑の誘導灯の出口へ'); renderMemo(); }
 }
 function win() {
   state = 'win'; const t = (performance.now() - startTime) / 1000;
@@ -904,7 +1035,7 @@ function updateGoal() {
   if (a) $('prompt').textContent = a.type === 'none' ? a.label : (touch ? '' : 'E：') + a.label;
   $('act').style.display = touch && a && a.type !== 'none' ? 'flex' : 'none';
   if (a && a.type !== 'none') $('act').textContent = a.type === 'pay' ? '会計' : '取る';
-  if (state === 'play' && paid && tileAt(Math.floor(p.x), Math.floor(p.z)) === 'D') win();
+  if (state === 'play' && paid && EXITS[exitName].cells.some(([x, y]) => x === Math.floor(p.x) && y === Math.floor(p.z))) win();
 }
 addEventListener('keydown', e => { if (e.code === 'KeyE' || e.code === 'Space') doAction(); });
 $('act').addEventListener('pointerdown', e => { e.stopPropagation(); doAction(); });
@@ -950,7 +1081,7 @@ function frame(now) {
   // nearest ceiling lights
   const ds = lightsOn.map(q => ({ q, d: (q.x + .5 - p.x) ** 2 + (q.y + .5 - p.z) ** 2 })).sort((a, b) => a.d - b.d);
   pool.forEach((pl, i) => { const q = ds[i]; if (q) pl.position.set(q.q.x + .5, H - 0.3, q.q.y + .5); });
-  updateDoors(dt);
+  updateDoors(dt); updateExitDoors(dt);
   updateGoal();
   if (state === 'play') safeT = Math.max(0, safeT - dt);
   if (!monsterOn) mon.watched = false;
@@ -960,6 +1091,5 @@ function frame(now) {
   $('pos').textContent = `x ${p.x.toFixed(1)}  z ${p.z.toFixed(1)}`;
   requestAnimationFrame(frame);
 }
-$('go').textContent = touch ? 'タップして開始' : 'クリックして開始';
-window.__dbg = { get safeLeft() { return safeT; }, onCatch, get hp() { return hp; }, MONSTER_KIND, get list() { return list; }, get paid() { return paid; }, doAction, nearAction, catCells, regCell, swingDoors, slideDoors, p, camera, scene, mon, SB, blockedAt, get state() { return state; }, retry };
+window.__dbg = { EXITS, openCells, get exitName() { return exitName; }, get startName() { return startName; }, begin, showStart, exitDoors, leftUnlocked, get safeLeft() { return safeT; }, onCatch, get hp() { return hp; }, MONSTER_KIND, get list() { return list; }, get paid() { return paid; }, doAction, nearAction, catCells, regCell, swingDoors, slideDoors, p, camera, scene, mon, SB, blockedAt, get state() { return state; }, retry };
 requestAnimationFrame(frame);
