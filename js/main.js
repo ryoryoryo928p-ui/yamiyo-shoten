@@ -698,7 +698,8 @@ let locked = false;
 document.addEventListener('pointerlockchange', () => { locked = document.pointerLockElement === canvas; });
 addEventListener('mousemove', e => { if (locked) look(e.movementX, e.movementY, 0.0024); else if (e.buttons === 1 && !touch) look(e.movementX, e.movementY, 0.0035); });
 function begin() {
-  $('start').style.display = 'none'; if (state === 'wait') state = 'play';
+  $('start').style.display = 'none'; if (state === 'wait') { state = 'play'; startTime = performance.now(); }
+  $('memo').style.display = 'block';
   if (!touch) { try { const r = canvas.requestPointerLock(); if (r && r.catch) r.catch(() => {}); } catch (e) {} }
 }
 $('start').addEventListener('click', begin);
@@ -812,11 +813,81 @@ function caught() {
   if (document.pointerLockElement) document.exitPointerLock();
 }
 function retry() {
-  Object.assign(p, findSpot(), { pitch: 0 }); spawnMonster(); state = 'play'; $('over').style.display = 'none';
+  Object.assign(p, findSpot(), { pitch: 0 }); spawnMonster(); state = 'play'; $('over').style.display = 'none'; $('win').style.display = 'none'; newList();
   if (!touch) { try { canvas.requestPointerLock(); } catch (e) {} }
 }
 $('over').addEventListener('click', retry);
 spawnMonster();
+
+// ---------- 本筋：買い物メモ → 棚から取る → 動くセルフレジで会計 → 出入口から脱出 ----------
+const CAT_NAME = { a: 'お菓子', b: '飲料', c: '冷凍食品', d: '精肉', e: 'お惣菜', f: '日用品', g: 'お酒', h: '野菜・果物', i: 'パン', j: '水産', k: '卵', l: '乳製品', m: '調味料', o: '雑誌', q: 'ベーカリー' };
+const ITEMS = { a: ['ポテトチップス', 'チョコレート'], b: ['お茶 2L', '炭酸水'], c: ['冷凍うどん', 'カップアイス'], d: ['豚こま肉', '鶏もも肉'], e: ['から揚げ弁当', 'ポテトサラダ'],
+  f: ['トイレットペーパー', '歯みがき粉'], g: ['缶ビール', '日本酒'], h: ['キャベツ', 'にんじん'], i: ['食パン'], j: ['鮭の切り身', 'マグロの刺身'], k: ['卵 10個入り'],
+  l: ['牛乳', 'ヨーグルト'], m: ['しょうゆ', 'マヨネーズ'], o: ['週刊誌'], q: ['焼きたてメロンパン'] };
+const LIST_N = 3;
+// スタートから歩いて行ける床と、そこに面した売り場（封鎖の向こうの売り場は選ばない）
+const reach = new Set();
+{
+  const s0 = findSpot(), q = [[Math.floor(s0.x), Math.floor(s0.z)]]; reach.add(q[0].join(','));
+  while (q.length) { const [x, y] = q.shift(); for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + dx, ny = y + dy, k = nx + ',' + ny; if (reach.has(k) || isSolid(nx, ny)) continue; reach.add(k); q.push([nx, ny]); } }
+}
+const catCells = {};
+for (const [x, y, k] of [...shelfCells, ...bakeryCells.map(([x, y]) => [x, y, 'q'])]) {
+  if (!ITEMS[k] || blocked.has(x + ',' + y)) continue;
+  if ([[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => reach.has((x + dx) + ',' + (y + dy)))) (catCells[k] ||= []).push([x, y]);
+}
+const regCell = regCells.find(c => c[2] === 'R');
+let list = [], paid = false, startTime = 0;
+function newList() {
+  const cats = Object.keys(catCells).sort((a, b) => Math.random() - 0.5).slice(0, LIST_N);
+  list = cats.map(k => ({ k, name: ITEMS[k][Math.floor(Math.random() * ITEMS[k].length)], got: false }));
+  paid = false; startTime = performance.now(); renderMemo();
+}
+function renderMemo() {
+  const all = list.every(i => i.got);
+  $('memo').innerHTML = '<h3>買い物メモ</h3>' + list.map(i => `<div class="${i.got ? 'done' : ''}">${i.got ? '☑' : '☐'} ${i.name} <span class="sub">（${CAT_NAME[i.k]}）</span></div>`).join('')
+    + `<div class="step ${paid ? 'done' : ''}">${paid ? '☑' : '☐'} 動くセルフレジで会計 <span class="sub">（R1）</span></div>`
+    + `<div class="${paid ? '' : 'sub'}">☐ 出口から出る</div>` + (all && !paid ? '<div class="sub">全部そろった。レジへ</div>' : '');
+}
+let toastT = 0;
+function toast(t) { const el = $('toast'); el.textContent = t; el.style.opacity = 1; clearTimeout(toastT); toastT = setTimeout(() => el.style.opacity = 0, 1600); }
+// いま近くでできること
+function nearAction() {
+  if (state !== 'play') return null;
+  for (const it of list) {
+    if (it.got) continue;
+    for (const [x, y] of catCells[it.k]) {
+      const b = SB[x + ',' + y] || { cx: x + .5, cz: y + .5, sx: 1, sz: 1 };
+      const qx = Math.max(b.cx - b.sx / 2, Math.min(p.x, b.cx + b.sx / 2)), qz = Math.max(b.cz - b.sz / 2, Math.min(p.z, b.cz + b.sz / 2));
+      if (Math.hypot(p.x - qx, p.z - qz) < 1.05) return { type: 'take', it, label: `${it.name}を取る` };
+    }
+  }
+  if (regCell && !paid && Math.hypot(p.x - regCell[0] - .5, p.z - regCell[1] - .5) < 1.3)
+    return list.every(i => i.got) ? { type: 'pay', label: '会計する' } : { type: 'none', label: 'まだメモの物がそろっていない' };
+  return null;
+}
+function doAction() {
+  const a = nearAction(); if (!a) return;
+  if (a.type === 'take') { a.it.got = true; toast(`${a.it.name}をカゴに入れた`); renderMemo(); }
+  else if (a.type === 'pay') { paid = true; toast('ピッ……会計が終わった。出口へ'); renderMemo(); }
+}
+function win() {
+  state = 'win'; const t = (performance.now() - startTime) / 1000;
+  $('wintime').textContent = `かかった時間 ${Math.floor(t / 60)}分${Math.floor(t % 60)}秒`; $('win').style.display = 'flex';
+  if (document.pointerLockElement) document.exitPointerLock();
+}
+function updateGoal() {
+  const a = nearAction();
+  $('prompt').style.display = a ? 'block' : 'none';
+  if (a) $('prompt').textContent = a.type === 'none' ? a.label : (touch ? '' : 'E：') + a.label;
+  $('act').style.display = touch && a && a.type !== 'none' ? 'flex' : 'none';
+  if (a && a.type !== 'none') $('act').textContent = a.type === 'pay' ? '会計' : '取る';
+  if (state === 'play' && paid && tileAt(Math.floor(p.x), Math.floor(p.z)) === 'D') win();
+}
+addEventListener('keydown', e => { if (e.code === 'KeyE' || e.code === 'Space') doAction(); });
+$('act').addEventListener('pointerdown', e => { e.stopPropagation(); doAction(); });
+$('win').addEventListener('click', retry);
+newList();
 
 // ---------- minimap ----------
 const mini = $('mini'), MS = 3;
@@ -858,6 +929,7 @@ function frame(now) {
   const ds = lightsOn.map(q => ({ q, d: (q.x + .5 - p.x) ** 2 + (q.y + .5 - p.z) ** 2 })).sort((a, b) => a.d - b.d);
   pool.forEach((pl, i) => { const q = ds[i]; if (q) pl.position.set(q.q.x + .5, H - 0.3, q.q.y + .5); });
   updateDoors(dt);
+  updateGoal();
   if (!monsterOn) mon.watched = false;
   else if (state !== 'wait') updateMonster(dt); else mMesh.position.set(mon.x, 0.95, mon.z);
   renderer.render(scene, camera);
@@ -866,5 +938,5 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 $('go').textContent = touch ? 'タップして開始' : 'クリックして開始';
-window.__dbg = { swingDoors, slideDoors, p, camera, scene, mon, SB, blockedAt, get state() { return state; }, retry };
+window.__dbg = { get list() { return list; }, get paid() { return paid; }, doAction, nearAction, catCells, regCell, swingDoors, slideDoors, p, camera, scene, mon, SB, blockedAt, get state() { return state; }, retry };
 requestAnimationFrame(frame);
