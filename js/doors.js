@@ -76,7 +76,7 @@ function updateDoors(dt) {
   for (const d of slideDoors) {
     if (d.shut) continue;
     let target = 0;
-    const who = [[p.x, p.z]]; if (G.monsterOn) who.push([mon.x, mon.z]);
+    const who = [[p.x, p.z]]; if (G.monsterOn && G.noppe) who.push([mon.x, mon.z]);
     for (const [wx, wz] of who) {
       const lz = d.alongZ ? wz - d.cz : wx - d.cx, lx = d.alongZ ? wx - d.cx : d.cz - wz;
       if (Math.abs(lz) < 1.3 && Math.abs(lx) < 0.7) target = 0.88;
@@ -85,7 +85,7 @@ function updateDoors(dt) {
     d.panel.position.x = d.pull * d.a;
   }
   for (const d of swingDoors) {
-    const who = [[p.x, p.z]]; if (G.monsterOn) who.push([mon.x, mon.z]);
+    const who = [[p.x, p.z]]; if (G.monsterOn && G.noppe) who.push([mon.x, mon.z]);
     let target = 0;
     const shut = d.cells.some(k => lockedCells.has(k));           // 鍵がかかっている間は開かない（開いていたら閉じる）
     for (const [wx, wz] of shut ? [] : who) {

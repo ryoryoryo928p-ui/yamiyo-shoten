@@ -4,7 +4,7 @@ import { findSpot, leftUnlocked } from './map.js';
 const HP_BASE = 3, SAFE_SEC = 5, START_FREEZE = 5;   // SAFE_SEC：捕まったあと捕まらない秒。START_FREEZE：入ってから怪異が動かない秒
 // state：wait → play → caught / win。hp と safeT（捕まらない残り時間、ゲーム内の秒）、list（買い物メモ）、paid（会計済み）
 export const G = {
-  state: 'wait', flashOn: true, running: false, monsterOn: true,
+  state: 'wait', flashOn: true, running: false, monsterOn: true, noppe: true,
   startName: 'right', exitName: 'right', tourMode: false,
   hp: HP_BASE, safeT: 0, freezeT: 0, list: [], paid: false, startTime: 0,
   keys: new Set(),        // その回に持っている鍵（counter / backyard / office / old）
