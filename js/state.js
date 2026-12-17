@@ -9,6 +9,6 @@ export const G = {
   hp: HP_MAX, safeT: 0, freezeT: 0, keys: new Set(),   // keys：その回に持っている鍵（counter / backyard / office / old） list: [], paid: false, startTime: 0,
 };
 const p = Object.assign(findSpot(), { pitch: 0, bob: 0 });
-const mon = { x: 0, z: 0, watched: false, speed: 2.4 };
+const mon = { region: 1, x: 0, z: 0, watched: false, speed: 2.4 };   // region：いる領域（1＝店内、2＝バックヤード）
 
 export { HP_MAX, SAFE_SEC, START_FREEZE, p, mon };

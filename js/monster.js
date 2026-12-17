@@ -1,7 +1,7 @@
 // 怪異：見つめている間は動かない。見ていないと、床をたどって近づいてくる
 import * as THREE from '../vendor/three.module.js';
 import { PALETTE, MONSTER } from './sprites.js';
-import { $, map, W, D, tiles, isSolid, SB, inBox, sightHeight } from './map.js';
+import { $, map, W, D, tiles, isSolid, SB, inBox, sightHeight, regionAt, STORE } from './map.js';
 import { scene, camera } from './scene.js';
 import { G, p, mon } from './state.js';
 import { showStart } from './player.js';
@@ -81,7 +81,8 @@ function updateMonster(dt) {
       let found = false;
       for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
         const nx = mx + dx, ny = my + dy;
-        if (nx >= 0 && ny >= 0 && nx < W && ny < D && dist[nx + ny * W] >= 0 && dist[nx + ny * W] === cur - 1) { tx = nx + .5; tz = ny + .5; found = true; break; }
+        // 怪異は自分の領域（のっぺりは店内）から出ない。プレイヤーが境界の向こうにいれば、境界の手前で立ち止まって待つ
+        if (nx >= 0 && ny >= 0 && nx < W && ny < D && dist[nx + ny * W] >= 0 && dist[nx + ny * W] === cur - 1 && regionAt(nx, ny) === mon.region) { tx = nx + .5; tz = ny + .5; found = true; break; }
       }
       if (!found) { tx = mon.x; tz = mon.z; }
     }
