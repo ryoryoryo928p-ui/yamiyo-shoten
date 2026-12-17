@@ -22,6 +22,11 @@ import { byun, updateByun, hideByun } from './byun.js';
 import { neji, updateNeji, hideNeji } from './neji.js';
 import { guru, updateGuru, hideGuru } from './guru.js';
 import { doro, updateDoro, hideDoro } from './doro.js';
+import { nico, updateNico, hideNico } from './nico.js';
+import { hiso, updateHiso, hideHiso } from './hiso.js';
+import { okai, updateOkai, hideOkai } from './okai.js';
+import { pitos, updatePito, hidePito } from './pito.js';
+import { lure } from './grid.js';
 import { sfx, setMuted, isMuted } from './sound.js';
 import { updateBgm, setThreat } from './bgm.js';
 
@@ -43,7 +48,11 @@ function updateSound(dt) {
     if (guru.on) th = Math.max(th, near(guru.x, guru.z, 8));
     if (doro.on) th = Math.max(th, G.grab > 0 ? 1 : near(doro.x, doro.z, 6) * 0.7);
     if (byun.on) th = Math.max(th, near(byun.x, byun.z, 8) * 0.6);
-    if (yuka.state === 'melt') th = 1; else if (yuka.state === 'follow' && yuka.away > 50) th = Math.max(th, 0.7);
+    if (yuka.state === 'melt') th = 1; else if (yuka.state === 'follow' && yuka.away > 20) th = Math.max(th, 0.7);
+    if (hiso.on) th = Math.max(th, hiso.state === 'run' ? 1 : near(hiso.x, hiso.z, 8) * 0.4);
+    if (okai.on && okai.state === 'wait') th = Math.max(th, near(okai.x, okai.z, 8) * 0.7);
+    if (nico.on && nico.sees) th = Math.max(th, 0.5);
+    if (lure.t > 0 && Math.hypot(p.x - lure.x, p.z - lure.z) < 6) th = Math.max(th, 0.6);
   }
   setThreat(th);
   const inBack = regionAt(Math.floor(p.x), Math.floor(p.z)) === BACK;
@@ -66,13 +75,16 @@ function frame(now) {
   if (keys.ArrowLeft) p.yaw += 1.9 * dt; if (keys.ArrowRight) p.yaw -= 1.9 * dt;
   if (keys.ArrowUp) fz -= 1; if (keys.ArrowDown) fz += 1;
   const l = Math.hypot(fx, fz); if (l > 1) { fx /= l; fz /= l; }
-  const sp = ((keys.ShiftLeft || keys.ShiftRight) ? 5.2 : 3.0) * dt;
+  // 歩き方：忍び足（C キー／スマホの「忍」）1.5、ふつう3.0、走る（Shift）5.2 m/秒。ニコニコさんに見られている間は2割遅い
+  const sneak = keys.KeyC || G.sneak, run0 = !sneak && (keys.ShiftLeft || keys.ShiftRight);
+  G.moveMode = l < 0.05 ? 'still' : sneak ? 'sneak' : run0 ? 'run' : 'walk';
+  const sp = (sneak ? 1.5 : run0 ? 5.2 : 3.0) * (G.slow || 1) * dt;
   const s = Math.sin(p.yaw), c = Math.cos(p.yaw);
   move((fx * c + fz * s) * sp, (-fx * s + fz * c) * sp);
-  const run = keys.ShiftLeft || keys.ShiftRight, bob0 = p.bob;
-  if (l > 0.05) p.bob += dt * (run ? 11 : 7.5);
+  const run = run0, bob0 = p.bob;
+  if (l > 0.05) p.bob += dt * (run ? 11 : sneak ? 5 : 7.5);
   // 足音（一歩ごと）
-  if (G.state === 'play' && Math.floor(p.bob / Math.PI) !== Math.floor(bob0 / Math.PI)) sfx('step', { run, back: regionAt(Math.floor(p.x), Math.floor(p.z)) === BACK });
+  if (G.state === 'play' && Math.floor(p.bob / Math.PI) !== Math.floor(bob0 / Math.PI)) sfx('step', { run, sneak, back: regionAt(Math.floor(p.x), Math.floor(p.z)) === BACK });
   camera.position.set(p.x, EYE + Math.sin(p.bob) * 0.025 * Math.min(1, l), p.z);
   camera.rotation.set(p.pitch, p.yaw, 0);
   flash.visible = G.flashOn;
@@ -86,8 +98,9 @@ function frame(now) {
   updateDoors(dt); updateExitDoors(dt);
   updateGoal(); updateTargets(); updateKeys(); updateItems(dt);
   if (G.state === 'play') { G.safeT = Math.max(0, G.safeT - dt); G.freezeT = Math.max(0, G.freezeT - dt); }
-  if (G.monsterOn) { updateKasa(dt); updateYuka(dt); updateHita(dt); updateByun(dt); updateNeji(dt); updateGuru(dt); updateDoro(dt); }
-  else { hideKasa(); hideYuka(); hideHita(); hideByun(); hideNeji(); hideGuru(); hideDoro(); }   // 怪異 OFF（見学モード）では、ほかの怪異も出ない
+  if (G.monsterOn) { updateKasa(dt); updateYuka(dt); updateHita(dt); updateByun(dt); updateNeji(dt); updateGuru(dt); updateDoro(dt); updateNico(dt); updateHiso(dt); updateOkai(dt); updatePito(dt); }
+  if (G.state === 'play') lure.t = Math.max(0, lure.t - dt);
+  else { hideKasa(); hideYuka(); hideHita(); hideByun(); hideNeji(); hideGuru(); hideDoro(); hideNico(); hideHiso(); hideOkai(); hidePito(); lure.t = 0; }   // 怪異 OFF（見学モード）では、ほかの怪異も出ない
   if (!G.monsterOn) mon.watched = false;
   else if (G.state !== 'wait') updateMonster(dt); else mMesh.position.set(mon.x, 0.95, mon.z);
   updateSound(dt);
@@ -96,5 +109,5 @@ function frame(now) {
   $('pos').textContent = `x ${p.x.toFixed(1)}  z ${p.z.toFixed(1)}`;
   requestAnimationFrame(frame);
 }
-window.__dbg = { EXITS, openCells, get exitName() { return G.exitName; }, get startName() { return G.startName; }, begin, showStart, exitDoors, leftUnlocked, get safeLeft() { return G.safeT; }, onCatch, get hp() { return G.hp; }, MONSTER_KIND, get list() { return G.list; }, get paid() { return G.paid; }, doAction, nearAction, catCells, regCell, swingDoors, slideDoors, p, camera, scene, mon, SB, blockedAt, get state() { return G.state; }, retry, lockedCells, keyItems, get keys() { return [...G.keys]; }, regionAt, ambient, G, items, useSlot, kasas, yuka, hita, byun, neji, guru, doro };
+window.__dbg = { EXITS, openCells, get exitName() { return G.exitName; }, get startName() { return G.startName; }, begin, showStart, exitDoors, leftUnlocked, get safeLeft() { return G.safeT; }, onCatch, get hp() { return G.hp; }, MONSTER_KIND, get list() { return G.list; }, get paid() { return G.paid; }, doAction, nearAction, catCells, regCell, swingDoors, slideDoors, p, camera, scene, mon, SB, blockedAt, get state() { return G.state; }, retry, lockedCells, keyItems, get keys() { return [...G.keys]; }, regionAt, ambient, G, items, useSlot, kasas, yuka, hita, byun, neji, guru, doro, nico, hiso, okai, pitos, lure };
 requestAnimationFrame(frame);

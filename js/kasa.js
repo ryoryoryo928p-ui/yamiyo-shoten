@@ -7,7 +7,7 @@ import { scene, camera } from './scene.js';
 import { G, p } from './state.js';
 import { hurt } from './shop.js';
 import { spatial, burst, thud } from './sound.js';
-import { chaseTick, resetChase, GIVEUP_SEC } from './grid.js';
+import { chaseTick, resetChase, GIVEUP_SEC, lure, lureFor } from './grid.js';
 
 const COUNT = 4, DAMAGE = 2;
 const UNDER_R = 0.6;          // 「真下」とみなす横の距離（m）
@@ -100,8 +100,9 @@ function updateKasa(dt) {
       const givingUp = play && chaseTick(k, inBack && dist < NOTICE, dt);
       if (givingUp) { const l = dist || 1; k.tx = k.x + (k.x - p.x) / l * 2; k.tz = k.z + (k.z - p.z) / l * 2; if (!okCell(k.tx, k.tz)) { const q = pick(ceilCells.filter(c => Math.hypot(c[0] + .5 - p.x, c[1] + .5 - p.z) > dist + 1 && Math.hypot(c[0] - k.x, c[1] - k.z) < 4)); if (q) { k.tx = q[0] + .5; k.tz = q[1] + .5; } } }
       else if (play && inBack && dist < NOTICE) { k.tx = p.x; k.tz = p.z; }
+      else if (play && lureFor(k)) { k.tx = lure.x; k.tz = lure.z; }   // ぴとぴとさんの水滴の音へ集まる
       else if (Math.hypot(k.tx - k.x, k.tz - k.z) < 0.1) { const q = pick(ceilCells.filter(c => Math.hypot(c[0] - k.x, c[1] - k.z) < 5)) || [k.x, k.z]; k.tx = q[0] + .5; k.tz = q[1] + .5; }
-      const sp = givingUp || (play && inBack && dist < NOTICE) ? SPEED_CHASE : SPEED_WANDER, l = Math.hypot(k.tx - k.x, k.tz - k.z);
+      const sp = givingUp || (play && inBack && dist < NOTICE) || (play && lureFor(k)) ? SPEED_CHASE : SPEED_WANDER, l = Math.hypot(k.tx - k.x, k.tz - k.z);
       if (l > 0.02) { const st = Math.min(l, sp * dt), nx = k.x + (k.tx - k.x) / l * st, nz = k.z + (k.tz - k.z) / l * st; if (okCell(nx, nz)) { k.x = nx; k.z = nz; } else { k.tx = k.x; k.tz = k.z; } }
       if (play && dist < UNDER_R && !givingUp) k.underT += dt; else k.underT = Math.max(0, k.underT - dt);
       if (play && !falling && k.underT >= WARN_AT) { k.state = 'warn'; k.t = 0; }

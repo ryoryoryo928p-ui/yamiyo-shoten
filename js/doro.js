@@ -8,7 +8,7 @@ import { G, p } from './state.js';
 import { toast } from './shop.js';
 import { artTex } from './art.js';
 import { spatial, burst } from './sound.js';
-import { bfsFrom, nextStep, stepTo, wander, randomFloor, chaseTick, resetChase, awayStep, GIVEUP_SEC } from './grid.js';
+import { bfsFrom, nextStep, stepTo, wander, randomFloor, chaseTick, resetChase, awayStep, GIVEUP_SEC, lure, lureFor } from './grid.js';
 
 const SPEED = 1.0, NOTICE = 9, GRAB_R = 0.65, PRESSES = 10, COOL_SEC = 5;
 // 仮のドット絵（14×16）：上半身は人、下半身は床に広がる泥
@@ -20,6 +20,7 @@ const mesh = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 1.05), new THREE.MeshLa
 mesh.visible = false; scene.add(mesh);
 const R = { on: false, x: 0, z: 0, cool: 0, dx: 1, dy: 0, tx: undefined, tz: undefined, sndT: 0 };
 const dist = new Int16Array(W * D); let distFor = -1;
+const ldist = new Int16Array(W * D); let lureFor_ = -1;
 
 function placeDoro(on) {
   R.on = on; mesh.visible = false; G.grab = 0; if (!on) return;
@@ -44,6 +45,11 @@ function updateDoro(dt) {
       const s = nextStep(dist, R.x, R.z); if (s) stepTo(R, s[0], s[1], SPEED, dt); else stepTo(R, p.x, p.z, SPEED, dt);
       R.tx = undefined;
       if (d < GRAB_R) { G.grab = PRESSES; toast('どろどろさんに足を掴まれた！　E を連打して振りほどけ'); }
+    } else if (R.cool <= 0 && lureFor(R)) {
+      // ぴとぴとさんの水滴の音へ集まる
+      const lc = Math.floor(lure.x) + Math.floor(lure.z) * W;
+      if (lureFor_ !== lc) { bfsFrom(Math.floor(lure.x), Math.floor(lure.z), BACK, ldist); lureFor_ = lc; }
+      const s = nextStep(ldist, R.x, R.z); if (s) stepTo(R, s[0], s[1], SPEED, dt); R.tx = undefined;
     } else if (R.cool <= 0) wander(R, BACK, SPEED * 0.6, dt, 0.3);
     // ずる……ずる……（泥を引きずる音）
     R.sndT -= dt; if (R.sndT <= 0) { const s = spatial(R.x, R.z, 10); burst({ vol: 0.2 * s.vol, pan: s.pan, freq: 250, q: 0.6, dur: 0.35, type: 'lowpass' }); R.sndT = 0.9; }

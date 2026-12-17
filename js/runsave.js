@@ -17,20 +17,20 @@ function loadRun() { try { const s = JSON.parse(localStorage.getItem(KEY) || 'nu
 function clearRun() { try { localStorage.removeItem(KEY); } catch (e) {} }
 function collect() {
   return {
-    v: 1, at: Date.now(), start: G.startName, exit: G.exitName, extra: G.extra,
+    v: 1, at: Date.now(), start: G.startName, exit: G.exitName, extra: G.extra, extraBack: G.extraBack,
     elapsed: (performance.now() - G.startTime) / 1000,
     p: [p.x, p.z, p.yaw], hp: G.hp, paid: G.paid,
     list: G.list.map(i => ({ k: i.k, name: i.name, got: i.got, cell: i.cell })),
     keys: [...G.keys], unlocked: Object.entries(LOCKS).filter(([, l]) => !l.cells.some(([x, y]) => lockedCells.has(x + ',' + y))).map(([n]) => n),
     keyPos: Object.fromEntries(Object.entries(keyItems).map(([id, k]) => [id, k.pos])),
     items: items.map(i => [i.x, i.z, i.got]), inv: G.inv, battery: G.battery, flashOn: G.flashOn,
-    yuka: { used: yuka.used, state: yuka.state, x: yuka.x, z: yuka.z, away: yuka.away, escort: yuka.escort },
+    yuka: { used: yuka.used, state: yuka.state, x: yuka.x, z: yuka.z, away: yuka.away, escort: yuka.escort, lost: yuka.lost },
   };
 }
 function saveRun() { if (G.state !== 'play' && G.state !== 'carried') return; try { localStorage.setItem(KEY, JSON.stringify(collect())); } catch (e) {} }
 function resume() {
   const s = loadRun(); if (!s) return;
-  begin(s.start, { exit: s.exit, extra: s.extra });
+  begin(s.start, { exit: s.exit, extra: s.extra, extraBack: s.extraBack });
   p.x = s.p[0]; p.z = s.p[1]; p.yaw = s.p[2];
   G.startTime = performance.now() - s.elapsed * 1000;
   G.hp = s.hp; renderHp();
@@ -41,8 +41,9 @@ function resume() {
   s.items.forEach(([x, z, got], i) => { const it = items[i]; if (!it) return; it.x = x; it.z = z; it.got = got; it.holder.position.set(x, 0, z); });
   G.inv = s.inv; G.battery = s.battery; G.flashOn = s.flashOn; renderInv();
   Object.assign(yuka, { used: s.yuka.used });
-  if (s.yuka.state === 'saved') Object.assign(yuka, { state: 'saved', x: s.yuka.x, z: s.yuka.z });
-  else if (s.yuka.state === 'follow' || s.yuka.state === 'melt') Object.assign(yuka, { state: 'follow', x: p.x, z: p.z + 1.5, away: Math.min(s.yuka.away, 50), escort: s.yuka.escort });
+  if (s.yuka.state === 'lost') Object.assign(yuka, { state: 'lost', x: s.yuka.x, z: s.yuka.z, lost: Math.min(s.yuka.lost || 0, 45), cryT: 0 });
+  else if (s.yuka.state === 'saved') Object.assign(yuka, { state: 'saved', x: s.yuka.x, z: s.yuka.z });
+  else if (s.yuka.state === 'follow' || s.yuka.state === 'melt') Object.assign(yuka, { state: 'follow', x: p.x, z: p.z + 1.5, away: Math.min(s.yuka.away, 20), escort: s.yuka.escort });
   spawnMonster();   // のっぺりは、いまの場所から離れた所に出なおす
   renderMemo();
 }

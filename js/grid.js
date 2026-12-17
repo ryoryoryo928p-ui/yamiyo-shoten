@@ -64,3 +64,9 @@ function awayStep(dist, x, z, reg) {
   const [nx, ny] = c[Math.floor(Math.random() * c.length)]; return [nx + .5, ny + .5];
 }
 export { CHASE_MAX, GIVEUP_SEC, chaseTick, resetChase, awayStep };
+
+// 音で怪異を呼び寄せる（ぴとぴとさんの水滴）。r の中にいる怪異が、t 秒の間 (x, z) へ集まる
+const lure = { x: 0, z: 0, r: 0, t: 0 };
+function setLure(x, z, r, t = 10) { Object.assign(lure, { x, z, r, t }); }
+function lureFor(o) { return lure.t > 0 && Math.hypot(o.x - lure.x, o.z - lure.z) < lure.r ? lure : null; }
+export { lure, setLure, lureFor };
