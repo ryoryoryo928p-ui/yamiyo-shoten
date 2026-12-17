@@ -122,7 +122,7 @@ function stripeMat() {
   return new THREE.MeshLambertMaterial({ map: t });
 }
 const boxes = []; // {x,y,h,w,d,color,yoff}
-const wallCells = [], shelfCells = [], bakeryCells = [], regCells = [], deskCells = [], sackerCells = [];
+const wallCells = [], shelfCells = [], bakeryCells = [], regCells = [], deskCells = [], sackerCells = [], swingCells = [];
 const stripe = stripeMat(), stripedMeshes = [];
 const unit = new THREE.BoxGeometry(1, 1, 1);
 for (let y = 0; y < D; y++) for (let x = 0; x < W; x++) {
@@ -135,13 +135,17 @@ for (let y = 0; y < D; y++) for (let x = 0; x < W; x++) {
   else if (t === 'S') deskCells.push([x, y]);
   else if (t === 'Y') sackerCells.push([x, y]);
   else if (t === 'H') add(H, 0x7e8798, { w: 1, d: 1 });
-  else if (t === 'K') add(2.2, 0x8b2e2e);
+  else if (t === 'K') { swingCells.push([x, y, true]); add(0.7, 0x6b6f78, { yo: 2.3, w: 1, d: 1 }); }
   else if (t === '1') add(heightOf(x, y, 0.8), 0x5a3d8a);
   else if (t === '2') add(heightOf(x, y, 1.0), 0x3d5a8a);
   else if (t === '3') add(heightOf(x, y, 2.2), 0x8a3d6a);
   else if (t === 'X') { const m = new THREE.Mesh(unit, stripe); m.scale.set(0.98, 1.0, 0.5); m.position.set(x + .5, .5, y + .5); scene.add(m); }
   else if (t === 'N') { const m = new THREE.Mesh(unit, stripe); m.scale.set(1, 0.25, 0.1); m.position.set(x + .5, 1.0, y + .5); scene.add(m); }
-  else if (t === 'P' || t === 'D') add(0.7, t === 'P' ? 0x6b4a2a : 0x2f9e5b, { yo: 2.3, w: 1, d: 1 });
+  else if (t === 'P' || t === 'D') {
+    // 従業員用の出入口（トイレ以外の通れるドア）はスイングドア
+    if (t === 'P' && !blk && tileAt(x - 1, y) !== 'T' && tileAt(x + 1, y) !== 'T' && tileAt(x, y - 1) !== 'T' && tileAt(x, y + 1) !== 'T') swingCells.push([x, y, false]);
+    add(0.7, t === 'P' ? 0x6b4a2a : 0x2f9e5b, { yo: 2.3, w: 1, d: 1 });
+  }
   if (blk && (t === 'P' || t === 'D')) add(2.3, 0x8b2e2e, { w: 0.9, d: 0.2 });
 }
 {
@@ -322,6 +326,59 @@ if (sackerCells.length) {
     rl.rotation.z = Math.PI / 2; rl.position.set(0.2, 1.12, -0.36); g.add(rl);  // ロール袋
     if ((x * 7 + y * 3) % 3 === 0) part(g, 0.34, 0.13, 0.26, basketMat, -0.2, 0.93, -0.15); // 置きっぱなしのカゴ
     scene.add(g);
+  }
+}
+
+// ---------- スイングドア（従業員の出入口）：ステンレスの両開き、窓とゴムの裾。近づくと押した側の反対へ開く ----------
+const swingDoors = [];
+if (swingCells.length) {
+  const steel = new THREE.MeshPhongMaterial({ color: 0xaeb4bc, specular: 0x666666, shininess: 40 });
+  const glass = new THREE.MeshLambertMaterial({ color: 0xc9d6de, emissive: 0x1a2228 }), rim = new THREE.MeshLambertMaterial({ color: 0x15171b });
+  const kick = new THREE.MeshLambertMaterial({ color: 0x4a4e55 }), frameMat = new THREE.MeshLambertMaterial({ color: 0xcfc9b8 });
+  const signTex = (() => {
+    const cv = document.createElement('canvas'); cv.width = 128; cv.height = 64; const c = cv.getContext('2d');
+    c.fillStyle = '#f4f1ea'; c.fillRect(0, 0, 128, 64); c.fillStyle = '#c0262d'; c.fillRect(0, 0, 128, 22);
+    c.fillStyle = '#fff'; c.font = 'bold 15px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('立入禁止', 64, 12);
+    c.fillStyle = '#c0262d'; c.font = 'bold 13px sans-serif'; c.fillText('関係者以外', 64, 36); c.fillText('立ち入らないで', 64, 52);
+    const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return t;
+  })();
+  const signMat = new THREE.MeshLambertMaterial({ map: signTex });
+  const box = (g, w, h, d, mat, x, y, z) => { const m = new THREE.Mesh(unit, mat); m.scale.set(w, h, d); m.position.set(x, y, z); g.add(m); return m; };
+  const kindAt = (x, y) => { const c = swingCells.find(q => q[0] === x && q[1] === y); return c ? (c[2] ? 'K' : 'P') : null; };
+  for (const [x, y, locked] of swingCells) {
+    // 左右が壁なら前後(z)に通り抜ける。そうでなければ90度回す
+    const alongZ = !!(SOLID.has(tileAt(x - 1, y)) && tileAt(x - 1, y) !== 'K' || SOLID.has(tileAt(x + 1, y)) && tileAt(x + 1, y) !== 'K' || kindAt(x - 1, y) || kindAt(x + 1, y));
+    const [wx, wy] = alongZ ? [1, 0] : [0, 1], me = locked ? 'K' : 'P';
+    if (kindAt(x - wx, y - wy) === me) continue;                  // 2マス続きなら、1つ目のマスでまとめて作る
+    const n = kindAt(x + wx, y + wy) === me ? 2 : 1, half = n / 2;
+    const g = new THREE.Group(); g.position.set(x + .5 + wx * (half - .5), 0, y + .5 + wy * (half - .5)); scene.add(g);
+    g.rotation.y = alongZ ? 0 : Math.PI / 2;
+    box(g, 0.05, 2.3, 0.12, frameMat, -half + 0.025, 1.15, 0); box(g, 0.05, 2.3, 0.12, frameMat, half - 0.025, 1.15, 0); box(g, n, 0.06, 0.12, frameMat, 0, 2.27, 0);
+    const lw = half - 0.06;                                        // 戸1枚の幅
+    const leaves = [-1, 1].map(side => {
+      const hinge = new THREE.Group(); hinge.position.set(side * (half - 0.05), 0, 0); g.add(hinge);
+      const cx = -side * (lw / 2 + 0.003);                         // 戸の中心（ちょうつがいから内側へ）
+      box(hinge, lw, 2.15, 0.04, steel, cx, 1.1, 0);               // ステンレスの戸
+      box(hinge, lw * 0.5, 0.36, 0.05, rim, cx, 1.5, 0);           // 窓の黒いふち
+      box(hinge, lw * 0.5 - 0.04, 0.32, 0.055, glass, cx, 1.5, 0); // くもりガラスの窓
+      box(hinge, lw - 0.04, 0.45, 0.05, kick, cx, 0.25, 0);        // 裾のゴム
+      if (locked && side === -1) box(hinge, Math.min(0.3, lw * 0.6), 0.15, 0.06, signMat, cx, 1.12, 0); // 立入禁止の札
+      return { hinge, side };
+    });
+    swingDoors.push({ cx: g.position.x, cz: g.position.z, alongZ, half, locked, leaves, a: 0, dir: 1 });
+  }
+}
+function updateDoors(dt) {
+  for (const d of swingDoors) {
+    if (d.locked) continue;
+    const who = [[p.x, p.z]]; if (monsterOn) who.push([mon.x, mon.z]);
+    let target = 0;
+    for (const [wx, wz] of who) {
+      const lz = d.alongZ ? wz - d.cz : wx - d.cx, lx = d.alongZ ? wx - d.cx : d.cz - wz;
+      if (Math.abs(lz) < 1.3 && Math.abs(lx) < d.half + 0.2) { if (d.a < 0.05) d.dir = lz > 0 ? 1 : -1; target = 1.35; }
+    }
+    d.a += (target - d.a) * Math.min(1, dt * (target ? 7 : 3));    // 開くのは速く、閉じるのはゆっくり
+    for (const l of d.leaves) l.hinge.rotation.y = -l.side * d.dir * d.a;
   }
 }
 
@@ -584,6 +641,7 @@ function frame(now) {
   // nearest ceiling lights
   const ds = lightsOn.map(q => ({ q, d: (q.x + .5 - p.x) ** 2 + (q.y + .5 - p.z) ** 2 })).sort((a, b) => a.d - b.d);
   pool.forEach((pl, i) => { const q = ds[i]; if (q) pl.position.set(q.q.x + .5, H - 0.3, q.q.y + .5); });
+  updateDoors(dt);
   if (!monsterOn) mon.watched = false;
   else if (state !== 'wait') updateMonster(dt); else mMesh.position.set(mon.x, 0.95, mon.z);
   renderer.render(scene, camera);
@@ -592,5 +650,5 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 $('go').textContent = touch ? 'タップして開始' : 'クリックして開始';
-window.__dbg = { p, camera, scene, mon, SB, blockedAt, get state() { return state; }, retry };
+window.__dbg = { swingDoors, p, camera, scene, mon, SB, blockedAt, get state() { return state; }, retry };
 requestAnimationFrame(frame);
