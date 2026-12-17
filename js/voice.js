@@ -1,6 +1,6 @@
 // 声と字幕（答え21：声は合成音の仮。字幕つき）
 import { $ } from './map.js';
-import { audio } from './sound.js';
+import { audio, out } from './sound.js';
 
 let subT = 0;
 // tone：small（小さい子の声）、low（低く沈んだ声）、melt（ゆがんだ声）
@@ -17,7 +17,7 @@ function say(who, text, tone = 'small') {
     o.frequency.setValueAtTime(fr, t); o.frequency.linearRampToValueAtTime(fr * (tone === 'low' ? 0.9 : 1.08), t + 0.09);
     f.type = 'lowpass'; f.frequency.value = tone === 'melt' ? 900 : 1800;
     g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.07, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.1);
-    o.connect(f).connect(g).connect(a.destination); o.start(t); o.stop(t + 0.12);
+    o.connect(f).connect(g).connect(out()); o.start(t); o.stop(t + 0.12);
   }
 }
 export { say };

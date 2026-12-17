@@ -73,6 +73,7 @@ body.touch #inv .n{display:none}
 #sub{position:fixed;left:50%;bottom:7%;transform:translateX(-50%);max-width:86vw;font-size:16px;color:#fff;background:#000a;padding:5px 12px;border-radius:4px;opacity:0;transition:opacity .4s;pointer-events:none;z-index:4;text-align:center}
 #sub b{color:#ffb3c4;margin-right:.3em;font-weight:600}
 #box{position:fixed;inset:0;background:#070503;display:none;align-items:center;justify-content:center;z-index:8;color:#8a6a44;font-size:16px;letter-spacing:.1em}
+#snd{position:fixed;left:10px;bottom:10px;width:36px;height:36px;border-radius:50%;border:1px solid #fff4;background:#0008;display:flex;align-items:center;justify-content:center;font-size:17px;z-index:6;cursor:pointer}
 #hp{font-size:18px;color:#ff5a6a;margin-top:2px;letter-spacing:2px;text-shadow:0 1px 3px #000}
 #hurt{position:fixed;inset:0;background:radial-gradient(ellipse at center,#0000 40%,#c00a 100%);opacity:0;pointer-events:none;transition:opacity .5s;z-index:3}
 </style>
@@ -80,10 +81,10 @@ body.touch #inv .n{display:none}
 <body class="title">
 <canvas id="view"></canvas>
 <div id="hud"><canvas id="mini"></canvas><div id="hp"></div><div id="inv"></div><div id="healhint"></div><div id="bat"><i></i></div><div id="pos"></div></div><div id="hurt"></div>
-<div id="hint">WASD 移動 / マウス 見回し / Shift 走る / E 取る・会計 / F 懐中電灯 / 1〜3 持ち物を使う / M 怪異の ON/OFF</div>
+<div id="hint">WASD 移動 / マウス 見回し / Shift 走る / E 取る・会計 / F 懐中電灯 / 1〜3 持ち物を使う / V 音 / M 怪異の ON/OFF</div>
 <div class="zone" id="zl"></div><div class="zone" id="zr"></div>
 <div id="stick"><div id="knob"></div></div>
-<div id="fl">🔦</div><div id="mon">👻 ON</div>
+<div id="fl">🔦</div><div id="snd">🔊</div><div id="mon">👻 ON</div>
 <div id="memo"></div><div id="prompt"></div><div id="act">取る</div><div id="toast"></div><div id="sub"></div><div id="box"><p>……段ボールの中。どこかへ運ばれている……</p></div>
 <div id="win"><h2>脱出成功</h2><p id="wintime"></p><p>クリック（タップ）で開始画面へ</p></div>
 <div id="over"><h2>捕まった</h2><p>クリック（タップ）で開始画面へ（買い物メモも新しくなる）</p></div>

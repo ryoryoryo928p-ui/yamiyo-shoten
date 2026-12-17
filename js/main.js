@@ -22,6 +22,8 @@ import { byun, updateByun, hideByun } from './byun.js';
 import { neji, updateNeji, hideNeji } from './neji.js';
 import { guru, updateGuru, hideGuru } from './guru.js';
 import { doro, updateDoro, hideDoro } from './doro.js';
+import { sfx, setMuted, isMuted } from './sound.js';
+import { updateBgm, setThreat } from './bgm.js';
 
 const AMBIENT_STORE = 0.35, AMBIENT_BACK = 0.12;   // 全体の明るさ：店内／バックヤード
 const LIGHT_STORE = 6.5, LIGHT_BACK = 3.5;          // 天井の明かり：店内／バックヤードのちらつく明かり
@@ -29,6 +31,29 @@ const LIGHT_STORE = 6.5, LIGHT_BACK = 3.5;          // 天井の明かり：店�
 // 最初の怪異の位置と、最初の買い物メモ（この順番で決める）
 spawnMonster();
 newList();
+
+// ---------- 音：BGM と、怪異が近いときの心臓の音 ----------
+function updateSound(dt) {
+  const near = (x, z, r) => Math.max(0, 1 - Math.hypot(p.x - x, p.z - z) / r);
+  let th = 0;
+  if (G.monsterOn && G.state === 'play') {
+    if (!(mon.giveup > 0)) th = near(mon.x, mon.z, 10);
+    for (const k of kasas) if (k.state === 'warn' || k.state === 'fall') th = 1; else if (k.state === 'crawl') th = Math.max(th, near(k.x, k.z, 6) * 0.6);
+    if (neji.on && (neji.state === 'flail' || neji.state === 'charge')) th = Math.max(th, 0.9);
+    if (guru.on) th = Math.max(th, near(guru.x, guru.z, 8));
+    if (doro.on) th = Math.max(th, G.grab > 0 ? 1 : near(doro.x, doro.z, 6) * 0.7);
+    if (byun.on) th = Math.max(th, near(byun.x, byun.z, 8) * 0.6);
+    if (yuka.state === 'melt') th = 1; else if (yuka.state === 'follow' && yuka.away > 50) th = Math.max(th, 0.7);
+  }
+  setThreat(th);
+  const inBack = regionAt(Math.floor(p.x), Math.floor(p.z)) === BACK;
+  updateBgm(dt, G.state === 'play' || G.state === 'carried' ? (inBack ? 'back' : 'store') : G.state === 'wait' ? 'title' : 'over');
+}
+// 音を消す／出す（左下の 🔊、V キー）
+function renderSnd() { $('snd').textContent = isMuted() ? '🔇' : '🔊'; }
+$('snd').addEventListener('pointerdown', e => { e.stopPropagation(); setMuted(!isMuted()); renderSnd(); });
+addEventListener('keydown', e => { if (e.code === 'KeyV' && !e.repeat) { setMuted(!isMuted()); renderSnd(); } });
+renderSnd();
 
 // ---------- loop ----------
 function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
@@ -44,7 +69,10 @@ function frame(now) {
   const sp = ((keys.ShiftLeft || keys.ShiftRight) ? 5.2 : 3.0) * dt;
   const s = Math.sin(p.yaw), c = Math.cos(p.yaw);
   move((fx * c + fz * s) * sp, (-fx * s + fz * c) * sp);
-  if (l > 0.05) p.bob += dt * ((keys.ShiftLeft || keys.ShiftRight) ? 11 : 7.5);
+  const run = keys.ShiftLeft || keys.ShiftRight, bob0 = p.bob;
+  if (l > 0.05) p.bob += dt * (run ? 11 : 7.5);
+  // 足音（一歩ごと）
+  if (G.state === 'play' && Math.floor(p.bob / Math.PI) !== Math.floor(bob0 / Math.PI)) sfx('step', { run, back: regionAt(Math.floor(p.x), Math.floor(p.z)) === BACK });
   camera.position.set(p.x, EYE + Math.sin(p.bob) * 0.025 * Math.min(1, l), p.z);
   camera.rotation.set(p.pitch, p.yaw, 0);
   flash.visible = G.flashOn;
@@ -62,6 +90,7 @@ function frame(now) {
   else { hideKasa(); hideYuka(); hideHita(); hideByun(); hideNeji(); hideGuru(); hideDoro(); }   // 怪異 OFF（見学モード）では、ほかの怪異も出ない
   if (!G.monsterOn) mon.watched = false;
   else if (G.state !== 'wait') updateMonster(dt); else mMesh.position.set(mon.x, 0.95, mon.z);
+  updateSound(dt);
   renderer.render(scene, camera);
   drawMini();
   $('pos').textContent = `x ${p.x.toFixed(1)}  z ${p.z.toFixed(1)}`;

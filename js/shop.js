@@ -1,4 +1,5 @@
 // 買い物の流れ：買い物メモ → 棚から取る → 動くセルフレジで会計 → 出入口から脱出。体力と、捕まったときの結果
+import { sfx } from './sound.js';
 import { $, blocked, EXITS, openCells, isSolid, SB, findSpot } from './map.js';
 import { shelfCells, bakeryCells, regCells } from './store.js';
 import { G, HP_MAX, SAFE_SEC, p } from './state.js';
@@ -24,7 +25,7 @@ function hurt(n, msg) {
   if (G.safeT > 0 || G.state !== 'play') return false;
   G.hp -= n; renderHp();
   if (G.hp <= 0) { caught(); return true; }
-  toast(`${msg}……体力が減った`); hurtFlash(); G.safeT = SAFE_SEC;
+  toast(`${msg}……体力が減った`); hurtFlash(); sfx('hurt'); G.safeT = SAFE_SEC;
   return true;   // ダメージを与えた怪異は、このあと離れていく
 }
 function onCatch() {
@@ -41,7 +42,7 @@ function onCatch() {
     if (G.paid) G.paid = false;                                  // 会計後に取られたら、取り直して会計し直し
     renderMemo(); toast(`${MONSTER_KIND.name}に${it.name}を取られた`);
   } else return caught();
-  hurtFlash(); G.safeT = SAFE_SEC; spawnMonster();   // 怪異は離れた所へ消える。少しの間は捕まらない
+  hurtFlash(); sfx('hurt'); G.safeT = SAFE_SEC; spawnMonster();   // 怪異は離れた所へ消える。少しの間は捕まらない
 }
 // スタートから歩いて行ける床と、そこに面した売り場（封鎖の向こうの売り場は選ばない）
 const reach = new Set();
@@ -91,14 +92,14 @@ function nearAction() {
 }
 function doAction() {
   const a = nearAction(); if (!a) return;
-  if (a.type === 'take') { a.it.got = true; toast(`${a.it.name}をカゴに入れた`); renderMemo(); }
+  if (a.type === 'take') { a.it.got = true; sfx('take'); toast(`${a.it.name}をカゴに入れた`); renderMemo(); }
   else if (a.type === 'key' || a.type === 'unlock') doKeyAction(a);
   else if (a.type === 'item') doItemAction(a);
   else if (a.type === 'struggle') struggle();
-  else if (a.type === 'pay') { G.paid = true; EXITS[G.exitName].cells.forEach(([x, y]) => openCells.add(x + ',' + y)); toast('ピッ……会計が終わった。緑の誘導灯の出口へ'); renderMemo(); }
+  else if (a.type === 'pay') { G.paid = true; sfx('pay'); EXITS[G.exitName].cells.forEach(([x, y]) => openCells.add(x + ',' + y)); toast('ピッ……会計が終わった。緑の誘導灯の出口へ'); renderMemo(); }
 }
 function win() {
-  G.state = 'win'; const t = (performance.now() - G.startTime) / 1000;
+  G.state = 'win'; sfx('win'); const t = (performance.now() - G.startTime) / 1000;
   $('wintime').textContent = `かかった時間 ${Math.floor(t / 60)}分${Math.floor(t % 60)}秒`; $('win').style.display = 'flex';
   if (document.pointerLockElement) document.exitPointerLock();
 }
