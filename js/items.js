@@ -15,7 +15,8 @@ import { sparkTex } from './spark.js';
 import { keys as keyItems } from './keys.js';
 
 const BATTERY_SEC = 90;                          // 電池1本で点けていられる秒数（答え15）
-const PLACE = { store: { battery: 3, heal: 1 }, back: { battery: 3, heal: 1 } };   // 落ちている数（答え16、17）
+const PLACE = { store: { battery: 3, heal: 1 }, back: { battery: 3 }, office: { heal: 1 } };   // 落ちている数（答え16、17）。バックヤードは電池だけ、救急箱は事務所（鍵の向こう）に1つ
+const OFFICE = { x0: 54, x1: 56, y0: 1, y1: 7 };   // 事務所の部屋（keys.js と同じ）
 const LOW_SEC = 15;                              // 残りこれ以下でちらつく
 const PICK_DIST = 1.0;
 const INFO = { battery: { name: '電池', icon: '🔋' }, heal: { name: '救急箱', icon: '✚' } };
@@ -68,7 +69,9 @@ function placeItems() {
     if (!storeSeed && tileAt(x, y) === '_' && regionAt(x, y) === STORE && !isSolid(x, y)) storeSeed = [x, y];
     if (!backSeed && tileAt(x, y) === 'B' && regionAt(x, y) === BACK && !isSolid(x, y)) backSeed = [x, y];
   }
-  const pools = { store: storeSeed ? reachable(...storeSeed, STORE).filter(ok) : [], back: backSeed ? reachable(...backSeed, BACK).filter(ok) : [] };
+  const office = [];
+  for (let y = OFFICE.y0; y <= OFFICE.y1; y++) for (let x = OFFICE.x0; x <= OFFICE.x1; x++) if (tileAt(x, y) === 'B' && !isSolid(x, y)) office.push([x, y]);
+  const pools = { store: storeSeed ? reachable(...storeSeed, STORE).filter(ok) : [], back: backSeed ? reachable(...backSeed, BACK).filter(ok) : [], office: office.filter(ok) };
   const used = new Set();
   let i = 0;
   for (const [area, list] of Object.entries(PLACE)) for (const [kind, n] of Object.entries(list)) for (let j = 0; j < n; j++, i++) {
