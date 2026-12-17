@@ -39,11 +39,13 @@ body.touch #memo{top:66px}
 #win{position:fixed;inset:0;background:#031a10e6;display:none;flex-direction:column;align-items:center;justify-content:center;gap:8px;cursor:pointer;z-index:9;text-align:center}
 #win h2{font-size:42px;letter-spacing:.3em;text-indent:.3em;margin:0;color:#7dffb0}
 #win p{margin:0;color:#bcd}
+#hp{font-size:18px;color:#ff5a6a;margin-top:2px;letter-spacing:2px;text-shadow:0 1px 3px #000}
+#hurt{position:fixed;inset:0;background:radial-gradient(ellipse at center,#0000 40%,#c00a 100%);opacity:0;pointer-events:none;transition:opacity .5s;z-index:3}
 </style>
 </head>
 <body>
 <canvas id="view"></canvas>
-<div id="hud"><canvas id="mini"></canvas><div id="pos"></div></div>
+<div id="hud"><canvas id="mini"></canvas><div id="hp"></div><div id="pos"></div></div><div id="hurt"></div>
 <div id="hint">WASD 移動 / マウス 見回し / Shift 走る / E 取る・会計 / F 懐中電灯 / M 怪異の ON/OFF</div>
 <div class="zone" id="zl"></div><div class="zone" id="zr"></div>
 <div id="stick"><div id="knob"></div></div>

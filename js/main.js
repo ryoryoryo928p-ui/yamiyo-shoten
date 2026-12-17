@@ -806,7 +806,7 @@ function updateMonster(dt) {
   mMesh.rotation.y = Math.atan2(p.x - mon.x, p.z - mon.z);
   const tx = d < 3.5 ? texNear : texFar;
   if (mMat.map !== tx) { mMat.map = mMat.emissiveMap = tx; mMat.needsUpdate = true; }
-  if (state === 'play' && d < 0.75) caught();
+  if (state === 'play' && d < 0.75) onCatch();
 }
 function caught() {
   state = 'caught'; $('over').style.display = 'flex';
@@ -825,6 +825,28 @@ const ITEMS = { a: ['ポテトチップス', 'チョコレート'], b: ['お茶 
   f: ['トイレットペーパー', '歯みがき粉'], g: ['缶ビール', '日本酒'], h: ['キャベツ', 'にんじん'], i: ['食パン'], j: ['鮭の切り身', 'マグロの刺身'], k: ['卵 10個入り'],
   l: ['牛乳', 'ヨーグルト'], m: ['しょうゆ', 'マヨネーズ'], o: ['週刊誌'], q: ['焼きたてメロンパン'] };
 const LIST_N = 3;
+// 怪異ごとの「捕まったときの結果」：hurt=体力が1減る（0で最初から） / steal=カゴの商品を1つ取られる（カゴが空なら最初から） / restart=すぐ最初から
+const MONSTER_KIND = { name: 'のっぺり', onCatch: 'hurt' };
+const HP_MAX = 3, SAFE_SEC = 3;
+let hp = HP_MAX, safeT = 0;              // safeT：捕まらない残り時間（ゲーム内の秒）
+function renderHp() { $('hp').textContent = '体力 ' + '♥'.repeat(Math.max(0, hp)) + '♡'.repeat(HP_MAX - Math.max(0, hp)); }
+function hurtFlash() { const el = $('hurt'); el.style.transition = 'none'; el.style.opacity = 1; requestAnimationFrame(() => { el.style.transition = 'opacity .9s'; el.style.opacity = 0; }); }
+function onCatch() {
+  if (safeT > 0) return;
+  const how = MONSTER_KIND.onCatch;
+  if (how === 'hurt') {
+    hp--; renderHp();
+    if (hp <= 0) return caught();
+    toast(`${MONSTER_KIND.name}に触れられた……体力が減った`);
+  } else if (how === 'steal') {
+    const got = list.filter(i => i.got);
+    if (!got.length) return caught();
+    const it = got[Math.floor(Math.random() * got.length)]; it.got = false;
+    if (paid) paid = false;                                  // 会計後に取られたら、取り直して会計し直し
+    renderMemo(); toast(`${MONSTER_KIND.name}に${it.name}を取られた`);
+  } else return caught();
+  hurtFlash(); safeT = SAFE_SEC; spawnMonster();   // 怪異は離れた所へ消える。少しの間は捕まらない
+}
 // スタートから歩いて行ける床と、そこに面した売り場（封鎖の向こうの売り場は選ばない）
 const reach = new Set();
 {
@@ -841,7 +863,7 @@ let list = [], paid = false, startTime = 0;
 function newList() {
   const cats = Object.keys(catCells).sort((a, b) => Math.random() - 0.5).slice(0, LIST_N);
   list = cats.map(k => ({ k, name: ITEMS[k][Math.floor(Math.random() * ITEMS[k].length)], got: false }));
-  paid = false; startTime = performance.now(); renderMemo();
+  paid = false; startTime = performance.now(); hp = HP_MAX; safeT = 0; renderHp(); renderMemo();
 }
 function renderMemo() {
   const all = list.every(i => i.got);
@@ -930,6 +952,7 @@ function frame(now) {
   pool.forEach((pl, i) => { const q = ds[i]; if (q) pl.position.set(q.q.x + .5, H - 0.3, q.q.y + .5); });
   updateDoors(dt);
   updateGoal();
+  if (state === 'play') safeT = Math.max(0, safeT - dt);
   if (!monsterOn) mon.watched = false;
   else if (state !== 'wait') updateMonster(dt); else mMesh.position.set(mon.x, 0.95, mon.z);
   renderer.render(scene, camera);
@@ -938,5 +961,5 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 $('go').textContent = touch ? 'タップして開始' : 'クリックして開始';
-window.__dbg = { get list() { return list; }, get paid() { return paid; }, doAction, nearAction, catCells, regCell, swingDoors, slideDoors, p, camera, scene, mon, SB, blockedAt, get state() { return state; }, retry };
+window.__dbg = { get safeLeft() { return safeT; }, onCatch, get hp() { return hp; }, MONSTER_KIND, get list() { return list; }, get paid() { return paid; }, doAction, nearAction, catCells, regCell, swingDoors, slideDoors, p, camera, scene, mon, SB, blockedAt, get state() { return state; }, retry };
 requestAnimationFrame(frame);
