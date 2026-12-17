@@ -23,6 +23,29 @@ const HT = {}; (map.heights || []).forEach(h => { HT[h.x + ',' + h.y] = h.level;
 const LEVEL_H = { low: 0.95, high: 2.3, ceil: H };
 const heightOf = (x, y, def) => LEVEL_H[HT[x + ',' + y]] ?? def;
 const DEFAULT_H = { '#': H, R: 1.0, '1': 0.8, '2': 1.0, '3': 2.2, '4': 1.0, H: H, K: 2.2, X: 1.0, N: 0, '.': H };
+// ---------- 薄い棚：並びの向きを隣のマスから自動で決める ----------
+const SHELF_DEPTH = 0.5;
+const isShelfAt = (x, y) => SHELF.includes(tileAt(x, y)) && !blocked.has(x + ',' + y);
+const SB = {}; // "x,y" → { cx, cz, sx, sz } 棚の箱（床から見た範囲）
+for (let y = 0; y < D; y++) for (let x = 0; x < W; x++) {
+  if (!isShelfAt(x, y)) continue;
+  const run = (dx, dy) => { let n = 1; for (let i = 1; isShelfAt(x + dx * i, y + dy * i); i++) n++; for (let i = 1; isShelfAt(x - dx * i, y - dy * i); i++) n++; return n; };
+  const rx = run(1, 0), rz = run(0, 1);
+  let box = { cx: x + .5, cz: y + .5, sx: 0.98, sz: 0.98 };
+  // 角（縦横どちらにも3つ以上続く）や、向きが決まらない棚は正方形のまま
+  if (rx !== rz && Math.min(rx, rz) < 3) {
+    const alongX = rx > rz; // true: 横に並ぶ棚（奥行きは z 方向）
+    // 厚みの方向の両隣：棚なら背中合わせ、壁など通れないものなら壁際に寄せる
+    const side = s => alongX ? [x, y + s] : [x + s, y];
+    const pull = s => { const [a, b] = side(s); return isShelfAt(a, b) ? 2 : (isSolid(a, b) && !isSolid(...side(-s))) ? 1 : 0; };
+    const pm = pull(-1), pp = pull(1);
+    const dir = pm > pp ? -1 : pp > pm ? 1 : 0;
+    const off = dir * (0.5 - SHELF_DEPTH / 2);
+    box = alongX ? { cx: x + .5, cz: y + .5 + off, sx: 1.0, sz: SHELF_DEPTH } : { cx: x + .5 + off, cz: y + .5, sx: SHELF_DEPTH, sz: 1.0 };
+  }
+  SB[x + ',' + y] = box;
+}
+const inBox = (b, px, pz, pad = 0) => Math.abs(px - b.cx) < b.sx / 2 + pad && Math.abs(pz - b.cz) < b.sz / 2 + pad;
 // 視線をさえぎる高さ（目の高さ1.6m付近より低いものは、向こうが見える）
 function sightHeight(x, y) {
   if (!isSolid(x, y)) return 0;
@@ -170,14 +193,15 @@ for (let y = 0; y < D; y++) for (let x = 0; x < W; x++) {
   // 高さに合わせて段の数が変わる（0.4mごとに段板）
   const G = [], M = [];
   for (const [x, y, k] of shelfCells) {
-    const cx = x + .5, cz = y + .5, base = new THREE.Color(SHELF_COL[k]);
+    const bx = SB[x + ',' + y]; if (!bx) continue;
+    const { cx, cz, sx, sz } = bx, base = new THREE.Color(SHELF_COL[k]);
     const h = heightOf(x, y, 1.75), nb = Math.max(2, Math.floor((h - 0.12) / 0.4) + 1), top = 0.12 + (nb - 1) * 0.4;
-    M.push([cx, 0.05, cz, 0.98, 0.1, 0.98, 0x5d626d]);
-    for (let b = 0; b < nb; b++) M.push([cx, 0.12 + b * 0.4, cz, 1.0, 0.05, 1.0, 0x9aa0ac]);
-    [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([a, c]) => M.push([cx + a * 0.47, (top + 0.03) / 2, cz + c * 0.47, 0.06, top + 0.03, 0.06, 0x6f7582]));
+    M.push([cx, 0.05, cz, sx - 0.02, 0.1, sz - 0.02, 0x5d626d]);
+    for (let b = 0; b < nb; b++) M.push([cx, 0.12 + b * 0.4, cz, sx, 0.05, sz, 0x9aa0ac]);
+    [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([a, c]) => M.push([cx + a * (sx / 2 - 0.03), (top + 0.03) / 2, cz + c * (sz / 2 - 0.03), 0.06, top + 0.03, 0.06, 0x6f7582]));
     for (let lv = 0; lv < nb - 1; lv++) {
       const f = 0.72 + rnd(x * 5 + lv, y * 3) * 0.5;
-      G.push([cx, 0.12 + lv * 0.4 + 0.025 + 0.17, cz, 0.94, 0.34, 0.94, base.clone().multiplyScalar(f * 1.1)]);
+      G.push([cx, 0.12 + lv * 0.4 + 0.025 + 0.17, cz, sx - 0.06, 0.34, sz - 0.06, base.clone().multiplyScalar(f * 1.1)]);
     }
   }
   const goods = new THREE.InstancedMesh(unit, new THREE.MeshLambertMaterial({ map: t }), G.length);
@@ -217,7 +241,14 @@ const stick = { x: 0, y: 0 };
 
 function blockedAt(nx, nz) {
   for (let cy = Math.floor(nz - RAD); cy <= Math.floor(nz + RAD); cy++)
-    for (let cx = Math.floor(nx - RAD); cx <= Math.floor(nx + RAD); cx++) if (isSolid(cx, cy)) return true;
+    for (let cx = Math.floor(nx - RAD); cx <= Math.floor(nx + RAD); cx++) {
+      if (!isSolid(cx, cy)) continue;
+      const b = SB[cx + ',' + cy];
+      if (!b) return true;
+      // 棚は箱の範囲だけ当たる（円と箱の重なり）
+      const qx = Math.max(b.cx - b.sx / 2, Math.min(nx, b.cx + b.sx / 2)), qz = Math.max(b.cz - b.sz / 2, Math.min(nz, b.cz + b.sz / 2));
+      if ((nx - qx) ** 2 + (nz - qz) ** 2 < RAD * RAD) return true;
+    }
   return false;
 }
 function move(dx, dz) {
@@ -300,10 +331,12 @@ function spawnMonster() {
   distFor = -1;
 }
 function hasLOS(ax, az, bx, bz) {
-  const n = Math.ceil(Math.hypot(bx - ax, bz - az) / 0.2);
+  const n = Math.ceil(Math.hypot(bx - ax, bz - az) / 0.1);
   for (let i = 1; i < n; i++) {
-    const t = i / n, x = ax + (bx - ax) * t, z = az + (bz - az) * t;
-    if (sightHeight(Math.floor(x), Math.floor(z)) >= 1.5) return false;
+    const t = i / n, x = ax + (bx - ax) * t, z = az + (bz - az) * t, gx = Math.floor(x), gz = Math.floor(z);
+    if (sightHeight(gx, gz) < 1.5) continue;
+    const b = SB[gx + ',' + gz];
+    if (!b || inBox(b, x, z)) return false;
   }
   return true;
 }
@@ -395,5 +428,5 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 $('go').textContent = touch ? 'タップして開始' : 'クリックして開始';
-window.__dbg = { p, camera, scene, mon, get state() { return state; }, retry };
+window.__dbg = { p, camera, scene, mon, SB, blockedAt, get state() { return state; }, retry };
 requestAnimationFrame(frame);
