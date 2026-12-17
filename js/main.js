@@ -47,7 +47,7 @@ function updateSound(dt) {
   const near = (x, z, r) => Math.max(0, 1 - Math.hypot(p.x - x, p.z - z) / r);
   let th = 0;
   if (G.monsterOn && G.state === 'play' && !(G.whistleT > 0)) {
-    if (!(mon.giveup > 0)) th = near(mon.x, mon.z, 10);
+    if (G.noppe && !(mon.giveup > 0)) th = near(mon.x, mon.z, 10);
     for (const k of kasas) if (k.state === 'warn' || k.state === 'fall') th = 1; else if (k.state === 'crawl') th = Math.max(th, near(k.x, k.z, 6) * 0.6);
     if (neji.on && (neji.state === 'flail' || neji.state === 'charge')) th = Math.max(th, 0.9);
     if (guru.on) th = Math.max(th, near(guru.x, guru.z, 8));
@@ -124,7 +124,7 @@ function frame(now) {
   if (G.monsterOn) { if (!frozen) { const md = dt * monMul(); updateKasa(md); updateYuka(dt); updateHita(dt); updateByun(md); updateNeji(md); updateGuru(md); updateDoro(md); updateNico(dt); updateHiso(md); updateOkai(md); updatePito(dt); } }
   else { hideKasa(); hideYuka(); hideHita(); hideByun(); hideNeji(); hideGuru(); hideDoro(); hideNico(); hideHiso(); hideOkai(); hidePito(); lure.t = 0; }   // 怪異 OFF（見学モード）では、ほかの怪異も出ない
   if (G.state === 'play' && !frozen) lure.t = Math.max(0, lure.t - dt);
-  if (!G.monsterOn) mon.watched = false;
+  if (!G.monsterOn || !G.noppe) { mon.watched = false; mMesh.visible = false; }   // のっぺりがいない回は、何もしない
   else if (G.state !== 'wait') { if (!frozen) updateMonster(dt * monMul()); } else mMesh.position.set(mon.x, 0.95, mon.z);
   updateSound(dt);
   renderer.render(scene, camera);
