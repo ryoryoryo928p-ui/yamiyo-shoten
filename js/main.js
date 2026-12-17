@@ -5,6 +5,7 @@ import { renderer, scene, camera } from './scene.js';
 import './store.js';
 import './shelves.js';
 import './registers.js';
+import './signs.js';
 import { swingDoors, slideDoors, exitDoors, updateDoors, updateExitDoors } from './doors.js';
 import { pool, flash } from './lights.js';
 import { keys, stick, move, begin, showStart } from './player.js';

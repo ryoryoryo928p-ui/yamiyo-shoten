@@ -11,7 +11,11 @@ html,body{margin:0;height:100%;background:#000;color:#e6e8ee;font-family:system-
 #hud{position:fixed;left:8px;top:8px;pointer-events:none}
 #mini{display:block;border:1px solid #fff3;background:#000a;image-rendering:pixelated}
 #pos{font-size:11px;color:#aab;margin-top:2px}
-#hint{position:fixed;right:10px;bottom:8px;font-size:11px;color:#8b92a3;text-align:right;pointer-events:none}
+#hint{position:fixed;right:10px;bottom:8px;font-size:12px;color:#c3c9d6;text-shadow:0 1px 3px #000;text-align:right;pointer-events:none}
+body.touch #hint{display:none}
+/* 開始画面では、遊んでいる間の表示（ミニマップ・体力・座標・ボタン）を出さない */
+body.title #hud,body.title #hint,body.title #fl,body.title #mon,body.title #act,body.title #prompt{display:none!important}
+#how{color:#d4d9e3!important}
 #start{position:fixed;inset:0;background:#000c;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;padding:20px}
 #start h1{font-size:44px;letter-spacing:.3em;margin:0;text-indent:.3em;font-weight:600}
 #start p{margin:0;color:#aab;font-size:14px;line-height:1.8}
@@ -48,7 +52,7 @@ body.touch #memo{top:66px}
 #hurt{position:fixed;inset:0;background:radial-gradient(ellipse at center,#0000 40%,#c00a 100%);opacity:0;pointer-events:none;transition:opacity .5s;z-index:3}
 </style>
 </head>
-<body>
+<body class="title">
 <canvas id="view"></canvas>
 <div id="hud"><canvas id="mini"></canvas><div id="hp"></div><div id="pos"></div></div><div id="hurt"></div>
 <div id="hint">WASD 移動 / マウス 見回し / Shift 走る / E 取る・会計 / F 懐中電灯 / M 怪異の ON/OFF</div>

@@ -36,12 +36,12 @@ function begin(name) {
   setMonster(!G.tourMode); spawnMonster(); newList();
   G.state = 'play'; G.startTime = performance.now();
   $('start').style.display = 'none'; $('over').style.display = 'none'; $('win').style.display = 'none';
-  $('memo').style.display = 'block';
+  $('memo').style.display = 'block'; document.body.classList.remove('title');
   if (!touch) { try { const r = canvas.requestPointerLock(); if (r && r.catch) r.catch(() => {}); } catch (e) {} }
 }
 function showStart() {
   G.state = 'wait'; $('over').style.display = 'none'; $('win').style.display = 'none'; $('memo').style.display = 'none';
-  $('start').style.display = 'flex';
+  $('start').style.display = 'flex'; document.body.classList.add('title');
   if (document.pointerLockElement) document.exitPointerLock();
 }
 $('goR').addEventListener('click', e => { e.stopPropagation(); begin('right'); });
@@ -50,7 +50,7 @@ if (!leftUnlocked) $('goL').classList.add('lock');
 canvas.addEventListener('click', () => { if (!touch && $('start').style.display === 'none' && !locked) { try { canvas.requestPointerLock(); } catch (e) {} } });
 $('fl').addEventListener('pointerdown', e => { e.stopPropagation(); G.flashOn = !G.flashOn; });
 $('mon').addEventListener('pointerdown', e => { e.stopPropagation(); setMonster(!G.monsterOn); });
-$('tour').addEventListener('click', e => { e.stopPropagation(); G.tourMode = !G.tourMode; $('tour').classList.toggle('on', G.tourMode); $('tour').textContent = '見学モード（怪異なし）：' + (G.tourMode ? 'ON' : 'OFF'); });
+$('tour').addEventListener('click', e => { e.stopPropagation(); G.tourMode = !G.tourMode; setMonster(!G.tourMode); $('tour').classList.toggle('on', G.tourMode); $('tour').textContent = '見学モード（怪異なし）：' + (G.tourMode ? 'ON' : 'OFF'); });
 $('how').textContent = touch ? '左をなぞって移動、右をなぞって見回し、右上の🔦で懐中電灯' : 'WASD / 矢印キーで移動、マウスで見回し（ドラッグでも可）、Shiftで走る、Fで懐中電灯、Escでカーソル解除';
 $('goR').textContent = '右の出入口から入る';
 $('goL').innerHTML = leftUnlocked ? '左の出入口（旧出入口）から入る' : '🔒 左の出入口（旧出入口）<small>旧出入口の鍵を手に入れると選べる</small>';
