@@ -5,6 +5,9 @@ import { scene } from './scene.js';
 import { unit, shelfCells, bakeryCells } from './store.js';
 
 // ---------- shelves: 金属の棚に商品が並ぶ ----------
+const freezerDoors = [];   // 冷凍の縦型ケースの扉（出来事で開く。{ x, y, pivot, door, cx, cz, ox, oz }）
+const doorGlass = new THREE.MeshLambertMaterial({ color: 0xcfe3ea, transparent: true, opacity: 0.22, depthWrite: false });
+const doorFrame = new THREE.MeshLambertMaterial({ color: 0x2a2d33 }), doorHandle = new THREE.MeshLambertMaterial({ color: 0x9aa0ac });
 {
   // 商品：高さのちがう箱や袋が並ぶ（色は売り場ごとにあとで掛ける）
   const pc = document.createElement('canvas'); pc.width = 32; pc.height = 12; const g = pc.getContext('2d');
@@ -210,9 +213,19 @@ import { unit, shelfCells, bakeryCells } from './store.js';
           put(B, -0.32 + i * 0.32, 0.22 + j * 0.28, py + 0.01 + h / 2, 0.26, 0.2, h, c);
         }
       }
-      put(GL, 0, 0.79, 1.18, 0.98, 0.012, 1.7, 0);                   // ガラス扉
-      for (const s of [-1, 1]) put(B, s * 0.485, 0.79, 1.18, 0.03, 0.04, 1.7, 0x2a2d33);   // 扉の縦の枠
-      put(B, 0.4, 0.82, 1.15, 0.02, 0.03, 0.4, 0x9aa0ac);            // 取っ手
+      {                                                              // ガラス扉：開け閉めできるように、1枚ずつ別の部品にする
+        const o = fx ? [fx, 0, 0] : [0, 0, fz], ex = [o[2], 0, -o[0]];   // 外向きと、扉の横向き
+        const cx0 = fx ? backX + fx * 0.79 : b.cx, cz0 = fx ? b.cz : backZ + fz * 0.79;
+        const pivot = new THREE.Group(), door = new THREE.Group();
+        pivot.position.set(cx0 - 0.49 * ex[0], 0, cz0 - 0.49 * ex[2]);   // 蝶番（扉の横のはし）
+        pivot.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(...ex), new THREE.Vector3(0, 1, 0), new THREE.Vector3(...o)));
+        const part = (w, h, d, px, py, pz, mat) => { const mm = new THREE.Mesh(unit, mat); mm.scale.set(w, h, d); mm.position.set(px, py, pz); door.add(mm); };
+        part(0.98, 1.7, 0.012, 0.49, 1.18, 0, doorGlass);
+        for (const s of [-1, 1]) part(0.03, 1.7, 0.04, 0.49 + s * 0.485, 1.18, 0, doorFrame);
+        part(0.02, 0.4, 0.03, 0.89, 1.15, 0.03, doorHandle);
+        pivot.add(door); scene.add(pivot);
+        freezerDoors.push({ x, y, pivot, door, cx: cx0, cz: cz0, ox: o[0], oz: o[2] });
+      }
     } else if (f.kind === 'chest') {
       // 冷凍の平置き（島）：白い箱の上が開いていて、アイスのカップや袋が山盛りに見える
       const lw = f.alongX ? 1.0 : 0.9, ld = f.alongX ? 0.9 : 1.0;
@@ -325,3 +338,4 @@ if (bakeryCells.length) {
   const c = bakeryCells.reduce((s, [x, y]) => [s[0] + x + .5, s[1] + y + .5], [0, 0]).map(v => v / bakeryCells.length);
   const warm = new THREE.PointLight(0xffb86b, 6, 9, 1.6); warm.position.set(c[0], 2.4, c[1]); scene.add(warm);
 }
+export { freezerDoors };

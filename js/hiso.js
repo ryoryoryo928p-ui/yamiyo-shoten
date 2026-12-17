@@ -67,4 +67,4 @@ function updateHiso(dt) {
   mesh.position.set(S.x, 0.85, S.z); mesh.rotation.y = Math.atan2(p.x - S.x, p.z - S.z);   // 絵がいつもこちらを向く（背中の絵なので、背を向けて見える）
 }
 function hideHiso() { mesh.visible = false; }
-export { S as hiso, placeHiso, updateHiso, hideHiso };
+export { S as hiso, placeHiso, updateHiso, hideHiso, tex as hisoTex };
