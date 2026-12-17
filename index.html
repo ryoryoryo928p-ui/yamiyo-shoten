@@ -37,7 +37,7 @@ body.touch .zone{display:block}
 body.touch #mon{display:flex}
 #fl{position:fixed;right:14px;top:14px;width:44px;height:44px;border-radius:50%;border:1px solid #fff5;background:#0008;color:#fff;font-size:20px;display:none;align-items:center;justify-content:center;z-index:5}
 body.touch #fl{display:flex}
-#sn{position:fixed;right:14px;top:66px;width:44px;height:44px;border-radius:50%;border:1px solid #fff5;background:#0008;color:#fff;font-size:17px;display:none;align-items:center;justify-content:center;z-index:5}
+#sn{position:fixed;right:30px;bottom:180px;width:44px;height:44px;border-radius:50%;border:1px solid #fff5;background:#0008;color:#fff;font-size:17px;display:none;align-items:center;justify-content:center;z-index:5}
 body.touch #sn{display:flex}#sn.on{background:#3a6;border-color:#8f8}
 #memo{position:fixed;right:10px;top:10px;width:190px;background:#efe9d8;color:#2a2620;border-radius:4px;padding:8px 10px 6px;font-size:13px;line-height:1.55;box-shadow:0 2px 10px #0008;transform:rotate(1.2deg);pointer-events:none;display:none;z-index:4}
 body.touch #memo{top:66px}
@@ -53,6 +53,16 @@ body.touch #memo .tg{display:inline}
 #memo.fold h3{border-bottom:none;margin:0;padding:0}
 /* 縦画面：ミニマップとメモを小さく */
 @media (max-aspect-ratio:1/1){#mini{width:116px;height:auto}#memo{width:158px;font-size:12px}}
+/* スマホの横持ち（画面の高さが低いとき）：開始画面はスクロールできるように小さく、遊んでいる間の表示も小さく */
+@media (orientation:landscape) and (max-height:500px){
+#start{justify-content:flex-start;overflow-y:auto;gap:4px;padding:10px 20px}
+#start h1{font-size:28px}#start p{font-size:12px;line-height:1.5}#start b{margin-top:6px;padding:6px 20px}
+#mini{width:130px;height:auto}#pos{display:none}
+#memo{width:170px;font-size:11px;line-height:1.4;padding:6px 8px 4px}#memo h3{font-size:12px}
+#act{right:18px;bottom:16px;width:64px;height:64px;font-size:14px}
+#sn{right:28px;bottom:92px}
+#toast{bottom:20%;font-size:16px}#sub{bottom:4%;font-size:14px}
+}
 #prompt{position:fixed;left:50%;bottom:16%;transform:translateX(-50%);background:#000b;border:1px solid #fff4;border-radius:6px;padding:6px 14px;font-size:15px;display:none;pointer-events:none;z-index:4;white-space:nowrap}
 #act{position:fixed;right:22px;bottom:90px;width:78px;height:78px;border-radius:50%;border:2px solid #fff8;background:#f0b42999;color:#fff;font-size:16px;font-weight:700;display:none;align-items:center;justify-content:center;z-index:6}
 #toast{position:fixed;left:50%;bottom:27%;transform:translateX(-50%);font-size:18px;color:#ffe9a8;text-shadow:0 2px 6px #000;opacity:0;transition:opacity .3s;pointer-events:none;z-index:4}
