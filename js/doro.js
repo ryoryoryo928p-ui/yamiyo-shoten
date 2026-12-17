@@ -8,7 +8,7 @@ import { G, p } from './state.js';
 import { toast } from './shop.js';
 import { artTex } from './art.js';
 import { spatial, burst } from './sound.js';
-import { bfsFrom, nextStep, stepTo, wander, randomFloor } from './grid.js';
+import { bfsFrom, nextStep, stepTo, wander, randomFloor, chaseTick, resetChase, awayStep } from './grid.js';
 
 const SPEED = 1.0, NOTICE = 9, GRAB_R = 0.65, PRESSES = 10, COOL_SEC = 5;
 // 仮のドット絵（14×16）：上半身は人、下半身は床に広がる泥
@@ -25,15 +25,21 @@ function placeDoro(on) {
   R.on = on; mesh.visible = false; G.grab = 0; if (!on) return;
   const c = randomFloor(BACK, (x, y) => Math.hypot(x - 2, y - 17) > 12 && !(x >= 54 && y <= 7));
   if (!c) { R.on = false; return; }
-  Object.assign(R, { x: c[0] + .5, z: c[1] + .5, cool: 0, tx: undefined });
+  Object.assign(R, { x: c[0] + .5, z: c[1] + .5, cool: 0, tx: undefined }); resetChase(R);
 }
 function updateDoro(dt) {
   mesh.visible = R.on && G.state !== 'wait'; if (!mesh.visible) return;
   if (G.state === 'play') {
     R.cool = Math.max(0, R.cool - dt);
     const d = Math.hypot(p.x - R.x, p.z - R.z), pcx = Math.floor(p.x), pcy = Math.floor(p.z);
+    const chasing = G.grab <= 0 && R.cool <= 0 && regionAt(pcx, pcy) === BACK && d < NOTICE;
+    const givingUp = G.grab <= 0 && chaseTick(R, chasing, dt);   // 1分追いかけ続けたら、20秒は離れていく（その間は掴まない）
     if (G.grab > 0) { /* 掴んでいる間は動かない */ }
-    else if (R.cool <= 0 && regionAt(pcx, pcy) === BACK && d < NOTICE) {
+    else if (givingUp) {
+      if (distFor !== pcx + pcy * W) { bfsFrom(pcx, pcy, BACK, dist); distFor = pcx + pcy * W; }
+      const s = awayStep(dist, R.x, R.z, BACK); if (s) stepTo(R, s[0], s[1], SPEED, dt); R.tx = undefined;
+    }
+    else if (chasing) {
       if (distFor !== pcx + pcy * W) { bfsFrom(pcx, pcy, BACK, dist); distFor = pcx + pcy * W; }
       const s = nextStep(dist, R.x, R.z); if (s) stepTo(R, s[0], s[1], SPEED, dt); else stepTo(R, p.x, p.z, SPEED, dt);
       R.tx = undefined;
