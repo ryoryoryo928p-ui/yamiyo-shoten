@@ -3,7 +3,7 @@ import { PALETTE, MONSTER } from './sprites.js';
 
 const H = 3.0, EYE = 1.6, RAD = 0.28;
 const SHELF = 'abcdefghijklmno';
-const SOLID = new Set(['.', '#', 'R', 'X', 'N', 'H', 'K', '1', '2', '3', '4', 'q', 'r', 'S', ...SHELF]);
+const SOLID = new Set(['.', '#', 'R', 'X', 'N', 'H', 'K', '1', '2', '3', '4', 'q', 'r', 'S', 'Y', ...SHELF]);
 const SHELF_COL = {a:0xd9622b,b:0x3aa6a0,c:0x7fb3e6,d:0xc4435a,e:0xb58a3a,f:0x8e7fd1,g:0x8a4b2a,h:0x5aa63a,i:0xd9a35c,j:0x4f8fd9,k:0xe8dcae,l:0xa9c8e8,m:0xa8483a,n:0x3fae7a,o:0xc9569a};
 const FLOOR_COL = {_:'#b9bec9', B:'#4a3d5e', T:'#33527f', C:'#2c7487', P:'#6b4a2a', D:'#2f7f4f', '3':'#323946'};
 const $ = id => document.getElementById(id);
@@ -22,7 +22,7 @@ const isSolid = (x, y) => SOLID.has(tileAt(x, y)) || blocked.has(x + ',' + y);
 const HT = {}; (map.heights || []).forEach(h => { HT[h.x + ',' + h.y] = h.level; });
 const LEVEL_H = { low: 0.95, high: 2.3, ceil: H };
 const heightOf = (x, y, def) => LEVEL_H[HT[x + ',' + y]] ?? def;
-const DEFAULT_H = { '#': H, R: 1.0, '1': 0.8, '2': 1.0, '3': 2.2, '4': 1.0, q: 1.1, H: H, K: 2.2, X: 1.0, N: 0, '.': H };
+const DEFAULT_H = { '#': H, R: 1.0, '1': 0.8, '2': 1.0, '3': 2.2, '4': 1.0, r: 1.0, S: 0.9, Y: 0.95, q: 1.1, H: H, K: 2.2, X: 1.0, N: 0, '.': H };
 // ---------- 薄い棚：並びの向きを隣のマスから自動で決める ----------
 const SHELF_DEPTH = 0.5;
 const isShelfAt = (x, y) => SHELF.includes(tileAt(x, y)) && !blocked.has(x + ',' + y);
@@ -47,6 +47,17 @@ for (let y = 0; y < D; y++) for (let x = 0; x < W; x++) {
 }
 const inBox = (b, px, pz, pad = 0) => Math.abs(px - b.cx) < b.sx / 2 + pad && Math.abs(pz - b.cz) < b.sz / 2 + pad;
 // 視線をさえぎる高さ（目の高さ1.6m付近より低いものは、向こうが見える）
+// サッカー台：壁ぞいの奥行き0.6mの台。背中は隣の壁（なければ通れない側）に付ける
+const SACK_DEPTH = 0.6;
+function sackerBack(x, y) {
+  const dirs = [[0, 1], [0, -1], [1, 0], [-1, 0]];
+  return dirs.find(([dx, dy]) => tileAt(x + dx, y + dy) === '#') || dirs.find(([dx, dy]) => SOLID.has(tileAt(x + dx, y + dy)) && tileAt(x + dx, y + dy) !== 'Y') || [0, 1];
+}
+for (let y = 0; y < D; y++) for (let x = 0; x < W; x++) {
+  if (tileAt(x, y) !== 'Y' || blocked.has(x + ',' + y)) continue;
+  const [dx, dy] = sackerBack(x, y), off = (1 - SACK_DEPTH) / 2;
+  SB[x + ',' + y] = { cx: x + .5 + dx * off, cz: y + .5 + dy * off, sx: dx ? SACK_DEPTH : 1, sz: dy ? SACK_DEPTH : 1 };
+}
 function sightHeight(x, y) {
   if (!isSolid(x, y)) return 0;
   const t = tileAt(x, y);
@@ -111,7 +122,7 @@ function stripeMat() {
   return new THREE.MeshLambertMaterial({ map: t });
 }
 const boxes = []; // {x,y,h,w,d,color,yoff}
-const wallCells = [], shelfCells = [], bakeryCells = [], regCells = [], deskCells = [];
+const wallCells = [], shelfCells = [], bakeryCells = [], regCells = [], deskCells = [], sackerCells = [];
 const stripe = stripeMat(), stripedMeshes = [];
 const unit = new THREE.BoxGeometry(1, 1, 1);
 for (let y = 0; y < D; y++) for (let x = 0; x < W; x++) {
@@ -122,6 +133,7 @@ for (let y = 0; y < D; y++) for (let x = 0; x < W; x++) {
   else if (t === 'q') bakeryCells.push([x, y]);
   else if (t === 'R' || t === '4' || t === 'r') regCells.push([x, y, t]);
   else if (t === 'S') deskCells.push([x, y]);
+  else if (t === 'Y') sackerCells.push([x, y]);
   else if (t === 'H') add(H, 0x7e8798, { w: 1, d: 1 });
   else if (t === 'K') add(2.2, 0x8b2e2e);
   else if (t === '1') add(heightOf(x, y, 0.8), 0x5a3d8a);
@@ -289,6 +301,26 @@ if (regCells.length) {
       part(g, 0.26, 0.13, 0.36, basketMat, 0.16, 0.99, -0.12);    // 台の上のカゴ
       const l = new THREE.PointLight(0x9fdcff, 4.5, 9, 2); l.position.set(0.5, 1.5, 0); g.add(l);
     } else part(g, 0.09, 0.09, 0.09, dark, -0.4, 1.66, 0.3);
+    scene.add(g);
+  }
+}
+
+// ---------- サッカー台（壁ぞいの袋詰め台）：白い台、奥に低い板、ロール袋 ----------
+if (sackerCells.length) {
+  const white = new THREE.MeshLambertMaterial({ color: 0xe6e8ee }), grey = new THREE.MeshLambertMaterial({ color: 0x8d93a0 }), dark = new THREE.MeshLambertMaterial({ color: 0x3a3f4a });
+  const roll = new THREE.MeshLambertMaterial({ color: 0xd8dfd0 }), basketMat = new THREE.MeshLambertMaterial({ color: 0xc0392b });
+  const part = (g, w, h, d, mat, x, y, z) => { const m = new THREE.Mesh(unit, mat); m.scale.set(w, h, d); m.position.set(x, y, z); g.add(m); return m; };
+  for (const [x, y] of sackerCells) {
+    const [dx, dy] = sackerBack(x, y);
+    const g = new THREE.Group(); g.position.set(x + .5, 0, y + .5);
+    g.rotation.y = Math.atan2(-dx, -dy);                          // 手前(+z)が通路、奥(-z)が壁
+    part(g, 1.0, 0.82, 0.56, white, 0, 0.41, -0.2);               // 台
+    part(g, 1.0, 0.04, 0.6, grey, 0, 0.84, -0.2);                 // 天板
+    part(g, 1.0, 0.36, 0.04, white, 0, 1.04, -0.48);              // 奥の板
+    part(g, 0.03, 0.2, 0.14, dark, 0.3, 1.1, -0.42);              // ロール袋の金具
+    const rl = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.2, 8), roll);
+    rl.rotation.z = Math.PI / 2; rl.position.set(0.2, 1.12, -0.36); g.add(rl);  // ロール袋
+    if ((x * 7 + y * 3) % 3 === 0) part(g, 0.34, 0.13, 0.26, basketMat, -0.2, 0.93, -0.15); // 置きっぱなしのカゴ
     scene.add(g);
   }
 }
