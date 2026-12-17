@@ -26,6 +26,29 @@ import { unit, shelfCells, bakeryCells } from './store.js';
     M.push([cx, 0.05, cz, sx - 0.02, 0.1, sz - 0.02, 0x5d626d]);
     for (let b = 0; b < nb; b++) M.push([cx, 0.12 + b * 0.4, cz, sx, 0.05, sz, 0x9aa0ac]);
     [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([a, c]) => M.push([cx + a * (sx / 2 - 0.03), (top + 0.03) / 2, cz + c * (sz / 2 - 0.03), 0.06, top + 0.03, 0.06, 0x6f7582]));
+    if (k === 'm') {                                               // 調味料：しょうゆやお酢の細長い瓶（ふたつき）と、袋・チューブ・箱がぎっしり
+      const alongX = sx >= sz, len = alongX ? sx : sz, dep = alongX ? sz : sx;
+      const BOTTLE = [0x3a2414, 0x5a3418, 0xc98a2a, 0xe8eef0, 0xc9302c, 0x2f6b3a, 0xf2c230], POUCH = [0xf0e0b0, 0xe86a3a, 0xf4f4f4, 0xd23a2a, 0x8fbf5a, 0xf2c230, 0xe8a0a8, 0x4f8fd9], CAP = [0xc9302c, 0xf4f4f4, 0x2a2a2a, 0xf2c230];
+      const put3 = (mid, py, w, hgt, d, c) => C.push(alongX ? [cx + mid, py, cz, w, hgt, d, c] : [cx, py, cz + mid, d, hgt, w, c]);
+      for (let lv = 0; lv < nb - 1; lv++) {
+        let u = -len / 2 + 0.03;
+        for (let i = 0; u < len / 2 - 0.08; i++) {
+          const r1 = rnd(x * 31 + lv * 7 + i, y * 17 + i), r2 = rnd(x * 7 + i, y * 29 + lv), r3 = rnd(i * 3 + lv, x + y * 5), r4 = rnd(x * 3 + i, y * 11 + lv * 13);
+          const base = 0.12 + lv * 0.4 + 0.025;
+          if (r1 < 0.55) {                                         // 瓶
+            const w = Math.min(0.06 + r2 * 0.04, len / 2 - 0.03 - u), hgt = 0.22 + r3 * 0.13, mid = u + w / 2;
+            put3(mid, base + hgt / 2, w - 0.008, hgt, dep * 0.4, BOTTLE[Math.floor(r4 * BOTTLE.length)]);
+            put3(mid, base + hgt + 0.02, w * 0.55, 0.04, dep * 0.22, CAP[Math.floor(r2 * 7.3) % CAP.length]);
+            u += w;
+          } else {                                                 // 袋・チューブ・箱
+            const w = Math.min(0.09 + r2 * 0.08, len / 2 - 0.03 - u), hgt = 0.12 + r3 * 0.14, mid = u + w / 2;
+            put3(mid, base + hgt / 2, w - 0.01, hgt, dep * (0.5 + r2 * 0.3), POUCH[Math.floor(r4 * POUCH.length)]);
+            u += w;
+          }
+        }
+      }
+      continue;
+    }
     if (COLORFUL[k]) {                                             // お菓子・日用品・医薬品：大きさのちがう色とりどりの商品
       const alongX = sx >= sz, len = alongX ? sx : sz, dep = alongX ? sz : sx, pal = COLORFUL[k];
       for (let lv = 0; lv < nb - 1; lv++) {
