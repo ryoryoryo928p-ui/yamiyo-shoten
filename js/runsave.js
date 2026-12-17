@@ -9,6 +9,7 @@ import { placeTargets } from './target.js';
 import { keys as keyItems } from './keys.js';
 import { items, renderInv } from './items.js';
 import { yuka } from './yuka.js';
+import { renderWhistle } from './carry.js';
 import { spawnMonster, resetPath } from './monster.js';
 import { fmt } from './save.js';
 
@@ -17,7 +18,7 @@ function loadRun() { try { const s = JSON.parse(localStorage.getItem(KEY) || 'nu
 function clearRun() { try { localStorage.removeItem(KEY); } catch (e) {} }
 function collect() {
   return {
-    v: 1, at: Date.now(), start: G.startName, exit: G.exitName, extra: G.extra, extraBack: G.extraBack,
+    v: 1, at: Date.now(), start: G.startName, exit: G.exitName, extra: G.extra, extraBack: G.extraBack, carry: G.carry, whistleLeft: G.whistleLeft, whistleT: G.whistleT, batCap: G.batCap,
     elapsed: (performance.now() - G.startTime) / 1000,
     p: [p.x, p.z, p.yaw], hp: G.hp, paid: G.paid,
     list: G.list.map(i => ({ k: i.k, name: i.name, got: i.got, cell: i.cell })),
@@ -30,7 +31,7 @@ function collect() {
 function saveRun() { if (G.state !== 'play' && G.state !== 'carried') return; try { localStorage.setItem(KEY, JSON.stringify(collect())); } catch (e) {} }
 function resume() {
   const s = loadRun(); if (!s) return;
-  begin(s.start, { exit: s.exit, extra: s.extra, extraBack: s.extraBack });
+  begin(s.start, { exit: s.exit, extra: s.extra, extraBack: s.extraBack, carry: s.carry || '' });
   p.x = s.p[0]; p.z = s.p[1]; p.yaw = s.p[2];
   G.startTime = performance.now() - s.elapsed * 1000;
   G.hp = s.hp; renderHp();
@@ -39,7 +40,8 @@ function resume() {
   G.keys = new Set(s.keys); relockAll(); s.unlocked.forEach(n => LOCKS[n] && unlock(n)); resetPath();
   for (const [id, pos] of Object.entries(s.keyPos)) { const k = keyItems[id]; if (!k || !pos) continue; k.pos = pos; k.group.position.set(...pos); }
   s.items.forEach(([x, z, got], i) => { const it = items[i]; if (!it) return; it.x = x; it.z = z; it.got = got; it.holder.position.set(x, 0, z); });
-  G.inv = s.inv; G.battery = s.battery; G.flashOn = s.flashOn; renderInv();
+  G.inv = s.inv; G.battery = s.battery; G.flashOn = s.flashOn; G.batCap = s.batCap || 90; renderInv();
+  if (G.carry === 'whistle') { G.whistleLeft = s.whistleLeft ?? 1; G.whistleT = s.whistleT || 0; renderWhistle(); }
   Object.assign(yuka, { used: s.yuka.used });
   if (s.yuka.state === 'lost') Object.assign(yuka, { state: 'lost', x: s.yuka.x, z: s.yuka.z, lost: Math.min(s.yuka.lost || 0, 45), cryT: 0 });
   else if (s.yuka.state === 'saved') Object.assign(yuka, { state: 'saved', x: s.yuka.x, z: s.yuka.z });

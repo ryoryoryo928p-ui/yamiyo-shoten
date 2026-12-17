@@ -91,6 +91,7 @@ const SFX = {
   unlock: () => { burst({ vol: 0.25, freq: 900, q: 3, dur: 0.04 }); burst({ vol: 0.3, freq: 300, q: 1, dur: 0.12, at: 0.08, type: 'lowpass' }); },
   pay: () => { tone({ freq: 1800, type: 'square', dur: 0.09, vol: 0.05 }); tone({ freq: 988, dur: 0.3, vol: 0.06, at: 0.35 }); tone({ freq: 784, dur: 0.45, vol: 0.06, at: 0.6 }); },
   pick: () => { tone({ freq: 520, dur: 0.07, vol: 0.07 }); tone({ freq: 780, dur: 0.09, vol: 0.06, at: 0.06 }); },
+  whistle: () => { for (const [f, d] of [[2650, 0], [2740, 0.02]]) { tone({ freq: f, type: 'sine', dur: 0.9, vol: 0.12, at: d, slide: 0.96 }); tone({ freq: f * 2, type: 'sine', dur: 0.9, vol: 0.03, at: d }); } burst({ vol: 0.12, freq: 5200, q: 2, dur: 0.9 }); },
   click: () => burst({ vol: 0.15, freq: 3000, q: 4, dur: 0.02 }),
   swap: () => { burst({ vol: 0.15, freq: 2200, q: 4, dur: 0.02 }); burst({ vol: 0.15, freq: 1600, q: 4, dur: 0.02, at: 0.12 }); },
   heal: () => [523, 659, 784, 1046].forEach((f, i) => tone({ freq: f, dur: 0.25, vol: 0.05, at: i * 0.08 })),

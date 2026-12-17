@@ -15,6 +15,7 @@ import { placeNico } from './nico.js';
 import { placeHiso } from './hiso.js';
 import { placeOkai } from './okai.js';
 import { placePito } from './pito.js';
+import { applyCarry } from './carry.js';
 // 1回の挑戦で出る怪異（案）：店内は のっぺり＋（びゅんびゅんさま／ネジネジくん／ぐるぐるさん から1種類）。
 // バックヤードは カサカサさん＋どろどろさん。ゆかは条件つき、ヒタヒタさんは演出なので数えない
 const EXTRA = ['byun', 'neji', 'guru', 'hiso', 'okai', 'nico'];   // 店内：のっぺり＋このうち1種類
@@ -45,11 +46,12 @@ let locked = false;
 document.addEventListener('pointerlockchange', () => { locked = document.pointerLockElement === canvas; });
 addEventListener('mousemove', e => { if (locked) look(e.movementX, e.movementY, 0.0024); else if (e.buttons === 1 && !touch) look(e.movementX, e.movementY, 0.0035); });
 // 開始画面で選んだ出入口から入る。出口は毎回ランダム（右・搬入口、解放済みなら左も）。入った扉が出口になることもある
-// opt：続きから遊ぶとき、出口と追加の怪異を前と同じにする（{ exit, extra, extraBack }）
+// opt：続きから遊ぶとき、出口と追加の怪異と持ち込みを前と同じにする（{ exit, extra, extraBack, carry }）
 function begin(name, opt = {}) {
   if (name === 'left' && !leftUnlocked()) return;
   if (!opt.exit) clearRun();                     // 新しく始めたら、途中のセーブは消す
   G.startName = name;
+  applyCarry(opt.carry);                          // 持ち込みアイテム（開始画面で選んだもの。続きから遊ぶときは保存したもの）
   const cand = ['right', 'dock', ...(leftUnlocked() ? ['left'] : [])].filter(n => EXITS[n]);
   G.exitName = opt.exit && EXITS[opt.exit] ? opt.exit : cand[Math.floor(Math.random() * cand.length)];
   openCells.clear(); setExitSigns(G.exitName);
@@ -80,7 +82,7 @@ $('fl').addEventListener('pointerdown', e => { e.stopPropagation(); toggleFlash(
 $('sn').addEventListener('pointerdown', e => { e.stopPropagation(); G.sneak = !G.sneak; $('sn').classList.toggle('on', G.sneak); });
 $('mon').addEventListener('pointerdown', e => { e.stopPropagation(); setMonster(!G.monsterOn); });
 $('tour').addEventListener('click', e => { e.stopPropagation(); G.tourMode = !G.tourMode; setMonster(!G.tourMode); $('tour').classList.toggle('on', G.tourMode); $('tour').textContent = '見学モード（怪異なし）：' + (G.tourMode ? 'ON' : 'OFF'); });
-$('how').textContent = touch ? '左をなぞって移動、右をなぞって見回し、右上の🔦で懐中電灯' : 'WASD / 矢印キーで移動、マウスで見回し（ドラッグでも可）、Shiftで走る、Fで懐中電灯、Escでカーソル解除';
+$('how').innerHTML = (touch ? ['左をなぞって移動', '右をなぞって見回し', '右上の🔦で懐中電灯', '「忍」で忍び足', '持ち物の枠をタップで使う'] : ['WASD / 矢印キーで移動', 'マウスで見回し（ドラッグでも可）', 'Shiftで走る', 'Cで忍び足', 'Fで懐中電灯', '1〜3で持ち物', 'Vで音', 'Escでカーソル解除']).map(t => '<span>' + t + '</span>').join('、');
 $('goR').textContent = '右の出入口から入る';
 // 左の出入口のボタン：旧出入口の鍵を拾ったことがあれば選べる（開始画面を出すたびに見なおす）
 function refreshLeft() { const u = leftUnlocked(); $('goL').classList.toggle('lock', !u); $('goL').innerHTML = u ? '左の出入口（旧出入口）から入る' : '🔒 左の出入口（旧出入口）<small>旧出入口の鍵を手に入れると選べる</small>'; }
