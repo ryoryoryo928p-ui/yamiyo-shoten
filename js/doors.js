@@ -140,7 +140,7 @@ const exitDoors = [];
       }
       const st = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.12), label('自動ドア', '#e8eef2', '#2a5a8a'));
       st.position.set(0, 1.05, inLocal * 0.04); st.rotation.y = inLocal > 0 ? 0 : Math.PI; g.add(st);
-      // 旧出入口の封鎖（解放済みで、その回に使うときだけ外す）
+      // 西出入口の封鎖（解放済みで、その回に使うときだけ外す）
       if (e.name === 'left') { d.seal = new THREE.Group(); g.add(d.seal); box(d.seal, n - 0.1, 2.3, 0.2, sealMat, 0, 1.15, inLocal * 0.2); box(d.seal, n, 0.25, 0.1, stripe, 0, 1.0, inLocal * 0.33); box(d.seal, n, 0.25, 0.1, stripe, 0, 1.6, inLocal * 0.33); }
     } else {
       d.shutter = box(g, n, 2.3, 0.08, shutterMat, 0, 1.15, 0);

@@ -1,5 +1,5 @@
 // 記録（ブラウザの localStorage に残す）：脱出した回数、いちばん速い時間、捕まった回数
-// 旧出入口の鍵（yamiyo.leftUnlocked）、音を消す設定（yamiyo.mute）は、それぞれのファイルで残している
+// 西出入口の鍵（yamiyo.leftUnlocked）、音を消す設定（yamiyo.mute）は、それぞれのファイルで残している
 import { $, leftUnlocked } from './map.js';
 import { clearRun } from './runsave.js';
 
@@ -15,7 +15,7 @@ function renderRecords() {
   const parts = [`脱出 ${r.clears} 回`];
   if (r.best) parts.push(`最速 ${fmt(r.best)}`);
   parts.push(`捕まった ${r.caught} 回`);
-  if (leftUnlocked()) parts.push('🔑 旧出入口の鍵（体力 ♥×4）');
+  if (leftUnlocked()) parts.push('🔑 西出入口の鍵（体力 ♥×4）');
   el.textContent = '記録：' + parts.join(' ／ ');
 }
 export { recordWin, recordCaught, renderRecords, fmt };

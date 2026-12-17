@@ -4,7 +4,7 @@
 // 3 安全第一：体力が1つ増える
 // 4 ランニングシューズ：歩く・走る・忍び足が、すべて1.2倍の速さ（案：「120%」は、元の速さの120%と受け取った）
 // 5 ホイッスル：1回だけ使える。使うと、すべての怪異が10秒止まる（PC は Q キー、スマホは右の📣）。どろどろさんに掴まれていても外れる
-// 持ち込みは、旧出入口（左の出入口）の鍵を1度でも拾ったあとに使える。それまでは、選べない（選んだものを覚えていても、使われない）
+// 持ち込みは、西出入口（左の出入口）の鍵を1度でも拾ったあとに使える。それまでは、選べない（選んだものを覚えていても、使われない）
 import { $, leftUnlocked } from './map.js';
 import { G } from './state.js';
 import { sfx } from './sound.js';
@@ -31,10 +31,10 @@ function setChoice(id) { if (!open()) { renderCarry(id); return; } if (!valid(id
 function renderCarry(peek) {   // peek：しめているときに、押された持ち込みの説明だけ見せる
   const el = $('carry'); if (!el) return;
   const o = open(), head = $('carryHead');
-  if (head) head.textContent = o ? '持ち込み（1つ選べる）' : '🔒 持ち込み（旧出入口の鍵を拾うと、使える）';
+  if (head) head.textContent = o ? '持ち込み（1つ選べる）' : '🔒 持ち込み（西出入口の鍵を拾うと、使える）';
   el.innerHTML = CARRY.map(c => `<span class="cc${o && c.id === choice ? ' on' : ''}${o ? '' : ' lock'}" data-id="${c.id}"><i>${c.icon}</i>${c.name}</span>`).join('');
   const shown = o ? CARRY.find(c => c.id === choice) : CARRY.find(c => c.id === peek);
-  $('carryInfo').textContent = o ? shown.info : shown ? `🔒 ${shown.info}` : '旧出入口（左の出入口）の鍵を見つけて拾うと、使えるようになる。';
+  $('carryInfo').textContent = o ? shown.info : shown ? `🔒 ${shown.info}` : '西出入口の鍵を見つけて拾うと、使えるようになる。';
 }
 // タップ（pointerup）で選ぶ。押した瞬間にしないのは、開始画面をスクロールする指で選んでしまわないため
 $('carry').addEventListener('pointerup', e => { const s = e.target.closest('.cc'); if (!s) return; e.stopPropagation(); setChoice(s.dataset.id); sfx('click'); });
