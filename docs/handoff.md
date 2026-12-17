@@ -30,7 +30,7 @@
 
 ## 3. リポジトリの構成
 - `index.html`：画面（HUD、開始画面、メモ、体力など）
-- `js/`：ゲーム本体。機能ごとにファイルを分けてある（ブランチ `claude/split-main-js`。マージ前）
+- `js/`：ゲーム本体。機能ごとにファイルを分けてある（マージ前。ブランチを重ねている：`claude/split-main-js` → `claude/freezer-and-bread` → `claude/memo-blink`）
   - `main.js`：入口。読み込む順番（＝店を組み立てる順番）と、毎コマの処理、`window.__dbg`
   - `map.js`：決まった数値、地図の読み込み、出入口（`EXITS`）、棚の箱（`SB`）、視線の高さ、立ち位置、当たり判定
   - `state.js`：遊んでいる間に変わる値（`G.state`、`G.hp`、`G.list`、`G.paid`、`G.exitName` など）、プレイヤー `p`、怪異の位置 `mon`
