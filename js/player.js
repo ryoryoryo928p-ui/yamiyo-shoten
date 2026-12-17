@@ -11,9 +11,14 @@ import { placeByun } from './byun.js';
 import { placeNeji } from './neji.js';
 import { placeGuru } from './guru.js';
 import { placeDoro } from './doro.js';
+import { placeNico } from './nico.js';
+import { placeHiso } from './hiso.js';
+import { placeOkai } from './okai.js';
+import { placePito } from './pito.js';
 // 1回の挑戦で出る怪異（案）：店内は のっぺり＋（びゅんびゅんさま／ネジネジくん／ぐるぐるさん から1種類）。
 // バックヤードは カサカサさん＋どろどろさん。ゆかは条件つき、ヒタヒタさんは演出なので数えない
-const EXTRA = ['byun', 'neji', 'guru'];
+const EXTRA = ['byun', 'neji', 'guru', 'hiso', 'okai', 'nico'];   // 店内：のっぺり＋このうち1種類
+const EXTRA_BACK = ['doro', 'pito'];                              // バックヤード：カサカサさん＋このうち1種類
 import { canvas } from './scene.js';
 import { setExitSigns, setSeal } from './doors.js';
 import { G, p, START_FREEZE } from './state.js';
@@ -40,7 +45,7 @@ let locked = false;
 document.addEventListener('pointerlockchange', () => { locked = document.pointerLockElement === canvas; });
 addEventListener('mousemove', e => { if (locked) look(e.movementX, e.movementY, 0.0024); else if (e.buttons === 1 && !touch) look(e.movementX, e.movementY, 0.0035); });
 // 開始画面で選んだ出入口から入る。出口は毎回ランダム（右・搬入口、解放済みなら左も）。入った扉が出口になることもある
-// opt：続きから遊ぶとき、出口と追加の怪異を前と同じにする（{ exit, extra }）
+// opt：続きから遊ぶとき、出口と追加の怪異を前と同じにする（{ exit, extra, extraBack }）
 function begin(name, opt = {}) {
   if (name === 'left' && !leftUnlocked()) return;
   if (!opt.exit) clearRun();                     // 新しく始めたら、途中のセーブは消す
@@ -53,7 +58,10 @@ function begin(name, opt = {}) {
   relockAll(); G.keys.clear();                 // 鍵と扉は毎回はじめから（旧出入口の鍵の記録だけは残る）
   setMonster(!G.tourMode); spawnMonster(); newList(); placeKeys(); resetItems(); placeKasa(); resetYuka(); resetHita();
   G.extra = opt.extra || G.forceExtra || EXTRA[Math.floor(Math.random() * EXTRA.length)];
-  placeByun(G.extra === 'byun'); placeNeji(G.extra === 'neji'); placeGuru(G.extra === 'guru'); placeDoro(true);
+  G.extraBack = opt.extraBack || G.forceBack || EXTRA_BACK[Math.floor(Math.random() * EXTRA_BACK.length)];
+  placeByun(G.extra === 'byun'); placeNeji(G.extra === 'neji'); placeGuru(G.extra === 'guru');
+  placeHiso(G.extra === 'hiso'); placeOkai(G.extra === 'okai'); placeNico(G.extra === 'nico');
+  placeDoro(G.extraBack === 'doro'); placePito(G.extraBack === 'pito');
   G.state = 'play'; G.startTime = performance.now(); G.freezeT = START_FREEZE;
   $('start').style.display = 'none'; $('over').style.display = 'none'; $('win').style.display = 'none';
   $('memo').style.display = 'block'; document.body.classList.remove('title');
@@ -68,6 +76,8 @@ $('goR').addEventListener('click', e => { e.stopPropagation(); begin('right'); }
 $('goL').addEventListener('click', e => { e.stopPropagation(); begin('left'); });
 canvas.addEventListener('click', () => { if (!touch && $('start').style.display === 'none' && !locked) { try { canvas.requestPointerLock(); } catch (e) {} } });
 $('fl').addEventListener('pointerdown', e => { e.stopPropagation(); toggleFlash(); });
+// 忍び足（スマホ）：押すたびに入／切
+$('sn').addEventListener('pointerdown', e => { e.stopPropagation(); G.sneak = !G.sneak; $('sn').classList.toggle('on', G.sneak); });
 $('mon').addEventListener('pointerdown', e => { e.stopPropagation(); setMonster(!G.monsterOn); });
 $('tour').addEventListener('click', e => { e.stopPropagation(); G.tourMode = !G.tourMode; setMonster(!G.tourMode); $('tour').classList.toggle('on', G.tourMode); $('tour').textContent = '見学モード（怪異なし）：' + (G.tourMode ? 'ON' : 'OFF'); });
 $('how').textContent = touch ? '左をなぞって移動、右をなぞって見回し、右上の🔦で懐中電灯' : 'WASD / 矢印キーで移動、マウスで見回し（ドラッグでも可）、Shiftで走る、Fで懐中電灯、Escでカーソル解除';

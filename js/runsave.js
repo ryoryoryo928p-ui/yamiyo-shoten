@@ -17,7 +17,7 @@ function loadRun() { try { const s = JSON.parse(localStorage.getItem(KEY) || 'nu
 function clearRun() { try { localStorage.removeItem(KEY); } catch (e) {} }
 function collect() {
   return {
-    v: 1, at: Date.now(), start: G.startName, exit: G.exitName, extra: G.extra,
+    v: 1, at: Date.now(), start: G.startName, exit: G.exitName, extra: G.extra, extraBack: G.extraBack,
     elapsed: (performance.now() - G.startTime) / 1000,
     p: [p.x, p.z, p.yaw], hp: G.hp, paid: G.paid,
     list: G.list.map(i => ({ k: i.k, name: i.name, got: i.got, cell: i.cell })),
@@ -30,7 +30,7 @@ function collect() {
 function saveRun() { if (G.state !== 'play' && G.state !== 'carried') return; try { localStorage.setItem(KEY, JSON.stringify(collect())); } catch (e) {} }
 function resume() {
   const s = loadRun(); if (!s) return;
-  begin(s.start, { exit: s.exit, extra: s.extra });
+  begin(s.start, { exit: s.exit, extra: s.extra, extraBack: s.extraBack });
   p.x = s.p[0]; p.z = s.p[1]; p.yaw = s.p[2];
   G.startTime = performance.now() - s.elapsed * 1000;
   G.hp = s.hp; renderHp();
