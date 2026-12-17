@@ -11,7 +11,11 @@ html,body{margin:0;height:100%;background:#000;color:#e6e8ee;font-family:system-
 #hud{position:fixed;left:8px;top:8px;pointer-events:none}
 #mini{display:block;border:1px solid #fff3;background:#000a;image-rendering:pixelated}
 #pos{font-size:11px;color:#aab;margin-top:2px}
-#hint{position:fixed;right:10px;bottom:8px;font-size:11px;color:#8b92a3;text-align:right;pointer-events:none}
+#hint{position:fixed;right:10px;bottom:8px;font-size:12px;color:#c3c9d6;text-shadow:0 1px 3px #000;text-align:right;pointer-events:none}
+body.touch #hint{display:none}
+/* 開始画面では、遊んでいる間の表示（ミニマップ・体力・座標・ボタン）を出さない */
+body.title #hud,body.title #hint,body.title #fl,body.title #mon,body.title #act,body.title #prompt{display:none!important}
+#how{color:#d4d9e3!important}
 #start{position:fixed;inset:0;background:#000c;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;padding:20px}
 #start h1{font-size:44px;letter-spacing:.3em;margin:0;text-indent:.3em;font-weight:600}
 #start p{margin:0;color:#aab;font-size:14px;line-height:1.8}
@@ -21,8 +25,9 @@ html,body{margin:0;height:100%;background:#000;color:#e6e8ee;font-family:system-
 #doors .lock{opacity:.4;cursor:default;background:none}
 #doors small{display:block;font-size:11px;color:#aab;margin-top:2px}
 #tour.on{color:#ffd76a!important;border-color:#ffd76a88!important}
-.zone{position:fixed;top:0;bottom:0;width:50%;touch-action:none;display:none}
-#zl{left:0}#zr{right:0}
+.zone{position:fixed;top:0;bottom:0;touch-action:none;display:none}
+/* 左40%で移動、右60%で見回し（真ん中から始めた指を、見回しとして扱う） */
+#zl{left:0;width:40%}#zr{right:0;width:60%}
 body.touch .zone{display:block}
 #stick{position:fixed;width:90px;height:90px;border:2px solid #fff4;border-radius:50%;margin:-45px 0 0 -45px;pointer-events:none;display:none}
 #knob{position:absolute;left:30px;top:30px;width:30px;height:30px;border-radius:50%;background:#fff6}
@@ -38,24 +43,43 @@ body.touch #memo{top:66px}
 #memo .done{color:#8a806a;text-decoration:line-through}
 #memo .sub{font-size:11px;color:#7a705a}
 #memo .step{margin-top:4px;border-top:1px dashed #8a806a;padding-top:3px}
+#memo .tg{display:none;float:right;font-size:11px;color:#7a705a}
+/* スマホ：メモはタップでたためる（たたむと見出しと残りの数だけ） */
+body.touch #memo{pointer-events:auto}
+body.touch #memo .tg{display:inline}
+#memo.fold .item,#memo.fold .step,#memo.fold .rest{display:none}
+#memo.fold h3{border-bottom:none;margin:0;padding:0}
+/* 縦画面：ミニマップとメモを小さく */
+@media (max-aspect-ratio:1/1){#mini{width:116px;height:auto}#memo{width:158px;font-size:12px}}
 #prompt{position:fixed;left:50%;bottom:16%;transform:translateX(-50%);background:#000b;border:1px solid #fff4;border-radius:6px;padding:6px 14px;font-size:15px;display:none;pointer-events:none;z-index:4;white-space:nowrap}
 #act{position:fixed;right:22px;bottom:90px;width:78px;height:78px;border-radius:50%;border:2px solid #fff8;background:#f0b42999;color:#fff;font-size:16px;font-weight:700;display:none;align-items:center;justify-content:center;z-index:6}
-#toast{position:fixed;left:50%;top:22%;transform:translateX(-50%);font-size:18px;color:#ffe9a8;text-shadow:0 2px 6px #000;opacity:0;transition:opacity .3s;pointer-events:none;z-index:4}
+#toast{position:fixed;left:50%;bottom:27%;transform:translateX(-50%);font-size:18px;color:#ffe9a8;text-shadow:0 2px 6px #000;opacity:0;transition:opacity .3s;pointer-events:none;z-index:4}
 #win{position:fixed;inset:0;background:#031a10e6;display:none;flex-direction:column;align-items:center;justify-content:center;gap:8px;cursor:pointer;z-index:9;text-align:center}
 #win h2{font-size:42px;letter-spacing:.3em;text-indent:.3em;margin:0;color:#7dffb0}
 #win p{margin:0;color:#bcd}
+#inv{display:flex;gap:5px;margin-top:5px;pointer-events:auto}
+#inv .slot{position:relative;width:34px;height:34px;border:1px solid #fff6;border-radius:5px;background:#0009;display:flex;align-items:center;justify-content:center;font-size:18px;color:#fff}
+#inv .slot.heal{color:#5fe08a;font-weight:700;font-size:22px}
+#inv .slot.empty{border-style:dashed;border-color:#fff6}
+#inv .n{position:absolute;left:2px;top:0;font-size:9px;color:#fff8}
+body.touch #inv .n{display:none}
+#bat{width:112px;height:7px;margin-top:5px;border:1px solid #fff6;border-radius:3px;background:#0009;overflow:hidden}
+#bat i{display:block;height:100%;width:100%;background:#f3d36b}
+#bat.low i{background:#e0533f}
+#sub{position:fixed;left:50%;bottom:7%;transform:translateX(-50%);max-width:86vw;font-size:16px;color:#fff;background:#000a;padding:5px 12px;border-radius:4px;opacity:0;transition:opacity .4s;pointer-events:none;z-index:4;text-align:center}
+#sub b{color:#ffb3c4;margin-right:.3em;font-weight:600}
 #hp{font-size:18px;color:#ff5a6a;margin-top:2px;letter-spacing:2px;text-shadow:0 1px 3px #000}
 #hurt{position:fixed;inset:0;background:radial-gradient(ellipse at center,#0000 40%,#c00a 100%);opacity:0;pointer-events:none;transition:opacity .5s;z-index:3}
 </style>
 </head>
-<body>
+<body class="title">
 <canvas id="view"></canvas>
-<div id="hud"><canvas id="mini"></canvas><div id="hp"></div><div id="pos"></div></div><div id="hurt"></div>
-<div id="hint">WASD 移動 / マウス 見回し / Shift 走る / E 取る・会計 / F 懐中電灯 / M 怪異の ON/OFF</div>
+<div id="hud"><canvas id="mini"></canvas><div id="hp"></div><div id="inv"></div><div id="bat"><i></i></div><div id="pos"></div></div><div id="hurt"></div>
+<div id="hint">WASD 移動 / マウス 見回し / Shift 走る / E 取る・会計 / F 懐中電灯 / 1〜3 持ち物を使う / M 怪異の ON/OFF</div>
 <div class="zone" id="zl"></div><div class="zone" id="zr"></div>
 <div id="stick"><div id="knob"></div></div>
 <div id="fl">🔦</div><div id="mon">👻 ON</div>
-<div id="memo"></div><div id="prompt"></div><div id="act">取る</div><div id="toast"></div>
+<div id="memo"></div><div id="prompt"></div><div id="act">取る</div><div id="toast"></div><div id="sub"></div>
 <div id="win"><h2>脱出成功</h2><p id="wintime"></p><p>クリック（タップ）で開始画面へ</p></div>
 <div id="over"><h2>捕まった</h2><p>クリック（タップ）で開始画面へ（買い物メモも新しくなる）</p></div>
 <div id="start"><h1>闇夜商店</h1><p>深夜のスーパーに、ひとり。<br>「それ」は、見つめている間だけ動かない。<br>メモの物をカゴに入れて、動くセルフレジで会計して、<br>緑の誘導灯が点いた出口から出よう。出口は毎回ちがう。<br>※試作版</p><p style="margin-top:8px">どこから入る？</p><div id="doors"><b id="goR">読み込み中…</b><b id="goL"></b></div><b id="tour" style="font-size:13px;padding:7px 16px;margin-top:0;color:#9aa">見学モード（怪異なし）：OFF</b><p id="how"></p></div>

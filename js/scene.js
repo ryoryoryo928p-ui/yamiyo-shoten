@@ -12,6 +12,7 @@ scene.fog = new THREE.FogExp2(0x050508, 0.065);
 const camera = new THREE.PerspectiveCamera(72, 1, 0.05, 80);
 camera.rotation.order = 'YXZ';
 scene.add(camera);
-scene.add(new THREE.AmbientLight(0x6670a0, 0.35));
+const ambient = new THREE.AmbientLight(0x6670a0, 0.35);   // バックヤードでは暗くする（main.js）
+scene.add(ambient);
 
-export { canvas, renderer, scene, camera };
+export { canvas, renderer, scene, camera, ambient };

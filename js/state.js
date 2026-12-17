@@ -1,14 +1,16 @@
 // 遊んでいる間に変わる値（いくつかのファイルから読み書きするので、ここにまとめる）
 import { findSpot } from './map.js';
 
-const HP_MAX = 3, SAFE_SEC = 3;
+const HP_MAX = 3, SAFE_SEC = 5, START_FREEZE = 5;   // SAFE_SEC：捕まったあと捕まらない秒。START_FREEZE：入ってから怪異が動かない秒
 // state：wait → play → caught / win。hp と safeT（捕まらない残り時間、ゲーム内の秒）、list（買い物メモ）、paid（会計済み）
 export const G = {
   state: 'wait', flashOn: true, running: false, monsterOn: true,
   startName: 'right', exitName: 'right', tourMode: false,
-  hp: HP_MAX, safeT: 0, list: [], paid: false, startTime: 0,
+  hp: HP_MAX, safeT: 0, freezeT: 0, list: [], paid: false, startTime: 0,
+  keys: new Set(),        // その回に持っている鍵（counter / backyard / office / old）
+  inv: [], battery: 90,   // 持ち物（'battery' / 'heal'、3枠）と、いま入っている電池の残り秒
 };
 const p = Object.assign(findSpot(), { pitch: 0, bob: 0 });
-const mon = { x: 0, z: 0, watched: false, speed: 2.4 };
+const mon = { region: 1, x: 0, z: 0, watched: false, speed: 2.4 };   // region：いる領域（1＝店内、2＝バックヤード）
 
-export { HP_MAX, SAFE_SEC, p, mon };
+export { HP_MAX, SAFE_SEC, START_FREEZE, p, mon };

@@ -6,13 +6,13 @@
 "markKinds": {"light": "照明(点灯)", "flicker": "照明(ちらつき)", "dark": "照明(消灯)", "start": "スタート", "monster": "怪異の出現", "item": "アイテム置き場", "odd": "おかしなもの", "block": "封鎖（ゲーム・最初から閉鎖）"},
 "tiles": [
  "##############################################NN##XXX#####",
- "#BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB#333#",
- "#BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB#333#",
- "###P#############BB########B#######P#####P##BBBBBBBBB#333#",
- "#BBB#BBBBBBBBBBBPBBPBBBBBBPBPCCCCC#CC#CCCC##BBBBBBBBBP333#",
- "#BBB#############KK########K################BBBBBBBBB#333#",
- "#BBB#eeeejjjjjjjj__jjjjjjjj_dddddddgggggggg#BBBBBBBBB#333#",
- "#BBB#e____________________________________g#BBBBBBBBB#333#",
+ "#BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB#BBB#",
+ "#BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB#BBB#",
+ "###P#############BB########B#######P#####P##BBBBBBBBB#BBB#",
+ "#BBB#BBBBBBBBBBBPBBPBBBBBBPBPCCCCC#CC#CCCC##BBBBBBBBBPBBS#",
+ "#BBB#############KK########K################BBBBBBBBB#BBB#",
+ "#BBB#eeeejjjjjjjj__jjjjjjjj_dddddddgggggggg#BBBBBBBBB#BBB#",
+ "#BBB#e____________________________________g#BBBBBBBBB#BBB#",
  "#BBB#e_________________jj___ddd__dd_______g####LL#########",
  "#BBB#e__eehhh__hNNNNN________________ggg__g#..............",
  "#BBB#e_________hn__nf_fa_aa_mm_bb_ll______g#..............",
@@ -32,9 +32,9 @@
  "#TTP_#__qq________________________________c#..............",
  "#TT#_#______________________SS____________c#..............",
  "####_#__________ooooo__R4___rr_________cccc#..............",
- "#TT#_###__###___N111N__SS___SS__3333#__#####..............",
- "#TTP________#___N111N___________N333#_____##..............",
+ "#TT#_###__###___N111N__SS___SS__SSSS#__#####..............",
+ "#TTP________#___N111N___________P___#_____##..............",
  "########DD###########################DD#####.............."
 ],
-"marks": [{"x": 32, "y": 28, "kind": "block"}, {"x": 9, "y": 29, "kind": "block"}, {"x": 8, "y": 29, "kind": "block"}, {"x": 3, "y": 24, "kind": "block"}, {"x": 5, "y": 2, "kind": "light"}, {"x": 13, "y": 2, "kind": "light"}, {"x": 21, "y": 2, "kind": "light"}, {"x": 27, "y": 2, "kind": "light"}, {"x": 33, "y": 2, "kind": "light"}, {"x": 39, "y": 2, "kind": "light"}, {"x": 47, "y": 2, "kind": "light"}, {"x": 47, "y": 4, "kind": "light"}, {"x": 50, "y": 4, "kind": "light"}, {"x": 2, "y": 5, "kind": "light"}, {"x": 23, "y": 7, "kind": "light"}, {"x": 32, "y": 7, "kind": "light"}, {"x": 47, "y": 7, "kind": "light"}, {"x": 50, "y": 7, "kind": "light"}, {"x": 7, "y": 8, "kind": "light"}, {"x": 13, "y": 8, "kind": "light"}, {"x": 19, "y": 8, "kind": "light"}, {"x": 37, "y": 8, "kind": "light"}, {"x": 2, "y": 9, "kind": "light"}, {"x": 18, "y": 12, "kind": "light"}, {"x": 2, "y": 13, "kind": "light"}, {"x": 7, "y": 13, "kind": "light"}, {"x": 13, "y": 13, "kind": "light"}, {"x": 24, "y": 13, "kind": "light"}, {"x": 33, "y": 13, "kind": "light"}, {"x": 37, "y": 13, "kind": "light"}, {"x": 2, "y": 17, "kind": "light"}, {"x": 18, "y": 17, "kind": "light"}, {"x": 36, "y": 17, "kind": "light"}, {"x": 7, "y": 18, "kind": "light"}, {"x": 13, "y": 18, "kind": "light"}, {"x": 24, "y": 18, "kind": "light"}, {"x": 33, "y": 18, "kind": "light"}, {"x": 36, "y": 22, "kind": "light"}, {"x": 7, "y": 23, "kind": "light"}, {"x": 13, "y": 23, "kind": "light"}, {"x": 19, "y": 23, "kind": "light"}, {"x": 24, "y": 23, "kind": "light"}, {"x": 28, "y": 23, "kind": "light"}, {"x": 33, "y": 23, "kind": "light"}, {"x": 1, "y": 24, "kind": "light"}, {"x": 21, "y": 26, "kind": "light"}, {"x": 31, "y": 26, "kind": "light"}, {"x": 1, "y": 28, "kind": "light"}, {"x": 7, "y": 28, "kind": "light"}, {"x": 13, "y": 28, "kind": "light"}, {"x": 24, "y": 28, "kind": "light"}, {"x": 28, "y": 28, "kind": "light"}, {"x": 37, "y": 28, "kind": "light"}]
+"marks": [{"x": 9, "y": 29, "kind": "block"}, {"x": 8, "y": 29, "kind": "block"}, {"x": 3, "y": 24, "kind": "block"}, {"x": 5, "y": 2, "kind": "light"}, {"x": 13, "y": 2, "kind": "light"}, {"x": 21, "y": 2, "kind": "light"}, {"x": 27, "y": 2, "kind": "light"}, {"x": 33, "y": 2, "kind": "light"}, {"x": 39, "y": 2, "kind": "light"}, {"x": 47, "y": 2, "kind": "light"}, {"x": 47, "y": 4, "kind": "light"}, {"x": 50, "y": 4, "kind": "light"}, {"x": 2, "y": 5, "kind": "light"}, {"x": 23, "y": 7, "kind": "light"}, {"x": 32, "y": 7, "kind": "light"}, {"x": 47, "y": 7, "kind": "light"}, {"x": 50, "y": 7, "kind": "light"}, {"x": 7, "y": 8, "kind": "light"}, {"x": 13, "y": 8, "kind": "light"}, {"x": 19, "y": 8, "kind": "light"}, {"x": 37, "y": 8, "kind": "light"}, {"x": 2, "y": 9, "kind": "light"}, {"x": 18, "y": 12, "kind": "light"}, {"x": 2, "y": 13, "kind": "light"}, {"x": 7, "y": 13, "kind": "light"}, {"x": 13, "y": 13, "kind": "light"}, {"x": 24, "y": 13, "kind": "light"}, {"x": 33, "y": 13, "kind": "light"}, {"x": 37, "y": 13, "kind": "light"}, {"x": 2, "y": 17, "kind": "light"}, {"x": 18, "y": 17, "kind": "light"}, {"x": 36, "y": 17, "kind": "light"}, {"x": 7, "y": 18, "kind": "light"}, {"x": 13, "y": 18, "kind": "light"}, {"x": 24, "y": 18, "kind": "light"}, {"x": 33, "y": 18, "kind": "light"}, {"x": 36, "y": 22, "kind": "light"}, {"x": 7, "y": 23, "kind": "light"}, {"x": 13, "y": 23, "kind": "light"}, {"x": 19, "y": 23, "kind": "light"}, {"x": 24, "y": 23, "kind": "light"}, {"x": 28, "y": 23, "kind": "light"}, {"x": 33, "y": 23, "kind": "light"}, {"x": 1, "y": 24, "kind": "light"}, {"x": 21, "y": 26, "kind": "light"}, {"x": 31, "y": 26, "kind": "light"}, {"x": 1, "y": 28, "kind": "light"}, {"x": 7, "y": 28, "kind": "light"}, {"x": 13, "y": 28, "kind": "light"}, {"x": 24, "y": 28, "kind": "light"}, {"x": 28, "y": 28, "kind": "light"}, {"x": 37, "y": 28, "kind": "light"}]
 }

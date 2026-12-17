@@ -1,0 +1,97 @@
+// 鍵（段階2）：棚の「サービスカウンターの鍵」→ サービスカウンターの中の「バックヤードの鍵」→ バックヤードのどこかの「事務所の鍵」
+// → 事務所の机の引き出しの「旧出入口の鍵」（これだけ次の回へ持ち越し。拾った瞬間に記録）。
+// 鍵はキラリと光って見える。持ち物の枠は取らない。置き場所は毎回ランダム（旧出入口の鍵は事務所の机）
+import * as THREE from '../vendor/three.module.js';
+import { W, D, tileAt, SB, LOCKS, lockedCells, unlock, saveLeftUnlocked, isSolid } from './map.js';
+import { scene } from './scene.js';
+import { sparkTex } from './spark.js';
+import { G, p } from './state.js';
+import { catCells, toast, renderMemo } from './shop.js';
+import { resetPath } from './monster.js';
+
+const KEY_INFO = {
+  counter: { name: 'サービスカウンターの鍵', opens: 'counter' },
+  backyard: { name: 'バックヤードの鍵', opens: 'backyard' },
+  office: { name: '事務所の鍵', opens: 'office' },
+  old: { name: '旧出入口の鍵' },
+};
+const PICK_DIST = 1.05, DOOR_DIST = 1.3;
+const OFFICE = { x0: 54, x1: 56, y0: 1, y1: 7 };          // 事務所の部屋（事務所の鍵は、ここ以外のバックヤードに置く）
+
+// ---------- 見た目：金色の鍵と、キラリと光る星 ----------
+const gold = new THREE.MeshLambertMaterial({ color: 0xe8c04a, emissive: 0x3a2a00 });
+const keys = {};   // id → { group, spark, pos:[x, y, z], phase }
+for (const id of Object.keys(KEY_INFO)) {
+  const g = new THREE.Group(); g.visible = false; scene.add(g);
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.035, 0.012, 6, 10), gold); ring.position.x = -0.05; g.add(ring);
+  const shaft = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.014, 0.014), gold); shaft.position.x = 0.03; g.add(shaft);
+  const bit = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.03, 0.014), gold); bit.position.set(0.065, -0.018, 0); g.add(bit);
+  const spark = new THREE.Sprite(new THREE.SpriteMaterial({ map: sparkTex, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, fog: false }));
+  spark.scale.set(0.35, 0.35, 1); g.add(spark);
+  keys[id] = { group: g, spark, pos: null, phase: Math.random() * 6 };
+}
+const pick = a => a[Math.floor(Math.random() * a.length)];
+const put = (id, x, y, z, rotY = 0) => { const k = keys[id]; k.pos = [x, y, z]; k.group.position.set(x, y, z); k.group.rotation.set(y < 0.3 ? Math.PI / 2 : 0, rotY, 0); k.group.visible = true; };
+
+// 遊び始めるたびに置きなおす
+function placeKeys() {
+  for (const k of Object.values(keys)) { k.pos = null; k.group.visible = false; }
+  // サービスカウンターの鍵：行ける売り場の棚のどこか（メモの商品のマスはさける）。棚の通路側のふちに置く
+  // メモの商品のマスから2マス以内はさける（「取る」と重ならないように）
+  const shelves = Object.values(catCells).flat().filter(([x, y]) => G.list.every(i => Math.abs(i.cell[0] - x) + Math.abs(i.cell[1] - y) > 2));
+  const sc = pick(shelves);
+  if (sc) {
+    const [x, y] = sc, b = SB[x + ',' + y] || { cx: x + .5, cz: y + .5, sx: 1, sz: 1 };
+    const [dx, dy] = [[0, 1], [0, -1], [1, 0], [-1, 0]].find(([dx, dy]) => !isSolid(x + dx, y + dy)) || [0, 1];
+    put('counter', b.cx + dx * (b.sx / 2 + 0.03), 1.0, b.cz + dy * (b.sz / 2 + 0.03), dx ? Math.PI / 2 : 0);
+  }
+  // バックヤードの鍵：サービスカウンターの中。カウンター（入口の扉と同じ並びのレジ台）の内側のふち
+  const [cx0, cy0] = LOCKS.counter.cells[0] || [32, 28];
+  const desks = []; for (let x = cx0 - 1; x <= cx0 + 4; x++) if (tileAt(x, cy0 - 1) === 'S') desks.push(x);
+  if (desks.length) put('backyard', pick(desks) + .5, 0.95, cy0 - 0.04);
+  // 事務所の鍵：事務所以外のバックヤードの床のどこか（壁ぎわ）
+  const by = [];
+  for (let y = 0; y < D; y++) for (let x = 0; x < W; x++) {
+    if (tileAt(x, y) !== 'B' || isSolid(x, y)) continue;
+    if (x >= OFFICE.x0 && x <= OFFICE.x1 && y >= OFFICE.y0 && y <= OFFICE.y1) continue;
+    if ([[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => tileAt(x + dx, y + dy) === '#')) by.push([x, y]);
+  }
+  const oc = pick(by); if (oc) put('office', oc[0] + .5 + (Math.random() - .5) * 0.4, 0.03, oc[1] + .5 + (Math.random() - .5) * 0.4, Math.random() * 6);
+  // 旧出入口の鍵：事務所の机（引き出し）
+  for (let y = OFFICE.y0; y <= OFFICE.y1; y++) for (let x = OFFICE.x0; x <= OFFICE.x1; x++) if (tileAt(x, y) === 'S' && !keys.old.pos) put('old', x + .5, 0.95, y + .5);
+}
+function updateKeys() {
+  const t = performance.now() / 1000;
+  for (const [id, k] of Object.entries(keys)) {
+    k.group.visible = !!k.pos && !G.keys.has(id) && G.state !== 'wait';
+    if (!k.group.visible) continue;
+    const s = Math.pow(Math.max(0, Math.sin(t * 2.2 + k.phase)), 12);   // ときどき強くキラリ
+    k.spark.material.opacity = 0.25 + 0.75 * s; const sz = 0.22 + 0.3 * s; k.spark.scale.set(sz, sz, 1);
+  }
+}
+// いま近くでできること（鍵を拾う、扉の鍵を開ける）。なければ null
+function keyAction() {
+  if (G.state !== 'play') return null;
+  for (const [id, k] of Object.entries(keys)) {
+    if (!k.pos || G.keys.has(id)) continue;
+    if (Math.hypot(p.x - k.pos[0], p.z - k.pos[2]) < PICK_DIST) return { type: 'key', id, label: id === 'old' ? '机の引き出しを開ける' : `${KEY_INFO[id].name}を拾う` };
+  }
+  for (const [name, l] of Object.entries(LOCKS)) {
+    if (!l.cells.some(([x, y]) => lockedCells.has(x + ',' + y))) continue;
+    if (!l.cells.some(([x, y]) => Math.hypot(p.x - x - .5, p.z - y - .5) < DOOR_DIST)) continue;
+    const has = Object.entries(KEY_INFO).some(([id, ki]) => ki.opens === name && G.keys.has(id));
+    return has ? { type: 'unlock', lock: name, label: `${l.name}の扉の鍵を開ける` } : { type: 'none', label: `${l.name}の扉：鍵がかかっている` };
+  }
+  return null;
+}
+function doKeyAction(a) {
+  if (a.type === 'key') {
+    G.keys.add(a.id);
+    if (a.id === 'old') { saveLeftUnlocked(); toast('引き出しに、旧出入口の鍵があった。次から左の出入口を選べる'); }
+    else toast(`${KEY_INFO[a.id].name}を手に入れた`);
+    renderMemo();
+  } else if (a.type === 'unlock') { unlock(a.lock); resetPath(); toast(`${LOCKS[a.lock].name}の扉を開けた`); }
+}
+const keyNames = () => [...G.keys].map(id => KEY_INFO[id].name);
+
+export { KEY_INFO, placeKeys, updateKeys, keyAction, doKeyAction, keyNames, keys };

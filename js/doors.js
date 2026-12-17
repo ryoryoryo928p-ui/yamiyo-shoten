@@ -1,6 +1,6 @@
 // ドア：スイングドア、トイレの引き戸、出入口（自動ドアとシャッター）と誘導灯
 import * as THREE from '../vendor/three.module.js';
-import { SOLID, tileAt, EXITS, openCells } from './map.js';
+import { SOLID, tileAt, EXITS, openCells, lockedCells } from './map.js';
 import { scene } from './scene.js';
 import { unit, stripe, swingCells, slideCells } from './store.js';
 import { G, p, mon } from './state.js';
@@ -41,7 +41,8 @@ if (swingCells.length) {
       if (locked && side === -1) box(hinge, Math.min(0.3, lw * 0.6), 0.15, 0.06, signMat, cx, 1.12, 0); // 立入禁止の札
       return { hinge, side };
     });
-    swingDoors.push({ cx: g.position.x, cz: g.position.z, alongZ, half, locked, leaves, a: 0, dir: 1 });
+    const cells = Array.from({ length: n }, (_, i) => (x + wx * i) + ',' + (y + wy * i));   // この戸がふさぐマス（鍵がかかっているか見る）
+    swingDoors.push({ cx: g.position.x, cz: g.position.z, alongZ, half, locked, leaves, a: 0, dir: 1, cells });
   }
 }
 // ---------- 引き戸（トイレ）：近づくと壁の中へすべって開く。封鎖されたものは閉じたまま ----------
@@ -87,7 +88,8 @@ function updateDoors(dt) {
     if (d.locked) continue;
     const who = [[p.x, p.z]]; if (G.monsterOn) who.push([mon.x, mon.z]);
     let target = 0;
-    for (const [wx, wz] of who) {
+    const shut = d.cells.some(k => lockedCells.has(k));           // 鍵がかかっている間は開かない（開いていたら閉じる）
+    for (const [wx, wz] of shut ? [] : who) {
       const lz = d.alongZ ? wz - d.cz : wx - d.cx, lx = d.alongZ ? wx - d.cx : d.cz - wz;
       if (Math.abs(lz) < 1.3 && Math.abs(lx) < d.half + 0.2) { if (d.a < 0.05) d.dir = lz > 0 ? 1 : -1; target = 1.35; }
     }

@@ -5,6 +5,8 @@ import { G, HP_MAX, SAFE_SEC, p } from './state.js';
 import { touch } from './player.js';
 import { spawnMonster, caught, retry } from './monster.js';
 import { placeTargets } from './target.js';
+import { itemAction, doItemAction } from './items.js';
+import { keyAction, doKeyAction, keyNames } from './keys.js';
 
 // ---------- 本筋：買い物メモ → 棚から取る → 動くセルフレジで会計 → 出入口から脱出 ----------
 const CAT_NAME = { a: 'お菓子', b: '飲料', c: '冷凍食品', d: '精肉', e: 'お惣菜', f: '日用品', g: 'お酒', h: '野菜・果物', i: 'パン', j: '水産', k: '卵', l: '乳製品', m: '調味料', o: '雑誌', q: 'ベーカリー' };
@@ -16,6 +18,13 @@ const LIST_N = 3;
 const MONSTER_KIND = { name: 'のっぺり', onCatch: 'hurt' };
 function renderHp() { $('hp').textContent = '体力 ' + '♥'.repeat(Math.max(0, G.hp)) + '♡'.repeat(HP_MAX - Math.max(0, G.hp)); }
 function hurtFlash() { const el = $('hurt'); el.style.transition = 'none'; el.style.opacity = 1; requestAnimationFrame(() => { el.style.transition = 'opacity .9s'; el.style.opacity = 0; }); }
+// 怪異ごとのダメージ（カサカサさんなど）。少しの間は続けて受けない
+function hurt(n, msg) {
+  if (G.safeT > 0 || G.state !== 'play') return;
+  G.hp -= n; renderHp();
+  if (G.hp <= 0) return caught();
+  toast(`${msg}……体力が減った`); hurtFlash(); G.safeT = SAFE_SEC;
+}
 function onCatch() {
   if (G.safeT > 0) return;
   const how = MONSTER_KIND.onCatch;
@@ -53,9 +62,11 @@ function newList() {
 }
 function renderMemo() {
   const all = G.list.every(i => i.got);
-  $('memo').innerHTML = '<h3>買い物メモ</h3>' + G.list.map(i => `<div class="${i.got ? 'done' : ''}">${i.got ? '☑' : '☐'} ${i.name} <span class="sub">（${CAT_NAME[i.k]}）</span></div>`).join('')
+  const n = G.list.filter(i => i.got).length, fold = $('memo').classList.contains('fold');
+  $('memo').innerHTML = `<h3>買い物メモ <span class="sub">${n}/${G.list.length}</span><span class="tg">${fold ? '▼' : '▲'}</span></h3>` + G.list.map(i => `<div class="item ${i.got ? 'done' : ''}">${i.got ? '☑' : '☐'} ${i.name} <span class="sub">（${CAT_NAME[i.k]}）</span></div>`).join('')
     + `<div class="step ${G.paid ? 'done' : ''}">${G.paid ? '☑' : '☐'} 動くセルフレジで会計 <span class="sub">（R1）</span></div>`
-    + `<div class="${G.paid ? '' : 'sub'}">☐ 緑の誘導灯の出口から出る</div>` + (all && !G.paid ? '<div class="sub">全部そろった。レジへ</div>' : '');
+    + `<div class="rest ${G.paid ? '' : 'sub'}">☐ 緑の誘導灯の出口から出る</div>` + (all && !G.paid ? '<div class="rest sub">全部そろった。レジへ</div>' : '')
+    + (G.keys.size ? `<div class="rest sub">🔑 ${keyNames().join('、')}</div>` : '');
 }
 let toastT = 0;
 function toast(t) { const el = $('toast'); el.textContent = t; el.style.opacity = 1; clearTimeout(toastT); toastT = setTimeout(() => el.style.opacity = 0, 1600); }
@@ -69,6 +80,8 @@ function nearAction() {
     const qx = Math.max(b.cx - b.sx / 2, Math.min(p.x, b.cx + b.sx / 2)), qz = Math.max(b.cz - b.sz / 2, Math.min(p.z, b.cz + b.sz / 2));
     if (Math.hypot(p.x - qx, p.z - qz) < 1.05) return { type: 'take', it, label: `${it.name}を取る` };
   }
+  const ka = keyAction(); if (ka) return ka;   // 鍵を拾う、扉の鍵を開ける
+  const ia = itemAction(); if (ia) return ia;  // 電池、救急箱を拾う
   if (regCell && !G.paid && Math.hypot(p.x - regCell[0] - .5, p.z - regCell[1] - .5) < 1.3)
     return G.list.every(i => i.got) ? { type: 'pay', label: '会計する' } : { type: 'none', label: 'まだメモの物がそろっていない' };
   return null;
@@ -76,6 +89,8 @@ function nearAction() {
 function doAction() {
   const a = nearAction(); if (!a) return;
   if (a.type === 'take') { a.it.got = true; toast(`${a.it.name}をカゴに入れた`); renderMemo(); }
+  else if (a.type === 'key' || a.type === 'unlock') doKeyAction(a);
+  else if (a.type === 'item') doItemAction(a);
   else if (a.type === 'pay') { G.paid = true; EXITS[G.exitName].cells.forEach(([x, y]) => openCells.add(x + ',' + y)); toast('ピッ……会計が終わった。緑の誘導灯の出口へ'); renderMemo(); }
 }
 function win() {
@@ -88,11 +103,12 @@ function updateGoal() {
   $('prompt').style.display = a ? 'block' : 'none';
   if (a) $('prompt').textContent = a.type === 'none' ? a.label : (touch ? '' : 'E：') + a.label;
   $('act').style.display = touch && a && a.type !== 'none' ? 'flex' : 'none';
-  if (a && a.type !== 'none') $('act').textContent = a.type === 'pay' ? '会計' : '取る';
+  if (a && a.type !== 'none') $('act').textContent = a.type === 'pay' ? '会計' : a.type === 'unlock' ? '開ける' : a.type === 'item' ? '拾う' : a.type === 'key' ? (a.id === 'old' ? '開ける' : '拾う') : '取る';
   if (G.state === 'play' && G.paid && EXITS[G.exitName].cells.some(([x, y]) => x === Math.floor(p.x) && y === Math.floor(p.z))) win();
 }
 addEventListener('keydown', e => { if (e.code === 'KeyE' || e.code === 'Space') doAction(); });
 $('act').addEventListener('pointerdown', e => { e.stopPropagation(); doAction(); });
+$('memo').addEventListener('pointerdown', e => { e.stopPropagation(); $('memo').classList.toggle('fold'); renderMemo(); });   // スマホ：タップでたたむ／ひらく
 $('win').addEventListener('click', retry);
 
-export { MONSTER_KIND, onCatch, catCells, regCell, newList, renderMemo, toast, nearAction, doAction, win, updateGoal };
+export { MONSTER_KIND, renderHp, hurt, onCatch, catCells, regCell, newList, renderMemo, toast, nearAction, doAction, win, updateGoal };
