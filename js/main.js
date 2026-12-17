@@ -1,4 +1,5 @@
 // 闇夜商店：入口。ファイルを読み込む順番が、店を組み立てる順番になる
+import './noselect.js';
 import { $, EYE, H, lightsOn, regionAt, BACK, EXITS, openCells, SB, blockedAt, leftUnlocked, lockedCells } from './map.js';
 import { G, p, mon } from './state.js';
 import { renderer, scene, camera, ambient } from './scene.js';

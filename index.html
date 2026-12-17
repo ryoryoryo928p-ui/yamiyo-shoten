@@ -13,6 +13,7 @@
 <title>闇夜商店</title>
 <meta name="claude:search" content="深夜のスーパーを一人称で歩くローポリ3Dのホラー試作。見つめている間だけ止まる怪異のドット絵が、追いかけてくる。マウスやスマホの指で見回しながら逃げる、暗い売り場やバックヤードの探索ゲーム。">
 <style>
+*{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;background:#000;color:#e6e8ee;font-family:system-ui,-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
 #view{position:fixed;inset:0;width:100%;height:100%;display:block}
 #hud{position:fixed;left:8px;top:8px;pointer-events:none}
@@ -23,7 +24,7 @@ body.touch #hint{display:none}
 /* 開始画面では、遊んでいる間の表示（ミニマップ・体力・座標・ボタン）を出さない */
 body.title #hud,body.title #hint,body.title #fl,body.title #sn,body.title #mon,body.title #act,body.title #prompt{display:none!important}
 #how{color:#d4d9e3!important}
-#start{position:fixed;inset:0;background:#000c;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;padding:20px}
+#start{touch-action:pan-y;position:fixed;inset:0;background:#000c;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;padding:20px}
 #start h1{font-size:44px;letter-spacing:.3em;margin:0;text-indent:.3em;font-weight:600}
 #start p{margin:0;color:#aab;font-size:14px;line-height:1.8}
 #start b{display:inline-block;margin-top:14px;padding:10px 28px;border:1px solid #fff6;border-radius:6px;font-weight:400;cursor:pointer}
