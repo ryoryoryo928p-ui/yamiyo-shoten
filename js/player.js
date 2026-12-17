@@ -15,12 +15,15 @@ import { placeNico } from './nico.js';
 import { placeHiso } from './hiso.js';
 import { placeOkai } from './okai.js';
 import { placePito } from './pito.js';
+import { placePotsu } from './potsu.js';
+import { placeShan } from './shan.js';
+import { placePeta } from './peta.js';
 import { applyCarry, renderCarry } from './carry.js';
 import { setTonight, rollTonight, tonightNow } from './tonight.js';
 // 1回の挑戦で出る怪異（案）：店内は のっぺり／びゅんびゅんさま／ネジネジくん／ぐるぐるさん／ひそひそさん／おかいけいさん／ニコニコさん から1種類（のっぺりは出やすく、重み3。ほかは重み1）。
 // バックヤードは カサカサさん＋どろどろさん。ゆかは条件つき、ヒタヒタさんは演出なので数えない
-const EXTRA = ['noppe', 'noppe', 'noppe', 'byun', 'neji', 'guru', 'hiso', 'okai', 'nico'];   // 店内：このうち1種類（のっぺりは3枚で出やすい）
-const EXTRA_BACK = ['doro', 'pito'];                              // バックヤード：カサカサさん＋このうち1種類
+const EXTRA = ['noppe', 'noppe', 'noppe', 'byun', 'neji', 'guru', 'hiso', 'okai', 'nico', 'peta'];   // 店内：このうち1種類（のっぺりは3枚で出やすい）
+const EXTRA_BACK = ['doro', 'pito', 'shan'];   // ぴとぴとさんとしゃんしゃんさんは、どちらも怪異を集める役なので、同じ回には出ない                              // バックヤード：カサカサさん＋このうち1種類
 import { canvas } from './scene.js';
 import { setExitSigns, setSeal } from './doors.js';
 import { G, p, START_FREEZE } from './state.js';
@@ -47,7 +50,7 @@ let locked = false;
 document.addEventListener('pointerlockchange', () => { locked = document.pointerLockElement === canvas; });
 addEventListener('mousemove', e => { if (locked) look(e.movementX, e.movementY, 0.0024); else if (e.buttons === 1 && !touch) look(e.movementX, e.movementY, 0.0035); });
 // 開始画面で選んだ出入口から入る。出口は毎回ランダム（右・搬入口、解放済みなら左も）。入った扉が出口になることもある
-// opt：続きから遊ぶとき、出口と追加の怪異と持ち込みと今夜の条件を前と同じにする（{ exit, extra, extraBack, carry, tonight }）
+// opt：続きから遊ぶとき、出口と追加の怪異と持ち込みと今夜の条件を前と同じにする（{ exit, extra, extraBack, carry, tonight, potsu }）
 function begin(name, opt = {}) {
   if (name === 'left' && !leftUnlocked()) return;
   if (!opt.exit) clearRun();                     // 新しく始めたら、途中のセーブは消す
@@ -66,7 +69,10 @@ function begin(name, opt = {}) {
   G.noppe = G.extra === 'noppe'; mMesh.visible = G.monsterOn && G.noppe;   // のっぺりは、毎回出るとはかぎらない
   placeByun(G.extra === 'byun'); placeNeji(G.extra === 'neji'); placeGuru(G.extra === 'guru');
   placeHiso(G.extra === 'hiso'); placeOkai(G.extra === 'okai'); placeNico(G.extra === 'nico');
-  placeDoro(G.extraBack === 'doro'); placePito(G.extraBack === 'pito');
+  placeDoro(G.extraBack === 'doro'); placePito(G.extraBack === 'pito'); placeShan(G.extraBack === 'shan'); placePeta(G.extra === 'peta');
+  // ぽつぽつさん：店内の怪異とは別枠で、30%の確率でいっしょに出る（停電の夜には出ない）
+  G.potsu = opt.potsu !== undefined ? opt.potsu : G.forcePotsu !== undefined ? G.forcePotsu : G.tonight !== 'blackout' && Math.random() < 0.3;
+  placePotsu(G.potsu);
   G.state = 'play'; G.startTime = performance.now(); G.freezeT = START_FREEZE;
   if (G.tonight) toast('🌙 今夜は、' + tonightNow().name);
   $('start').style.display = 'none'; $('over').style.display = 'none'; $('win').style.display = 'none';

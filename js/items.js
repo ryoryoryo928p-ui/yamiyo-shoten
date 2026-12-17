@@ -150,7 +150,7 @@ function updateItems(dt) {
     it.spark.material.opacity = 0.2 + 0.7 * s; const sz = 0.2 + 0.25 * s; it.spark.scale.set(sz, sz, 1);
   }
   if (G.state === 'play' && G.flashOn) {
-    G.battery -= dt;
+    G.battery -= dt * (G.batDrain || 1);   // 消えた灯りの下では早く減る（ぽつぽつさん）
     if (G.battery <= 0) {
       if (swapBattery()) toast('電池が切れた……予備の電池に入れかえた');
       else { G.battery = 0; G.flashOn = false; toast('懐中電灯の電池が切れた'); }
