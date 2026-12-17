@@ -1,6 +1,7 @@
 // 操作：キーボード、マウス、タッチ、歩く、開始画面と、選んだ扉から入る
 import { $, leftUnlocked, EXITS, openCells, entranceSpot, blockedAt, relockAll } from './map.js';
 import { placeKeys } from './keys.js';
+import { resetItems, toggleFlash } from './items.js';
 import { canvas } from './scene.js';
 import { setExitSigns, setSeal } from './doors.js';
 import { G, p, START_FREEZE } from './state.js';
@@ -10,7 +11,7 @@ import { newList } from './shop.js';
 // ---------- player ----------
 const keys = {};
 function setMonster(v) { G.monsterOn = v; mMesh.visible = v; $('mon').textContent = v ? '👻 ON' : '👻 OFF'; }
-addEventListener('keydown', e => { keys[e.code] = true; if (e.code === 'KeyF') { G.flashOn = !G.flashOn; } if (e.code === 'KeyM') setMonster(!G.monsterOn); });
+addEventListener('keydown', e => { keys[e.code] = true; if (e.code === 'KeyF' && !e.repeat) toggleFlash(); if (e.code === 'KeyM') setMonster(!G.monsterOn); });
 addEventListener('keyup', e => { keys[e.code] = false; });
 const stick = { x: 0, y: 0 };
 function move(dx, dz) {
@@ -35,7 +36,7 @@ function begin(name) {
   setSeal(!(leftUnlocked() && (G.startName === 'left' || G.exitName === 'left')));
   Object.assign(p, entranceSpot(name), { pitch: 0 });
   relockAll(); G.keys.clear();                 // 鍵と扉は毎回はじめから（旧出入口の鍵の記録だけは残る）
-  setMonster(!G.tourMode); spawnMonster(); newList(); placeKeys();
+  setMonster(!G.tourMode); spawnMonster(); newList(); placeKeys(); resetItems();
   G.state = 'play'; G.startTime = performance.now(); G.freezeT = START_FREEZE;
   $('start').style.display = 'none'; $('over').style.display = 'none'; $('win').style.display = 'none';
   $('memo').style.display = 'block'; document.body.classList.remove('title');
@@ -49,7 +50,7 @@ function showStart() {
 $('goR').addEventListener('click', e => { e.stopPropagation(); begin('right'); });
 $('goL').addEventListener('click', e => { e.stopPropagation(); begin('left'); });
 canvas.addEventListener('click', () => { if (!touch && $('start').style.display === 'none' && !locked) { try { canvas.requestPointerLock(); } catch (e) {} } });
-$('fl').addEventListener('pointerdown', e => { e.stopPropagation(); G.flashOn = !G.flashOn; });
+$('fl').addEventListener('pointerdown', e => { e.stopPropagation(); toggleFlash(); });
 $('mon').addEventListener('pointerdown', e => { e.stopPropagation(); setMonster(!G.monsterOn); });
 $('tour').addEventListener('click', e => { e.stopPropagation(); G.tourMode = !G.tourMode; setMonster(!G.tourMode); $('tour').classList.toggle('on', G.tourMode); $('tour').textContent = '見学モード（怪異なし）：' + (G.tourMode ? 'ON' : 'OFF'); });
 $('how').textContent = touch ? '左をなぞって移動、右をなぞって見回し、右上の🔦で懐中電灯' : 'WASD / 矢印キーで移動、マウスで見回し（ドラッグでも可）、Shiftで走る、Fで懐中電灯、Escでカーソル解除';

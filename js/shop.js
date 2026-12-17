@@ -5,6 +5,7 @@ import { G, HP_MAX, SAFE_SEC, p } from './state.js';
 import { touch } from './player.js';
 import { spawnMonster, caught, retry } from './monster.js';
 import { placeTargets } from './target.js';
+import { itemAction, doItemAction } from './items.js';
 import { keyAction, doKeyAction, keyNames } from './keys.js';
 
 // ---------- 本筋：買い物メモ → 棚から取る → 動くセルフレジで会計 → 出入口から脱出 ----------
@@ -73,6 +74,7 @@ function nearAction() {
     if (Math.hypot(p.x - qx, p.z - qz) < 1.05) return { type: 'take', it, label: `${it.name}を取る` };
   }
   const ka = keyAction(); if (ka) return ka;   // 鍵を拾う、扉の鍵を開ける
+  const ia = itemAction(); if (ia) return ia;  // 電池、救急箱を拾う
   if (regCell && !G.paid && Math.hypot(p.x - regCell[0] - .5, p.z - regCell[1] - .5) < 1.3)
     return G.list.every(i => i.got) ? { type: 'pay', label: '会計する' } : { type: 'none', label: 'まだメモの物がそろっていない' };
   return null;
@@ -81,6 +83,7 @@ function doAction() {
   const a = nearAction(); if (!a) return;
   if (a.type === 'take') { a.it.got = true; toast(`${a.it.name}をカゴに入れた`); renderMemo(); }
   else if (a.type === 'key' || a.type === 'unlock') doKeyAction(a);
+  else if (a.type === 'item') doItemAction(a);
   else if (a.type === 'pay') { G.paid = true; EXITS[G.exitName].cells.forEach(([x, y]) => openCells.add(x + ',' + y)); toast('ピッ……会計が終わった。緑の誘導灯の出口へ'); renderMemo(); }
 }
 function win() {
@@ -93,7 +96,7 @@ function updateGoal() {
   $('prompt').style.display = a ? 'block' : 'none';
   if (a) $('prompt').textContent = a.type === 'none' ? a.label : (touch ? '' : 'E：') + a.label;
   $('act').style.display = touch && a && a.type !== 'none' ? 'flex' : 'none';
-  if (a && a.type !== 'none') $('act').textContent = a.type === 'pay' ? '会計' : a.type === 'unlock' ? '開ける' : a.type === 'key' ? (a.id === 'old' ? '開ける' : '拾う') : '取る';
+  if (a && a.type !== 'none') $('act').textContent = a.type === 'pay' ? '会計' : a.type === 'unlock' ? '開ける' : a.type === 'item' ? '拾う' : a.type === 'key' ? (a.id === 'old' ? '開ける' : '拾う') : '取る';
   if (G.state === 'play' && G.paid && EXITS[G.exitName].cells.some(([x, y]) => x === Math.floor(p.x) && y === Math.floor(p.z))) win();
 }
 addEventListener('keydown', e => { if (e.code === 'KeyE' || e.code === 'Space') doAction(); });
@@ -101,4 +104,4 @@ $('act').addEventListener('pointerdown', e => { e.stopPropagation(); doAction();
 $('memo').addEventListener('pointerdown', e => { e.stopPropagation(); $('memo').classList.toggle('fold'); renderMemo(); });   // スマホ：タップでたたむ／ひらく
 $('win').addEventListener('click', retry);
 
-export { MONSTER_KIND, onCatch, catCells, regCell, newList, renderMemo, toast, nearAction, doAction, win, updateGoal };
+export { MONSTER_KIND, renderHp, onCatch, catCells, regCell, newList, renderMemo, toast, nearAction, doAction, win, updateGoal };

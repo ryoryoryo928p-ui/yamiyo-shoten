@@ -14,6 +14,7 @@ import { MONSTER_KIND, onCatch, catCells, regCell, newList, nearAction, doAction
 import { drawMini } from './minimap.js';
 import { updateTargets } from './target.js';
 import { updateKeys, keys as keyItems } from './keys.js';
+import { updateItems, items, useSlot } from './items.js';
 
 const AMBIENT_STORE = 0.35, AMBIENT_BACK = 0.12;   // 全体の明るさ：店内／バックヤード
 const LIGHT_STORE = 6.5, LIGHT_BACK = 3.5;          // 天井の明かり：店内／バックヤードのちらつく明かり
@@ -48,7 +49,7 @@ function frame(now) {
   const inBack = regionAt(Math.floor(p.x), Math.floor(p.z)) === BACK;
   ambient.intensity += ((inBack ? AMBIENT_BACK : AMBIENT_STORE) - ambient.intensity) * Math.min(1, dt * 3);
   updateDoors(dt); updateExitDoors(dt);
-  updateGoal(); updateTargets(); updateKeys();
+  updateGoal(); updateTargets(); updateKeys(); updateItems(dt);
   if (G.state === 'play') { G.safeT = Math.max(0, G.safeT - dt); G.freezeT = Math.max(0, G.freezeT - dt); }
   if (!G.monsterOn) mon.watched = false;
   else if (G.state !== 'wait') updateMonster(dt); else mMesh.position.set(mon.x, 0.95, mon.z);
@@ -57,5 +58,5 @@ function frame(now) {
   $('pos').textContent = `x ${p.x.toFixed(1)}  z ${p.z.toFixed(1)}`;
   requestAnimationFrame(frame);
 }
-window.__dbg = { EXITS, openCells, get exitName() { return G.exitName; }, get startName() { return G.startName; }, begin, showStart, exitDoors, leftUnlocked, get safeLeft() { return G.safeT; }, onCatch, get hp() { return G.hp; }, MONSTER_KIND, get list() { return G.list; }, get paid() { return G.paid; }, doAction, nearAction, catCells, regCell, swingDoors, slideDoors, p, camera, scene, mon, SB, blockedAt, get state() { return G.state; }, retry, lockedCells, keyItems, get keys() { return [...G.keys]; }, regionAt, ambient, G };
+window.__dbg = { EXITS, openCells, get exitName() { return G.exitName; }, get startName() { return G.startName; }, begin, showStart, exitDoors, leftUnlocked, get safeLeft() { return G.safeT; }, onCatch, get hp() { return G.hp; }, MONSTER_KIND, get list() { return G.list; }, get paid() { return G.paid; }, doAction, nearAction, catCells, regCell, swingDoors, slideDoors, p, camera, scene, mon, SB, blockedAt, get state() { return G.state; }, retry, lockedCells, keyItems, get keys() { return [...G.keys]; }, regionAt, ambient, G, items, useSlot };
 requestAnimationFrame(frame);
