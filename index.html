@@ -22,7 +22,7 @@ html,body{margin:0;height:100%;background:#000;color:#e6e8ee;font-family:system-
 #hint{position:fixed;right:10px;bottom:8px;font-size:12px;color:#c3c9d6;text-shadow:0 1px 3px #000;text-align:right;pointer-events:none}
 body.touch #hint{display:none}
 /* 開始画面では、遊んでいる間の表示（ミニマップ・体力・座標・ボタン）を出さない */
-body.title #hud,body.title #hint,body.title #fl,body.title #sn,body.title #mon,body.title #act,body.title #prompt{display:none!important}
+body.title #hud,body.title #frz,body.title #hint,body.title #fl,body.title #sn,body.title #mon,body.title #act,body.title #prompt{display:none!important}
 #how{color:#d4d9e3!important}
 #start{touch-action:pan-y;overflow-y:auto;position:fixed;inset:0;background:#000c;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:10px;text-align:center;padding:20px}
 #start>:first-child{margin-top:auto}#start>:last-child{margin-bottom:auto;padding-bottom:56px}
@@ -66,6 +66,7 @@ body.touch #memo .tg{display:inline}
 /* スマホの横持ち（画面の高さが低いとき）：開始画面はスクロールできるように小さく、遊んでいる間の表示も小さく */
 @media (orientation:landscape) and (max-height:500px){
 #start{justify-content:flex-start;overflow-y:auto;gap:4px;padding:10px 96px}
+#carry .cc{padding:3px 8px;font-size:12px}#carry{gap:4px}#carryInfo{font-size:12px!important}
 #start h1{font-size:28px}#start p{font-size:12px;line-height:1.5}#start b{margin-top:6px;padding:6px 20px}
 #mini{width:130px;height:auto}#pos{display:none}
 #memo{width:170px;font-size:11px;line-height:1.4;padding:6px 8px 4px}#memo h3{font-size:12px}
@@ -89,6 +90,20 @@ body.touch #memo .tg{display:inline}
 #healhint{display:none;margin-top:4px;font-size:13px;color:#7ff0a0;text-shadow:0 1px 3px #000}
 #inv .n{position:absolute;left:2px;top:0;font-size:9px;color:#fff8}
 body.touch #inv .n{display:none}
+#carry{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;max-width:520px}
+#carry .cc{display:inline-flex;align-items:center;gap:4px;padding:6px 10px;border:1px solid #fff4;border-radius:16px;font-size:13px;color:#aab;cursor:pointer}
+#carry .cc i{font-style:normal;font-size:16px}
+#carry .cc.on{border-color:#f3d36b;color:#fff;background:#f3d36b22}
+#carryInfo{min-height:1.4em;font-size:13px!important;color:#f3d36b!important}
+#wh{display:none;width:34px;height:34px;margin-top:5px;border:1px solid #fff6;border-radius:5px;background:#0009;align-items:center;justify-content:center;font-size:18px;color:#fff;position:relative;pointer-events:auto}
+#wh.ready{border-color:#7fd0ff;box-shadow:0 0 8px #7fd0ff}
+#wh.used{opacity:.35}
+#wh.active{border-color:#7fd0ff;background:#1a4a6acc}
+#wh b{font-size:18px;font-weight:700}
+#wh .n{position:absolute;left:2px;top:0;font-size:9px;color:#fff8}
+body.touch #wh .n{display:none}
+#frz{position:fixed;inset:0;pointer-events:none;box-shadow:inset 0 0 90px 20px #3aa0ff66;opacity:0;transition:opacity .3s;z-index:3}
+body.frozen #frz{opacity:1}
 #bat{width:112px;height:7px;margin-top:5px;border:1px solid #fff6;border-radius:3px;background:#0009;overflow:hidden}
 #bat i{display:block;height:100%;width:100%;background:#f3d36b}
 #bat.low i{background:#e0533f}
@@ -104,15 +119,15 @@ body.touch #inv .n{display:none}
 </head>
 <body class="title">
 <canvas id="view"></canvas>
-<div id="hud"><canvas id="mini"></canvas><div id="hp"></div><div id="inv"></div><div id="healhint"></div><div id="bat"><i></i></div><div id="pos"></div></div><div id="hurt"></div>
-<div id="hint">WASD 移動 / マウス 見回し / Shift 走る / C 忍び足 / E 取る・会計 / F 懐中電灯 / 1〜3 持ち物を使う / V 音 / M 怪異の ON/OFF</div>
+<div id="hud"><canvas id="mini"></canvas><div id="hp"></div><div id="inv"></div><div id="healhint"></div><div id="bat"><i></i></div><div id="wh"></div><div id="pos"></div></div><div id="frz"></div><div id="hurt"></div>
+<div id="hint">WASD 移動 / マウス 見回し / Shift 走る / C 忍び足 / E 取る・会計 / F 懐中電灯 / 1〜4 持ち物を使う / Q ホイッスル（持ち込み） / V 音 / M 怪異の ON/OFF</div>
 <div class="zone" id="zl"></div><div class="zone" id="zr"></div>
 <div id="stick"><div id="knob"></div></div>
 <div id="fl">🔦</div><div id="sn">忍</div><div id="snd">🔊</div><div id="fs">⛶</div><div id="mon">👻 ON</div>
 <div id="memo"></div><div id="prompt"></div><div id="act">取る</div><div id="toast"></div><div id="sub"></div><div id="box"><p>……段ボールの中。どこかへ運ばれている……</p></div>
 <div id="win"><h2>脱出成功</h2><p id="wintime"></p><p>クリック（タップ）で開始画面へ</p></div>
 <div id="over"><h2>捕まった</h2><p>クリック（タップ）で開始画面へ（買い物メモも新しくなる）</p></div>
-<div id="start"><h1>闇夜商店</h1><p>深夜のスーパーに、ひとり。<br><span>店のどこかで、何かが動いている。</span> <span>見つめている間だけ止まるものも、いる。</span><br><span>メモの物をカゴに入れて、</span><span>動くセルフレジで会計して、</span><span>緑の誘導灯が点いた出口から出よう。</span><br><span>鍵を見つければ、行ける場所が増える。</span> <span>電池と救急箱も、あちこちに。</span><br><span>出口も、出る怪異も、毎回ちがう。</span><br>※試作版</p><p style="margin-top:8px">どこから入る？</p><div id="doors"><b id="goC" style="display:none"></b><b id="goR">読み込み中…</b><b id="goL"></b></div><b id="tour" style="font-size:13px;padding:7px 16px;margin-top:0;color:#9aa">見学モード（怪異なし）：OFF</b><p id="how"></p><p id="rec"></p></div>
+<div id="start"><h1>闇夜商店</h1><p>深夜のスーパーに、ひとり。<br><span>店のどこかで、何かが動いている。</span> <span>見つめている間だけ止まるものも、いる。</span><br><span>メモの物をカゴに入れて、</span><span>動くセルフレジで会計して、</span><span>緑の誘導灯が点いた出口から出よう。</span><br><span>鍵を見つければ、行ける場所が増える。</span> <span>電池と救急箱も、あちこちに。</span><br><span>出口も、出る怪異も、毎回ちがう。</span><br>※試作版</p><p style="margin-top:8px">持ち込み（1つ選べる）</p><div id="carry"></div><p id="carryInfo"></p><p style="margin-top:8px">どこから入る？</p><div id="doors"><b id="goC" style="display:none"></b><b id="goR">読み込み中…</b><b id="goL"></b></div><b id="tour" style="font-size:13px;padding:7px 16px;margin-top:0;color:#9aa">見学モード（怪異なし）：OFF</b><p id="how"></p><p id="rec"></p></div>
 <script type="module" src="js/main.js"></script>
 </body>
 </html>

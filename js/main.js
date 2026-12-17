@@ -1,7 +1,7 @@
 // 闇夜商店：入口。ファイルを読み込む順番が、店を組み立てる順番になる
 import './noselect.js';
 import { $, EYE, H, lightsOn, regionAt, BACK, EXITS, openCells, SB, blockedAt, leftUnlocked, lockedCells } from './map.js';
-import { G, p, mon } from './state.js';
+import { G, p, mon, speedMul } from './state.js';
 import { renderer, scene, camera, ambient } from './scene.js';
 import './store.js';
 import './shelves.js';
@@ -28,6 +28,7 @@ import { hiso, updateHiso, hideHiso } from './hiso.js';
 import { okai, updateOkai, hideOkai } from './okai.js';
 import { pitos, updatePito, hidePito } from './pito.js';
 import { lure } from './grid.js';
+import { updateWhistle } from './carry.js';
 import { sfx, setMuted, isMuted } from './sound.js';
 import { updateBgm, setThreat } from './bgm.js';
 
@@ -42,7 +43,7 @@ newList();
 function updateSound(dt) {
   const near = (x, z, r) => Math.max(0, 1 - Math.hypot(p.x - x, p.z - z) / r);
   let th = 0;
-  if (G.monsterOn && G.state === 'play') {
+  if (G.monsterOn && G.state === 'play' && !(G.whistleT > 0)) {
     if (!(mon.giveup > 0)) th = near(mon.x, mon.z, 10);
     for (const k of kasas) if (k.state === 'warn' || k.state === 'fall') th = 1; else if (k.state === 'crawl') th = Math.max(th, near(k.x, k.z, 6) * 0.6);
     if (neji.on && (neji.state === 'flail' || neji.state === 'charge')) th = Math.max(th, 0.9);
@@ -92,11 +93,11 @@ function frame(now) {
   // 歩き方：忍び足（C キー／スマホの「忍」）1.5、ふつう3.0、走る（Shift）5.2 m/秒。ニコニコさんに見られている間は2割遅い
   const sneak = keys.KeyC || G.sneak, run0 = !sneak && (keys.ShiftLeft || keys.ShiftRight);
   G.moveMode = l < 0.05 ? 'still' : sneak ? 'sneak' : run0 ? 'run' : 'walk';
-  const sp = (sneak ? 1.5 : run0 ? 5.2 : 3.0) * (G.slow || 1) * dt;
+  const sp = (sneak ? 1.5 : run0 ? 5.2 : 3.0) * (G.slow || 1) * speedMul() * dt;
   const s = Math.sin(p.yaw), c = Math.cos(p.yaw);
   move((fx * c + fz * s) * sp, (-fx * s + fz * c) * sp);
   const run = run0, bob0 = p.bob;
-  if (l > 0.05) p.bob += dt * (run ? 11 : sneak ? 5 : 7.5);
+  if (l > 0.05) p.bob += dt * (run ? 11 : sneak ? 5 : 7.5) * speedMul();
   // 足音（一歩ごと）
   if (G.state === 'play' && Math.floor(p.bob / Math.PI) !== Math.floor(bob0 / Math.PI)) sfx('step', { run, sneak, back: regionAt(Math.floor(p.x), Math.floor(p.z)) === BACK });
   camera.position.set(p.x, EYE + Math.sin(p.bob) * 0.025 * Math.min(1, l), p.z);
@@ -112,11 +113,14 @@ function frame(now) {
   updateDoors(dt); updateExitDoors(dt);
   updateGoal(); updateTargets(); updateKeys(); updateItems(dt);
   if (G.state === 'play') { G.safeT = Math.max(0, G.safeT - dt); G.freezeT = Math.max(0, G.freezeT - dt); }
-  if (G.monsterOn) { updateKasa(dt); updateYuka(dt); updateHita(dt); updateByun(dt); updateNeji(dt); updateGuru(dt); updateDoro(dt); updateNico(dt); updateHiso(dt); updateOkai(dt); updatePito(dt); }
-  if (G.state === 'play') lure.t = Math.max(0, lure.t - dt);
+  // ホイッスルで止まっている間（G.whistleT > 0）は、怪異をまったく動かさない（当たりも、タイマーも止まる）
+  updateWhistle(dt);
+  const frozen = G.whistleT > 0;
+  if (G.monsterOn) { if (!frozen) { updateKasa(dt); updateYuka(dt); updateHita(dt); updateByun(dt); updateNeji(dt); updateGuru(dt); updateDoro(dt); updateNico(dt); updateHiso(dt); updateOkai(dt); updatePito(dt); } }
   else { hideKasa(); hideYuka(); hideHita(); hideByun(); hideNeji(); hideGuru(); hideDoro(); hideNico(); hideHiso(); hideOkai(); hidePito(); lure.t = 0; }   // 怪異 OFF（見学モード）では、ほかの怪異も出ない
+  if (G.state === 'play' && !frozen) lure.t = Math.max(0, lure.t - dt);
   if (!G.monsterOn) mon.watched = false;
-  else if (G.state !== 'wait') updateMonster(dt); else mMesh.position.set(mon.x, 0.95, mon.z);
+  else if (G.state !== 'wait') { if (!frozen) updateMonster(dt); } else mMesh.position.set(mon.x, 0.95, mon.z);
   updateSound(dt);
   renderer.render(scene, camera);
   drawMini();

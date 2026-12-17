@@ -7,14 +7,13 @@ import * as THREE from '../vendor/three.module.js';
 import { $, W, D, tileAt, isSolid, regionAt, STORE, BACK } from './map.js';
 import { scene } from './scene.js';
 import { flash } from './lights.js';
-import { G, p, hpMax } from './state.js';
+import { G, p, hpMax, slotCount } from './state.js';
 import { toast, renderHp } from './shop.js';
 import { touch } from './player.js';
 import { sparkTex } from './spark.js';
 import { keys as keyItems } from './keys.js';
 
 const BATTERY_SEC = 90;                          // 電池1本で点けていられる秒数（答え15）
-const SLOTS = 3;
 const PLACE = { store: { battery: 3, heal: 1 }, back: { battery: 3, heal: 1 } };   // 落ちている数（答え16、17）
 const LOW_SEC = 15;                              // 残りこれ以下でちらつく
 const PICK_DIST = 1.0;
@@ -81,12 +80,12 @@ function placeItems() {
   }
 }
 // 遊び始めるたびに：持ち物は空、電池は1本ぶん
-function resetItems() { G.inv = []; G.battery = BATTERY_SEC; G.flashOn = true; placeItems(); renderInv(); }
+function resetItems() { G.inv = []; G.battery = G.batCap || BATTERY_SEC; G.flashOn = true; placeItems(); renderInv(); }
 
 // ---------- 持ち物の表示 ----------
 function renderInv() {
   const inv = G.inv || [];
-  $('inv').innerHTML = Array.from({ length: SLOTS }, (_, i) => {
+  $('inv').innerHTML = Array.from({ length: slotCount() }, (_, i) => {
     const k = inv[i];
     const ready = k === 'heal' && G.hp < hpMax();
     return `<div class="slot ${k || 'empty'}${ready ? ' ready' : ''}" data-i="${i}">${k ? INFO[k].icon : ''}<span class="n">${i + 1}</span>${k === 'heal' ? '<span class="use">使う</span>' : ''}</div>`;
@@ -97,7 +96,7 @@ function renderInv() {
   el.textContent = touch ? '✚ 救急箱の枠をタップで回復' : `✚ ${hi + 1} キーで回復`;
 }
 function renderBattery() {
-  const r = Math.max(0, G.battery / BATTERY_SEC), el = $('bat');
+  const r = Math.min(1, Math.max(0, G.battery / (G.batCap || BATTERY_SEC))), el = $('bat');
   el.firstChild.style.width = (r * 100).toFixed(1) + '%';
   el.classList.toggle('low', G.battery <= LOW_SEC);
 }
@@ -107,7 +106,7 @@ function itemAction() {
   if (G.state !== 'play') return null;
   for (const it of items) {
     if (it.got || Math.hypot(p.x - it.x, p.z - it.z) > PICK_DIST) continue;
-    if (G.inv.length >= SLOTS) return { type: 'none', label: `持ち物がいっぱい（${INFO[it.kind].name}は拾えない）` };
+    if (G.inv.length >= slotCount()) return { type: 'none', label: `持ち物がいっぱい（${INFO[it.kind].name}は拾えない）` };
     return { type: 'item', it, label: `${INFO[it.kind].name}を拾う` };
   }
   return null;
@@ -128,7 +127,7 @@ function useSlot(i) {
 // 予備の電池に入れかえる。なければ false
 function swapBattery() {
   const i = G.inv.indexOf('battery'); if (i < 0) return false;
-  G.inv.splice(i, 1); G.battery = BATTERY_SEC; renderInv(); sfx('swap'); return true;
+  G.inv.splice(i, 1); G.battery = BATTERY_SEC; G.batCap = BATTERY_SEC; renderInv(); sfx('swap'); return true;
 }
 function toggleFlash() {
   sfx('click');
@@ -165,6 +164,6 @@ function updateItems(dt) {
 
 const invEl = $('inv');
 invEl.addEventListener('pointerdown', e => { const s = e.target.closest('.slot'); if (!s) return; e.stopPropagation(); useSlot(+s.dataset.i); });
-addEventListener('keydown', e => { const m = /^Digit([1-3])$/.exec(e.code); if (m) useSlot(+m[1] - 1); });
+addEventListener('keydown', e => { const m = /^Digit([1-4])$/.exec(e.code); if (m) useSlot(+m[1] - 1); });
 
 export { BATTERY_SEC, items, resetItems, placeItems, itemAction, doItemAction, useSlot, toggleFlash, updateItems, renderInv };

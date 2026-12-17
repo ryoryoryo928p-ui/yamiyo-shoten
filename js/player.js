@@ -15,6 +15,7 @@ import { placeNico } from './nico.js';
 import { placeHiso } from './hiso.js';
 import { placeOkai } from './okai.js';
 import { placePito } from './pito.js';
+import { applyCarry } from './carry.js';
 // 1回の挑戦で出る怪異（案）：店内は のっぺり＋（びゅんびゅんさま／ネジネジくん／ぐるぐるさん から1種類）。
 // バックヤードは カサカサさん＋どろどろさん。ゆかは条件つき、ヒタヒタさんは演出なので数えない
 const EXTRA = ['byun', 'neji', 'guru', 'hiso', 'okai', 'nico'];   // 店内：のっぺり＋このうち1種類
@@ -45,11 +46,12 @@ let locked = false;
 document.addEventListener('pointerlockchange', () => { locked = document.pointerLockElement === canvas; });
 addEventListener('mousemove', e => { if (locked) look(e.movementX, e.movementY, 0.0024); else if (e.buttons === 1 && !touch) look(e.movementX, e.movementY, 0.0035); });
 // 開始画面で選んだ出入口から入る。出口は毎回ランダム（右・搬入口、解放済みなら左も）。入った扉が出口になることもある
-// opt：続きから遊ぶとき、出口と追加の怪異を前と同じにする（{ exit, extra, extraBack }）
+// opt：続きから遊ぶとき、出口と追加の怪異と持ち込みを前と同じにする（{ exit, extra, extraBack, carry }）
 function begin(name, opt = {}) {
   if (name === 'left' && !leftUnlocked()) return;
   if (!opt.exit) clearRun();                     // 新しく始めたら、途中のセーブは消す
   G.startName = name;
+  applyCarry(opt.carry);                          // 持ち込みアイテム（開始画面で選んだもの。続きから遊ぶときは保存したもの）
   const cand = ['right', 'dock', ...(leftUnlocked() ? ['left'] : [])].filter(n => EXITS[n]);
   G.exitName = opt.exit && EXITS[opt.exit] ? opt.exit : cand[Math.floor(Math.random() * cand.length)];
   openCells.clear(); setExitSigns(G.exitName);
