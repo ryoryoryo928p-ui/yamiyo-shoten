@@ -43,7 +43,7 @@ function resume() {
   Object.assign(yuka, { used: s.yuka.used });
   if (s.yuka.state === 'lost') Object.assign(yuka, { state: 'lost', x: s.yuka.x, z: s.yuka.z, lost: Math.min(s.yuka.lost || 0, 45), cryT: 0 });
   else if (s.yuka.state === 'saved') Object.assign(yuka, { state: 'saved', x: s.yuka.x, z: s.yuka.z });
-  else if (s.yuka.state === 'follow' || s.yuka.state === 'melt') Object.assign(yuka, { state: 'follow', x: p.x, z: p.z + 1.5, away: Math.min(s.yuka.away, 50), escort: s.yuka.escort });
+  else if (s.yuka.state === 'follow' || s.yuka.state === 'melt') Object.assign(yuka, { state: 'follow', x: p.x, z: p.z + 1.5, away: Math.min(s.yuka.away, 20), escort: s.yuka.escort });
   spawnMonster();   // のっぺりは、いまの場所から離れた所に出なおす
   renderMemo();
 }
