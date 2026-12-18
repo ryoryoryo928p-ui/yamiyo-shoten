@@ -47,6 +47,7 @@ function stripeMat() {
 const boxes = []; // {x,y,h,w,d,color,yoff}
 const wallCells = [], shelfCells = [], bakeryCells = [], regCells = [], deskCells = [], sackerCells = [], swingCells = [], slideCells = [];
 const stripe = stripeMat(), stripedMeshes = [];
+const tapeMeshes = {}, eatCells = [];   // 規制テープ（薬局のテープは鍵で外すと消す）、イートインのマス
 const unit = new THREE.BoxGeometry(1, 1, 1);
 for (let y = 0; y < D; y++) for (let x = 0; x < W; x++) {
   const t = tiles[y][x], blk = blocked.has(x + ',' + y);
@@ -59,11 +60,11 @@ for (let y = 0; y < D; y++) for (let x = 0; x < W; x++) {
   else if (t === 'Y') sackerCells.push([x, y]);
   else if (t === 'H') add(H, 0x7e8798, { w: 1, d: 1 });
   else if (t === 'K') { swingCells.push([x, y, true]); add(0.7, 0x6b6f78, { yo: 2.3, w: 1, d: 1 }); }
-  else if (t === '1') add(heightOf(x, y, 0.8), 0x5a3d8a);
-  else if (t === '2') add(heightOf(x, y, 1.0), 0x3d5a8a);
+  else if (t === '1') eatCells.push([x, y]);   // イートイン：見た目は js/rooms.js（カウンター席、手洗い、自販機）
+  else if (t === '2') add(heightOf(x, y, 1.0), 0xd8d4c8);   // 薬品レジの台（上のレジと看板は js/rooms.js）
   else if (t === '3') add(heightOf(x, y, 2.2), 0x8a3d6a);
   else if (t === 'X') { const m = new THREE.Mesh(unit, stripe); m.scale.set(0.98, 1.0, 0.5); m.position.set(x + .5, .5, y + .5); scene.add(m); }
-  else if (t === 'N') { const m = new THREE.Mesh(unit, stripe); m.scale.set(1, 0.25, 0.1); m.position.set(x + .5, 1.0, y + .5); scene.add(m); }
+  else if (t === 'N') { const m = new THREE.Mesh(unit, stripe); m.scale.set(1, 0.25, 0.1); m.position.set(x + .5, 1.0, y + .5); scene.add(m); tapeMeshes[x + ',' + y] = m; }
   else if (t === 'P' || t === 'D') {
     // 従業員用の出入口（トイレ以外の通れるドア）はスイングドア
     const toilet = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => tileAt(x + dx, y + dy) === 'T');
@@ -121,4 +122,4 @@ for (let y = 0; y < D; y++) for (let x = 0; x < W; x++) {
   }
 }
 
-export { unit, stripe, wallCells, shelfCells, bakeryCells, regCells, deskCells, sackerCells, swingCells, slideCells };
+export { tapeMeshes, eatCells, unit, stripe, wallCells, shelfCells, bakeryCells, regCells, deskCells, sackerCells, swingCells, slideCells };

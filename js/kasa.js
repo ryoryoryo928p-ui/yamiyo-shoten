@@ -91,6 +91,8 @@ function updateKasa(dt) {
   const play = G.state === 'play', t = performance.now() / 1000;
   const falling = kasas.some(k => k.state === 'warn' || k.state === 'fall');
   for (const k of kasas) {
+    // ブレーカーで明るい間は、光が苦手なので出てこない（どこかの暗がりに隠れている。落ちかけていたのも天井へ戻る）
+    if (G.breakerT > 0 && k.state !== 'gone') { k.mesh.visible = false; if (k.state !== 'crawl') { k.state = 'crawl'; k.y = CEIL; } k.underT = 0; k.lightT = 0; continue; }
     k.mesh.visible = k.state !== 'gone' && G.state !== 'wait';
     if (!k.mesh.visible) continue;
     const dist = Math.hypot(p.x - k.x, p.z - k.z);

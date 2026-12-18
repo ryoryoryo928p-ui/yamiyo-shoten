@@ -25,6 +25,10 @@ const LS_LEFT = 'yamiyo.leftUnlocked';
 // 西出入口の鍵を拾ったことがあるか（ブラウザに記録）。拾った瞬間に記録するので、毎回読みなおす
 const leftUnlocked = () => { try { return localStorage.getItem(LS_LEFT) === '1'; } catch (e) { return false; } };
 const saveLeftUnlocked = () => { try { localStorage.setItem(LS_LEFT, '1'); } catch (e) {} };
+// 薬局の鍵を拾ったことがあるか（ブラウザに記録。拾った次の回から、薬局のテープは最初から外れている）
+const LS_PHARM = 'yamiyo.pharmUnlocked';
+const pharmUnlocked = () => { try { return localStorage.getItem(LS_PHARM) === '1'; } catch (e) { return false; } };
+const savePharmUnlocked = () => { try { localStorage.setItem(LS_PHARM, '1'); } catch (e) {} };
 const EXITS = {}; // right / left / dock → { cells:[[x,y]...], kind:'auto'|'shutter', cx, cz, inX, inZ（内側の向き） }
 {
   const groups = [];
@@ -54,8 +58,12 @@ const openCells = new Set();
 // backyard：売り場とバックヤードをつなぐ左下の扉 / counter：サービスカウンターの入口 / office：事務所の入口
 // cells：鍵を開ける扉（その前で開ける）。extra：いっしょに開く扉
 // バックヤードの鍵は、ベーカリーの裏の扉（2列18行）で開ける。開けると、売り場の上の「立入禁止の扉」（K）もぜんぶ通れるようになる
-const LOCKS = { backyard: { name: 'バックヤード', cells: [[2, 18]], extra: [] }, counter: { name: 'サービスカウンター', cells: [[32, 28]] }, office: { name: '事務所', cells: [[53, 4]] } };
-for (const l of Object.values(LOCKS)) l.cells = l.cells.filter(([x, y]) => tileAt(x, y) === 'P');   // 地図が変わって扉がなくなっていたら外す
+// pharmacy：薬局の通路の両はしの規制テープ（薬局の鍵で外す。外れたテープは通れる）
+const LOCKS = { backyard: { name: 'バックヤード', cells: [[2, 18]], extra: [] }, counter: { name: 'サービスカウンター', cells: [[32, 28]] }, office: { name: '事務所', cells: [[53, 4]] },
+  pharmacy: { name: '薬局', cells: [[17, 9], [18, 9], [17, 22], [18, 22]], tape: true } };
+for (const l of Object.values(LOCKS)) l.cells = l.cells.filter(([x, y]) => tileAt(x, y) === (l.tape ? 'N' : 'P'));   // 地図が変わって扉がなくなっていたら外す
+const TAPE = new Set(LOCKS.pharmacy.cells.map(([x, y]) => x + ',' + y));
+const rubble = new Set();   // 崩れた段ボールでふさがったマス（バックヤード。しばらくすると片づく）
 const lockedCells = new Set();
 for (let y = 0; y < D; y++) for (let x = 0; x < W; x++) if (tileAt(x, y) === 'K') LOCKS.backyard.extra.push([x, y]);
 const lockCells = l => [...l.cells, ...(l.extra || [])];
@@ -79,7 +87,8 @@ const region = new Uint8Array(W * D);
   }
 }
 const regionAt = (x, y) => (x < 0 || y < 0 || x >= W || y >= D) ? 0 : region[x + y * W];
-const isSolid = (x, y) => { const t = tileAt(x, y), k = x + ',' + y; if (lockedCells.has(k)) return true; if (t === 'K') return false;   // 立入禁止の扉は、バックヤードの鍵を開けたら通れる
+const isSolid = (x, y) => { const t = tileAt(x, y), k = x + ',' + y; if (lockedCells.has(k) || rubble.has(k)) return true; if (TAPE.has(k)) return false;   // 外した薬局のテープは通れる
+  if (t === 'K') return false;   // 立入禁止の扉は、バックヤードの鍵を開けたら通れる
   if (t === 'D' || t === 'L') return !openCells.has(k); return SOLID.has(t) || blocked.has(k); };
 // 場所ごとの高さ（地図の heights）。塗っていないマスは種類ごとの標準の高さ
 const HT = {}; (map.heights || []).forEach(h => { HT[h.x + ',' + h.y] = h.level; });
@@ -178,5 +187,5 @@ function blockedAt(nx, nz) {
 }
 
 export { H, EYE, RAD, SHELF, SOLID, SHELF_COL, FLOOR_COL, $, rnd, map, W, D, tiles, blocked, lightsAll, lightsOn, startMark, STORE, BACK, BORDER, regionAt, tileAt,
-  LS_LEFT, leftUnlocked, saveLeftUnlocked, EXITS, openCells, LOCKS, lockedCells, relockAll, unlock, isSolid, heightOf, DEFAULT_H, isShelfAt, SB, FRESH, inBox, sackerBack, sightHeight,
+  LS_LEFT, leftUnlocked, saveLeftUnlocked, LS_PHARM, pharmUnlocked, savePharmUnlocked, TAPE, rubble, EXITS, openCells, LOCKS, lockedCells, relockAll, unlock, isSolid, heightOf, DEFAULT_H, isShelfAt, SB, FRESH, inBox, sackerBack, sightHeight,
   findSpot, entranceSpot, blockedAt };

@@ -85,8 +85,10 @@ function updateMonster(dt) {
     if (mon.away) { const l = Math.hypot(mon.away[0] - mon.x, mon.away[1] - mon.z), st = Math.min(l, mon.speed * dt); if (l > 1e-4) { mon.x += (mon.away[0] - mon.x) / l * st; mon.z += (mon.away[1] - mon.z) / l * st; } }
   } else if (!mon.watched && G.state === 'play' && G.freezeT <= 0) {   // 入ってすぐ（freezeT の間）は動かない
     mon.away = null;
-    let tx = p.x, tz = p.z;
-    const mc = Math.floor(mon.x) + Math.floor(mon.z) * W, pcx = Math.floor(p.x), pcy = Math.floor(p.z);
+    // 店内放送（js/rooms.js）の間は、呼ばれた売り場へ行く
+    const call = G.call && mon.region === STORE ? G.call : null;
+    let tx = call ? call.x : p.x, tz = call ? call.z : p.z;
+    const mc = Math.floor(mon.x) + Math.floor(mon.z) * W, pcx = Math.floor(tx), pcy = Math.floor(tz);
     if (distFor !== pcx + pcy * W) bfs(pcx, pcy);
     if (mc !== distFor) {
       const mx = Math.floor(mon.x), my = Math.floor(mon.z), cur = dist[mc];

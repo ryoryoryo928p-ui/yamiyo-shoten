@@ -3,7 +3,7 @@
 // 鍵はキラリと光って見える。持ち物の枠は取らない。置き場所は毎回ランダム（西出入口の鍵は事務所の机）
 import { sfx } from './sound.js';
 import * as THREE from '../vendor/three.module.js';
-import { W, D, tileAt, SB, LOCKS, lockedCells, unlock, saveLeftUnlocked, leftUnlocked, isSolid } from './map.js';
+import { W, D, tileAt, SB, LOCKS, lockedCells, unlock, saveLeftUnlocked, leftUnlocked, isSolid, pharmUnlocked, savePharmUnlocked } from './map.js';
 import { scene } from './scene.js';
 import { sparkTex } from './spark.js';
 import { G, p } from './state.js';
@@ -15,6 +15,7 @@ const KEY_INFO = {
   backyard: { name: 'バックヤードの鍵', opens: 'backyard' },
   office: { name: '事務所の鍵', opens: 'office' },
   old: { name: '西出入口の鍵' },
+  pharm: { name: '薬局の鍵', opens: 'pharmacy' },   // 西出入口を解放したあと、引き出しに西出入口の鍵の代わりに入っている（これも持ち越し）
 };
 const PICK_DIST = 1.05, DOOR_DIST = 1.3;
 const OFFICE = { x0: 54, x1: 56, y0: 1, y1: 7 };          // 事務所の部屋（事務所の鍵は、ここ以外のバックヤードに置く）
@@ -58,8 +59,10 @@ function placeKeys() {
     if ([[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => tileAt(x + dx, y + dy) === '#')) by.push([x, y]);
   }
   const oc = pick(by); if (oc) put('office', oc[0] + .5 + (Math.random() - .5) * 0.4, 0.03, oc[1] + .5 + (Math.random() - .5) * 0.4, Math.random() * 6);
-  // 西出入口の鍵：事務所の机（引き出し）
-  for (let y = OFFICE.y0; y <= OFFICE.y1; y++) for (let x = OFFICE.x0; x <= OFFICE.x1; x++) if (tileAt(x, y) === 'S' && !keys.old.pos) put('old', x + .5, 0.95, y + .5);
+  // 事務所の机（引き出し）：西出入口の鍵。西出入口を解放したあとは薬局の鍵。両方とも解放したら空っぽ
+  const inDrawer = !leftUnlocked() ? 'old' : !pharmUnlocked() ? 'pharm' : '';
+  G.keysEmptyDrawer = !inDrawer;   // 空っぽの引き出しは js/rooms.js で開ける
+  if (inDrawer) for (let y = OFFICE.y0; y <= OFFICE.y1; y++) for (let x = OFFICE.x0; x <= OFFICE.x1; x++) if (tileAt(x, y) === 'S' && !keys[inDrawer].pos) put(inDrawer, x + .5, 0.95, y + .5);
 }
 function updateKeys() {
   const t = performance.now() / 1000;
@@ -78,12 +81,13 @@ function keyAction() {
   for (const [id, k] of Object.entries(keys)) {
     if (!k.pos || G.keys.has(id)) continue;
     if (id === 'backyard' && !inCounter()) continue;   // サービスカウンターの中に入らないと拾えない（外から手をのばしても取れない）
-    if (Math.hypot(p.x - k.pos[0], p.z - k.pos[2]) < PICK_DIST) return { type: 'key', id, label: id === 'old' ? '机の引き出しを開ける' : `${KEY_INFO[id].name}を拾う` };
+    if (Math.hypot(p.x - k.pos[0], p.z - k.pos[2]) < PICK_DIST) return { type: 'key', id, label: id === 'old' || id === 'pharm' ? '机の引き出しを開ける' : `${KEY_INFO[id].name}を拾う` };
   }
   for (const [name, l] of Object.entries(LOCKS)) {
     if (!l.cells.some(([x, y]) => lockedCells.has(x + ',' + y))) continue;
     if (!l.cells.some(([x, y]) => Math.hypot(p.x - x - .5, p.z - y - .5) < DOOR_DIST)) continue;
     const has = Object.entries(KEY_INFO).some(([id, ki]) => ki.opens === name && G.keys.has(id));
+    if (l.tape) return has ? { type: 'unlock', lock: name, label: '薬局の鍵で、テープを外す' } : { type: 'none', label: '薬局：テープで閉まっている' };
     return has ? { type: 'unlock', lock: name, label: `${l.name}の扉の鍵を開ける` } : { type: 'none', label: `${l.name}の扉：鍵がかかっている` };
   }
   return null;
@@ -96,9 +100,11 @@ function doKeyAction(a) {
       if (first) { G.hp++; renderHp(); }   // 体力の最大が1つ増える（次の回からも4つ）。いまの回も1つ回復
       toast(first ? '引き出しに、西出入口の鍵があった。体力のハートが1つ増えた。次から西出入口も選べる' : '引き出しに、西出入口の鍵があった');
     }
+    else if (a.id === 'pharm') { savePharmUnlocked(); toast('引き出しに、薬局の鍵があった。薬局のテープを外せる（次からは、薬局は最初から開いている）'); }
     else toast(`${KEY_INFO[a.id].name}を手に入れた`);
+    if (a.id === 'old' || a.id === 'pharm') G.onDrawer && G.onDrawer();   // 事務所の電話が鳴る（js/rooms.js）
     renderMemo();
-  } else if (a.type === 'unlock') { unlock(a.lock); resetPath(); sfx('unlock'); toast(a.lock === 'backyard' && LOCKS.backyard.extra.length ? 'バックヤードの扉を開けた。売り場の上の「立入禁止の扉」も通れるようになった' : `${LOCKS[a.lock].name}の扉を開けた`); }
+  } else if (a.type === 'unlock') { unlock(a.lock); resetPath(); sfx('unlock'); toast(a.lock === 'backyard' && LOCKS.backyard.extra.length ? 'バックヤードの扉を開けた。売り場の上の「立入禁止の扉」も通れるようになった' : a.lock === 'pharmacy' ? '薬局のテープを外した' : `${LOCKS[a.lock].name}の扉を開けた`); }
 }
 const keyNames = () => [...G.keys].map(id => KEY_INFO[id].name);
 
