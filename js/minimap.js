@@ -1,6 +1,6 @@
 // ミニマップ（左上）
 import { SHELF, SOLID, SHELF_COL, FLOOR_COL, $, W, D, tiles, blocked } from './map.js';
-import { p } from './state.js';
+import { G, p } from './state.js';
 
 // ---------- minimap ----------
 const mini = $('mini'), MS = 3;
@@ -16,6 +16,8 @@ const base = document.createElement('canvas'); base.width = mini.width; base.hei
 }
 function drawMini() {
   const g = mini.getContext('2d'); g.drawImage(base, 0, 0);
+  // 防犯カメラを見ている間：店内の怪異の位置（js/rooms.js）
+  if (G.camDots) for (const [x, z, c] of G.camDots) { g.fillStyle = c || '#f33'; g.beginPath(); g.arc(x * MS, z * MS, 3, 0, 7); g.fill(); }
   g.fillStyle = '#ff0'; g.beginPath(); g.arc(p.x * MS, p.z * MS, 3, 0, 7); g.fill();
   g.strokeStyle = '#ff0'; g.beginPath(); g.moveTo(p.x * MS, p.z * MS); g.lineTo(p.x * MS - Math.sin(p.yaw) * 9, p.z * MS - Math.cos(p.yaw) * 9); g.stroke();
 }

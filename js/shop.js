@@ -1,7 +1,7 @@
 // 買い物の流れ：買い物メモ → 棚から取る → 動くセルフレジで会計 → 出入口から脱出。体力と、捕まったときの結果
 import { recordWin, fmt } from './save.js';
 import { sfx } from './sound.js';
-import { $, blocked, EXITS, openCells, isSolid, SB, findSpot } from './map.js';
+import { $, blocked, EXITS, openCells, isSolid, SB, findSpot, leftUnlocked, tileAt, TAPE, W, D } from './map.js';
 import { shelfCells, bakeryCells, regCells } from './store.js';
 import { G, hpMax, SAFE_SEC, p } from './state.js';
 import { listN } from './tonight.js';
@@ -17,6 +17,9 @@ const CAT_NAME = { a: 'お菓子', b: '飲料', c: '冷凍食品', d: '精肉', 
 const ITEMS = { a: ['ポテトチップス', 'チョコレート'], b: ['お茶 2L', '炭酸水'], c: ['冷凍うどん', 'カップアイス'], d: ['豚こま肉', '鶏もも肉'], e: ['から揚げ弁当', 'ポテトサラダ'],
   f: ['トイレットペーパー', '歯みがき粉'], g: ['缶ビール', '日本酒'], h: ['キャベツ', 'にんじん'], i: ['食パン'], j: ['鮭の切り身', 'マグロの刺身'], k: ['卵 10個入り'],
   l: ['牛乳', 'ヨーグルト'], m: ['しょうゆ', 'マヨネーズ'], o: ['週刊誌'], q: ['焼きたてメロンパン'] };
+// 薬局（n）：西出入口を解放したあと、メモの1品が薬になる回がある（MED_P）。薬は薬局の棚にあって、薬品レジ（仮2）で先に会計する
+const MED = ['風邪薬', '胃薬', '目薬'], MED_P = 1 / 3;
+CAT_NAME.n = '薬局';
 // 怪異ごとの「捕まったときの結果」：hurt=体力が1減る（0で最初から） / steal=カゴの商品を1つ取られる（カゴが空なら最初から） / restart=すぐ最初から
 const MONSTER_KIND = { name: 'のっぺり', onCatch: 'hurt' };
 function renderHp() { $('hp').textContent = '体力 ' + '♥'.repeat(Math.max(0, G.hp)) + '♡'.repeat(hpMax() - Math.max(0, G.hp)); renderInv(); }   // 救急箱の「使う」の目印も合わせる
@@ -40,6 +43,7 @@ function onCatch() {
     const got = G.list.filter(i => i.got);
     if (!got.length) return caught();
     const it = got[Math.floor(Math.random() * got.length)]; it.got = false;
+    if (it.k === 'n') G.medPaid = false;                         // 薬を取られたら、薬品レジの会計もやり直し
     if (G.paid) G.paid = false;                                  // 会計後に取られたら、取り直して会計し直し
     renderMemo(); toast(`${MONSTER_KIND.name}に${it.name}を取られた`);
   } else return caught();
@@ -57,10 +61,23 @@ for (const [x, y, k] of [...shelfCells, ...bakeryCells.map(([x, y]) => [x, y, 'q
   if ([[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => reach.has((x + dx) + ',' + (y + dy)))) (catCells[k] ||= []).push([x, y]);
 }
 const regCell = regCells.find(c => c[2] === 'R');
+// 薬局の床：テープの内側（スタートからは行けない床）。薬の棚：そこに面した薬局の棚。薬品レジ：地図の「2」
+const pharmFloor = new Set();
+{
+  const q = [...TAPE].map(k => k.split(',').map(Number));
+  while (q.length) { const [x, y] = q.shift(); for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + dx, ny = y + dy, k = nx + ',' + ny; if (pharmFloor.has(k) || reach.has(k) || tileAt(nx, ny) !== '_') continue; pharmFloor.add(k); q.push([nx, ny]); } }
+}
+const medCells = shelfCells.filter(([x, y, k]) => k === 'n' && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => pharmFloor.has((x + dx) + ',' + (y + dy)))).map(([x, y]) => [x, y]);
+const medReg = []; for (let y = 0; y < D; y++) for (let x = 0; x < W; x++) if (tileAt(x, y) === '2') medReg.push([x, y]);
+const hasMed = () => G.list.some(i => i.k === 'n');
 function newList() {
   const cats = Object.keys(catCells).sort((a, b) => Math.random() - 0.5).slice(0, listN());
   // cell：この商品を取れるマス。その売り場のマスから毎回ランダムに1つ選ぶ（近づくと点滅する）
   G.list = cats.map(k => ({ k, name: ITEMS[k][Math.floor(Math.random() * ITEMS[k].length)], got: false, cell: catCells[k][Math.floor(Math.random() * catCells[k].length)] }));
+  const forceMed = G.forceMed !== undefined ? G.forceMed : Math.random() < MED_P;   // テスト用：G.forceMed = true / false
+  if (leftUnlocked() && medCells.length && medReg.length && G.list.length && forceMed)
+    G.list[G.list.length - 1] = { k: 'n', name: MED[Math.floor(Math.random() * MED.length)], got: false, cell: medCells[Math.floor(Math.random() * medCells.length)] };
+  G.medPaid = false;
   placeTargets(G.list);
   G.paid = false; G.startTime = performance.now(); G.hp = hpMax(); G.safeT = 0; renderHp(); renderMemo();
 }
@@ -68,6 +85,7 @@ function renderMemo() {
   const all = G.list.every(i => i.got);
   const n = G.list.filter(i => i.got).length, fold = $('memo').classList.contains('fold');
   $('memo').innerHTML = `<h3>買い物メモ <span class="sub">${n}/${G.list.length}</span><span class="tg">${fold ? '▼' : '▲'}</span></h3>` + G.list.map(i => `<div class="item ${i.got ? 'done' : ''}">${i.got ? '☑' : '☐'} ${i.name} <span class="sub">（${CAT_NAME[i.k]}）</span></div>`).join('')
+    + (hasMed() ? `<div class="step ${G.medPaid ? 'done' : ''}">${G.medPaid ? '☑' : '☐'} 薬は薬品レジで会計 <span class="sub">（薬局）</span></div>` : '')
     + `<div class="step ${G.paid ? 'done' : ''}">${G.paid ? '☑' : '☐'} 動くセルフレジで会計 <span class="sub">（R1）</span></div>`
     + `<div class="rest ${G.paid ? '' : 'sub'}">☐ 緑の誘導灯の出口から出る</div>` + (all && !G.paid ? '<div class="rest sub">全部そろった。レジへ</div>' : '')
     + (G.keys.size ? `<div class="rest sub">🔑 ${keyNames().join('、')}</div>` : '');
@@ -87,8 +105,14 @@ function nearAction() {
   }
   const ka = keyAction(); if (ka) return ka;   // 鍵を拾う、扉の鍵を開ける
   const ia = itemAction(); if (ia) return ia;  // 電池、救急箱を拾う
+  const ra = G.roomAction && G.roomAction(); if (ra) return ra;   // 場所のギミック（js/rooms.js）
+  // 薬品レジ：薬は、ここで先に会計する
+  const med = G.list.find(i => i.k === 'n');
+  if (med && !G.medPaid && medReg.some(([x, y]) => Math.hypot(p.x - x - .5, p.z - y - .5) < 1.3))
+    return med.got ? { type: 'medpay', label: `${med.name}を会計する（薬品レジ）` } : { type: 'none', label: '薬品レジ：薬はここで会計する' };
   if (regCell && !G.paid && Math.hypot(p.x - regCell[0] - .5, p.z - regCell[1] - .5) < 1.3)
-    return G.list.every(i => i.got) ? { type: 'pay', label: '会計する' } : { type: 'none', label: 'まだメモの物がそろっていない' };
+    return !G.list.every(i => i.got) ? { type: 'none', label: 'まだメモの物がそろっていない' }
+      : med && !G.medPaid ? { type: 'none', label: `${med.name}は、先に薬局の薬品レジで会計する` } : { type: 'pay', label: '会計する' };
   return null;
 }
 function doAction() {
@@ -97,6 +121,8 @@ function doAction() {
   else if (a.type === 'key' || a.type === 'unlock') doKeyAction(a);
   else if (a.type === 'item') doItemAction(a);
   else if (a.type === 'struggle') struggle();
+  else if (a.type === 'room') a.run();
+  else if (a.type === 'medpay') { G.medPaid = true; sfx('pay'); toast('ピッ……薬の会計が終わった。残りはセルフレジで'); renderMemo(); }
   else if (a.type === 'pay') { G.paid = true; sfx('pay'); EXITS[G.exitName].cells.forEach(([x, y]) => openCells.add(x + ',' + y)); toast('ピッ……会計が終わった。緑の誘導灯の出口へ'); renderMemo(); }
 }
 function win() {
@@ -110,7 +136,7 @@ function updateGoal() {
   $('prompt').style.display = a ? 'block' : 'none';
   if (a) $('prompt').textContent = a.type === 'none' ? a.label : (touch ? '' : 'E：') + a.label;
   $('act').style.display = touch && a && a.type !== 'none' ? 'flex' : 'none';
-  if (a && a.type !== 'none') $('act').textContent = a.type === 'pay' ? '会計' : a.type === 'unlock' ? '開ける' : a.type === 'item' ? '拾う' : a.type === 'struggle' ? '振りほどく' : a.type === 'key' ? (a.id === 'old' ? '開ける' : '拾う') : '取る';
+  if (a && a.type !== 'none') $('act').textContent = a.type === 'room' ? a.btn : a.type === 'pay' || a.type === 'medpay' ? '会計' : a.type === 'unlock' ? '開ける' : a.type === 'item' ? '拾う' : a.type === 'struggle' ? '振りほどく' : a.type === 'key' ? (a.id === 'old' || a.id === 'pharm' ? '開ける' : '拾う') : '取る';
   if (G.state === 'play' && G.paid && EXITS[G.exitName].cells.some(([x, y]) => x === Math.floor(p.x) && y === Math.floor(p.z))) win();
 }
 addEventListener('keydown', e => { if ((e.code === 'KeyE' || e.code === 'Space') && !(e.repeat && G.grab > 0)) doAction(); });   // 振りほどくのは押しっぱなしでは数えない
@@ -118,4 +144,4 @@ $('act').addEventListener('pointerdown', e => { e.stopPropagation(); doAction();
 $('memo').addEventListener('pointerdown', e => { e.stopPropagation(); $('memo').classList.toggle('fold'); renderMemo(); });   // スマホ：タップでたたむ／ひらく
 $('win').addEventListener('click', retry);
 
-export { MONSTER_KIND, renderHp, hurt, onCatch, catCells, regCell, newList, renderMemo, toast, nearAction, doAction, win, updateGoal };
+export { CAT_NAME, MED, medReg, hasMed, MONSTER_KIND, renderHp, hurt, onCatch, catCells, regCell, newList, renderMemo, toast, nearAction, doAction, win, updateGoal };

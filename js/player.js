@@ -1,7 +1,8 @@
 // 操作：キーボード、マウス、タッチ、歩く、開始画面と、選んだ扉から入る
 import { clearRun, refreshContinue } from './runsave.js';
 import { renderRecords } from './save.js';
-import { $, leftUnlocked, EXITS, openCells, entranceSpot, blockedAt, relockAll } from './map.js';
+import { $, leftUnlocked, EXITS, openCells, entranceSpot, blockedAt, relockAll, unlock, pharmUnlocked } from './map.js';
+import { resetRooms } from './rooms.js';
 import { placeKeys } from './keys.js';
 import { resetItems, toggleFlash } from './items.js';
 import { placeKasa } from './kasa.js';
@@ -34,7 +35,7 @@ addEventListener('keydown', e => { keys[e.code] = true; if (e.code === 'KeyF' &&
 addEventListener('keyup', e => { keys[e.code] = false; });
 const stick = { x: 0, y: 0 };
 function move(dx, dz) {
-  if (G.grab > 0 || G.state === 'carried') return;   // 足を掴まれている／運ばれている間は動けない
+  if (G.grab > 0 || G.state === 'carried' || G.hideT > 0) return;   // 足を掴まれている／運ばれている／個室に隠れている間は動けない
   if (!blockedAt(p.x + dx, p.z)) p.x += dx;
   if (!blockedAt(p.x, p.z + dz)) p.z += dz;
 }
@@ -60,6 +61,8 @@ function begin(name, opt = {}) {
   setSeal(!(leftUnlocked() && (G.startName === 'left' || G.exitName === 'left')));
   Object.assign(p, entranceSpot(name), { pitch: 0 });
   relockAll(); G.keys.clear();                 // 鍵と扉は毎回はじめから（西出入口の鍵の記録だけは残る）
+  if (pharmUnlocked()) unlock('pharmacy');    // 薬局の鍵を拾ったことがあれば、薬局のテープは最初から外れている
+  resetRooms();                                 // 場所のギミック（js/rooms.js）
   setMonster(!G.tourMode); spawnMonster(); newList(); placeKeys(); resetItems(); placeKasa(); resetYuka(); resetHita();
   G.extra = opt.extra || G.forceExtra || EXTRA[Math.floor(Math.random() * EXTRA.length)];
   G.extraBack = opt.extraBack || G.forceBack || EXTRA_BACK[Math.floor(Math.random() * EXTRA_BACK.length)];
@@ -89,19 +92,19 @@ $('mon').addEventListener('pointerdown', e => { e.stopPropagation(); setMonster(
 $('tour').addEventListener('click', e => { e.stopPropagation(); G.tourMode = !G.tourMode; setMonster(!G.tourMode); $('tour').classList.toggle('on', G.tourMode); $('tour').textContent = '見学モード（怪異なし）：' + (G.tourMode ? 'ON' : 'OFF'); });
 // 遊び方（開始画面の「📖 遊び方」）
 {
-  const ops = touch ? ['左をなぞって移動', '右をなぞって見回し', '右上の🔦で懐中電灯', '「忍」で忍び足（もう一度押すと解除）', '持ち物の枠をタップで使う', '「取る」ボタンで、拾う・カゴに入れる・会計'] : ['WASD / 矢印キーで移動', 'マウスで見回し', 'Shiftで走る', 'Cで忍び足', 'Fで懐中電灯', 'Eで、拾う・カゴに入れる・会計', '1〜4で持ち物を使う', 'Qでホイッスル', 'Vで音、Mで怪異のON/OFF'];
+  const ops = touch ? ['左をなぞって移動', '右をなぞって見回し', '右上の🔦で懐中電灯', '左のスティックを少しだけ倒すと忍び足', '持ち物の枠をタップで使う', '「取る」ボタンで、拾う・カゴに入れる・会計'] : ['WASD / 矢印キーで移動', 'マウスで見回し', 'Shiftで走る', 'Cで忍び足', 'Fで懐中電灯', 'Eで、拾う・カゴに入れる・会計', '1〜4で持ち物を使う', 'Qでホイッスル', 'Vで音、Mで怪異のON/OFF'];
   $('guideBody').innerHTML = `
 <h3>やること</h3><p>買い物メモの商品を、棚からカゴに入れる。<b>動くセルフレジ</b>で会計して、<b>緑の誘導灯が点いた出口</b>から出れば、脱出。</p>
 <h3>操作</h3><ul>${ops.map(t => '<li>' + t + '</li>').join('')}</ul>
 <h3>体力と持ち物</h3><ul><li>体力はハート3つ。怪異に当たると1つ減る。なくなったら終わり。</li><li><b>救急箱</b>は、使うとハートが1つ戻る。店内に1つと、バックヤードの<b>事務所</b>に1つある。<b>電池</b>は、店内にもバックヤードにも落ちていて、懐中電灯が切れたら自動で入れかわる。</li><li>持てるのは3つまで（持ち込みの🎒があれば4つ）。いっぱいだと拾えない。</li></ul>
-<h3>忍び足（「忍」ボタン / Cキー）</h3><ul><li>ゆっくり歩く（歩く速さの半分）かわりに、足音がほとんど鳴らない。</li><li>音につられて来る怪異（バックヤードの、天井から水が落ちてくるもの）に、気づかれにくくなる。</li><li>怪異に追われているときは、走って逃げたほうがいい。</li></ul>
+<h3>忍び足（${touch ? 'スティックを少しだけ倒す' : 'Cキー'}）</h3><ul><li>ゆっくり歩く（歩く速さの半分）かわりに、足音がほとんど鳴らない。</li><li>音につられて来る怪異（バックヤードの、天井から水が落ちてくるもの）に、気づかれにくくなる。</li><li>怪異に追われているときは、走って逃げたほうがいい。</li></ul>
 <h3>怪異のこと</h3><ul><li>怪異は毎回ちがう。知らない相手は、まず離れて様子を見る。</li><li>見つめている間だけ止まる怪異がいる。振り返る・目を離す・光を当てる、が効く相手もいる。</li><li>追いかけてくる怪異は、1分ほどで離れていく。</li><li>夜の途中で、びっくりすることが起きる（冷凍ケースが開く、缶が浮く、停電など）。ダメージはない。</li><li>5分たつと、店内の怪異がもう1体ふえる。</li></ul>
 <h3>鍵と扉</h3><ul><li>鍵を見つけると、行ける場所がふえる。バックヤードにも、鍵が必要。</li><li><b>西出入口（左）</b>の鍵を拾うと、体力の最大が1つふえて、次から左の出入口から入れる。同時に、<b>持ち込みアイテム</b>が使えるようになる。</li></ul>
 <h3>開始画面のこと</h3><ul><li>「今夜の条件」：夜ごとに、停電・霧・電池が少ない、などが変わる。「条件なし」にもできる。</li><li>「持ち込み」：西出入口の鍵を拾ったあとに、1つ選べる（懐中電灯・マイバッグ・安全第一・シューズ・ホイッスル）。</li><li>途中でやめても、「続きから」で、そのまま遊べる。</li></ul>`;
 }
 $('guideBtn').addEventListener('pointerup', e => { e.stopPropagation(); $('guide').style.display = 'block'; $('guide').scrollTop = 0; });
 $('guideClose').addEventListener('pointerup', e => { e.stopPropagation(); $('guide').style.display = 'none'; });
-$('how').innerHTML = (touch ? ['左をなぞって移動', '右をなぞって見回し', '右上の🔦で懐中電灯', '「忍」で忍び足', '持ち物の枠をタップで使う'] : ['WASD / 矢印キーで移動', 'マウスで見回し（ドラッグでも可）', 'Shiftで走る', 'Cで忍び足', 'Fで懐中電灯', '1〜3で持ち物', 'Vで音', 'Escでカーソル解除']).map(t => '<span>' + t + '</span>').join('、');
+$('how').innerHTML = (touch ? ['左をなぞって移動', '右をなぞって見回し', '右上の🔦で懐中電灯', 'スティックを少しだけ倒すと忍び足', '持ち物の枠をタップで使う'] : ['WASD / 矢印キーで移動', 'マウスで見回し（ドラッグでも可）', 'Shiftで走る', 'Cで忍び足', 'Fで懐中電灯', '1〜3で持ち物', 'Vで音', 'Escでカーソル解除']).map(t => '<span>' + t + '</span>').join('、');
 $('goR').textContent = '右の出入口から入る';
 // 左の出入口のボタン：西出入口の鍵を拾ったことがあれば選べる（開始画面を出すたびに見なおす）
 function refreshLeft() { const u = leftUnlocked(); $('goL').classList.toggle('lock', !u); $('goL').innerHTML = u ? '西出入口（左）から入る' : '🔒 西出入口（左）<small>西出入口の鍵を手に入れると選べる</small>'; }

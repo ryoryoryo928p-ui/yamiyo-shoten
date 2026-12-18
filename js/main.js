@@ -34,7 +34,9 @@ import { sfx, setMuted, isMuted } from './sound.js';
 import { updateBgm, setThreat } from './bgm.js';
 import { updateLate } from './late.js';
 import { updateEvents, lightEv, ambientEv, triggerEvent, evState } from './events.js';
+import { updateRooms, roomState, collapse } from './rooms.js';
 
+const SNEAK_STICK = 0.4;                            // スマホ：スティックをこれより小さく倒すと忍び足（いっぱいに倒して1）
 const AMBIENT_STORE = 0.35, AMBIENT_BACK = 0.12;   // 全体の明るさ：店内／バックヤード
 const LIGHT_STORE = 6.5, LIGHT_BACK = 3.5;          // 天井の明かり：店内／バックヤードのちらつく明かり
 
@@ -94,7 +96,10 @@ function frame(now) {
   if (keys.ArrowUp) fz -= 1; if (keys.ArrowDown) fz += 1;
   const l = Math.hypot(fx, fz); if (l > 1) { fx /= l; fz /= l; }
   // 歩き方：忍び足（C キー／スマホの「忍」）1.5、ふつう3.0、走る（Shift）5.2 m/秒。ニコニコさんに見られている間は2割遅い
-  const sneak = keys.KeyC || G.sneak, run0 = !sneak && (keys.ShiftLeft || keys.ShiftRight);
+  // スマホ：左のスティックを少しだけ倒すと忍び足（SNEAK_STICK より小さく倒している間。速さは倒し方によらず忍び足の速さ）
+  const sl = Math.hypot(stick.x, stick.y), stickSneak = sl > 0.05 && sl < SNEAK_STICK;
+  if (stickSneak && l > 0.05) { fx /= l; fz /= l; }
+  const sneak = keys.KeyC || G.sneak || stickSneak, run0 = !sneak && (keys.ShiftLeft || keys.ShiftRight);
   G.moveMode = l < 0.05 ? 'still' : sneak ? 'sneak' : run0 ? 'run' : 'walk';
   const sp = (sneak ? 1.5 : run0 ? 5.2 : 3.0) * (G.slow || 1) * speedMul() * dt;
   const s = Math.sin(p.yaw), c = Math.cos(p.yaw);
@@ -109,12 +114,12 @@ function frame(now) {
   // nearest ceiling lights
   const ds = lightsOn.map(q => ({ q, d: (q.x + .5 - p.x) ** 2 + (q.y + .5 - p.z) ** 2 })).sort((a, b) => a.d - b.d);
   updateFlicker(now / 1000);
-  pool.forEach((pl, i) => { const q = ds[i]; if (q) { pl.position.set(q.q.x + .5, H - 0.3, q.q.y + .5); pl.intensity = q.q.mode === 'flicker' ? LIGHT_BACK * q.q.level : LIGHT_STORE * lightMul() * lightEv(); } });
+  pool.forEach((pl, i) => { const q = ds[i]; if (q) { pl.position.set(q.q.x + .5, H - 0.3, q.q.y + .5); pl.intensity = q.q.mode === 'flicker' ? (G.breakerT > 0 ? LIGHT_STORE : LIGHT_BACK * q.q.level) : LIGHT_STORE * lightMul() * lightEv(); } });
   // バックヤードにいる間は、全体の明るさを下げる（懐中電灯が頼り）
   const inBack = regionAt(Math.floor(p.x), Math.floor(p.z)) === BACK;
-  ambient.intensity += ((inBack ? AMBIENT_BACK : AMBIENT_STORE * ambientMul() * ambientEv()) - ambient.intensity) * Math.min(1, dt * 3);
+  ambient.intensity += ((inBack ? (G.breakerT > 0 ? AMBIENT_STORE : AMBIENT_BACK) : AMBIENT_STORE * ambientMul() * ambientEv()) - ambient.intensity) * Math.min(1, dt * 3);
   updateDoors(dt); updateExitDoors(dt);
-  updateGoal(); updateTargets(); updateKeys(); updateItems(dt);
+  updateGoal(); updateTargets(); updateKeys(); updateItems(dt); updateRooms(dt);
   if (G.state === 'play') { G.safeT = Math.max(0, G.safeT - dt); G.freezeT = Math.max(0, G.freezeT - dt); }
   // ホイッスルで止まっている間（G.whistleT > 0）は、怪異をまったく動かさない（当たりも、タイマーも止まる）
   updateWhistle(dt);
@@ -132,5 +137,5 @@ function frame(now) {
   $('pos').textContent = `x ${p.x.toFixed(1)}  z ${p.z.toFixed(1)}`;
   requestAnimationFrame(frame);
 }
-window.__dbg = { triggerEvent, evState, EXITS, openCells, get exitName() { return G.exitName; }, get startName() { return G.startName; }, begin, showStart, exitDoors, leftUnlocked, get safeLeft() { return G.safeT; }, onCatch, get hp() { return G.hp; }, MONSTER_KIND, get list() { return G.list; }, get paid() { return G.paid; }, doAction, nearAction, catCells, regCell, swingDoors, slideDoors, p, camera, scene, mon, SB, blockedAt, get state() { return G.state; }, retry, lockedCells, keyItems, get keys() { return [...G.keys]; }, regionAt, ambient, G, items, useSlot, kasas, yuka, hita, byun, neji, guru, doro, nico, hiso, okai, pitos, lure };
+window.__dbg = { triggerEvent, evState, EXITS, openCells, get exitName() { return G.exitName; }, get startName() { return G.startName; }, begin, showStart, exitDoors, leftUnlocked, get safeLeft() { return G.safeT; }, onCatch, get hp() { return G.hp; }, MONSTER_KIND, get list() { return G.list; }, get paid() { return G.paid; }, doAction, nearAction, catCells, regCell, swingDoors, slideDoors, p, camera, scene, mon, SB, blockedAt, get state() { return G.state; }, retry, lockedCells, keyItems, get keys() { return [...G.keys]; }, regionAt, ambient, G, items, useSlot, kasas, yuka, hita, byun, neji, guru, doro, nico, hiso, okai, pitos, lure, roomState, collapse };
 requestAnimationFrame(frame);
