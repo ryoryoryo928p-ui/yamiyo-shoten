@@ -1,5 +1,5 @@
 // ミニマップ（左上）
-import { SHELF, SOLID, SHELF_COL, FLOOR_COL, $, W, D, tiles, blocked } from './map.js';
+import { SHELF, SOLID, SHELF_COL, FLOOR_COL, $, W, D, tiles, blocked, deco } from './map.js';
 import { G, p } from './state.js';
 
 // ---------- minimap ----------
@@ -10,7 +10,7 @@ const base = document.createElement('canvas'); base.width = mini.width; base.hei
   const g = base.getContext('2d');
   for (let y = 0; y < D; y++) for (let x = 0; x < W; x++) {
     const t = tiles[y][x]; if (t === '.') continue;
-    g.fillStyle = blocked.has(x + ',' + y) ? '#a33' : t === '#' ? '#778' : SHELF.includes(t) ? '#' + SHELF_COL[t].toString(16).padStart(6, '0') : t === 'q' ? '#b8742e' : SOLID.has(t) ? '#a86' : (FLOOR_COL[t] || '#333');
+    g.fillStyle = blocked.has(x + ',' + y) ? '#a33' : t === '#' ? '#778' : SHELF.includes(t) ? '#' + SHELF_COL[t].toString(16).padStart(6, '0') : t === 'q' ? '#b8742e' : SOLID.has(t) || deco.has(x + ',' + y) ? '#a86' : (FLOOR_COL[t] || '#333');
     g.fillRect(x * MS, y * MS, MS, MS);
   }
 }

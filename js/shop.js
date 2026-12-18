@@ -137,7 +137,8 @@ function updateGoal() {
   if (a) $('prompt').textContent = a.type === 'none' ? a.label : (touch ? '' : 'E：') + a.label;
   $('act').style.display = touch && a && a.type !== 'none' ? 'flex' : 'none';
   if (a && a.type !== 'none') $('act').textContent = a.type === 'room' ? a.btn : a.type === 'pay' || a.type === 'medpay' ? '会計' : a.type === 'unlock' ? '開ける' : a.type === 'item' ? '拾う' : a.type === 'struggle' ? '振りほどく' : a.type === 'key' ? (a.id === 'old' || a.id === 'pharm' ? '開ける' : '拾う') : '取る';
-  if (G.state === 'play' && G.paid && EXITS[G.exitName].cells.some(([x, y]) => x === Math.floor(p.x) && y === Math.floor(p.z))) win();
+  const outs = [EXITS[G.exitName], G.dockOpen && EXITS.dock].filter(Boolean);   // 搬入口のシャッターを長押しで上げたら、そこからも出られる（js/rooms.js）
+  if (G.state === 'play' && G.paid && outs.some(e => e.cells.some(([x, y]) => x === Math.floor(p.x) && y === Math.floor(p.z)))) win();
 }
 addEventListener('keydown', e => { if ((e.code === 'KeyE' || e.code === 'Space') && !(e.repeat && G.grab > 0)) doAction(); });   // 振りほどくのは押しっぱなしでは数えない
 $('act').addEventListener('pointerdown', e => { e.stopPropagation(); doAction(); });
