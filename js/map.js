@@ -19,7 +19,7 @@ const lightsOn = lightsAll.filter(l => l.mode !== 'dark');   // 光るもの（�
 const startMark = map.marks.find(m => m.kind === 'start');
 
 const tileAt = (x, y) => (x < 0 || y < 0 || x >= W || y >= D) ? '.' : tiles[y][x];
-// ---------- 出入口：右（最初から）／左（西出入口。鍵を取った次の回から）／搬入口（バックヤードのシャッター） ----------
+// ---------- 出入口：右（東出入口。最初から）／左（西出入口。鍵を取った次の回から）／搬入口（バックヤードのシャッター） ----------
 // 出入口のマス（D と L）は扉。会計して、その回の出口になった扉だけが開く（openCells に入る）
 const LS_LEFT = 'yamiyo.leftUnlocked';
 // 西出入口の鍵を拾ったことがあるか（ブラウザに記録）。拾った瞬間に記録するので、毎回読みなおす
