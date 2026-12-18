@@ -101,9 +101,9 @@ function step(heavy = 1) {
   if (G.state !== 'play') return;
   const fx = -Math.sin(p.yaw), fz = -Math.cos(p.yaw), dx = N.x - p.x, dz = N.z - p.z, l = Math.hypot(dx, dz) || 1;
   const dot = (fx * dx + fz * dz) / l, cr = (fx * dz - fz * dx) / l;
-  const dir = dot > 0.7 ? '前' : dot < -0.5 ? '後ろ' : cr > 0 ? '右' : '左';
-  const near = d < 6 ? 'すぐそこ' : d < 14 ? '近い' : '遠い';
-  caption(`のし……　のし……（${dir}・${near}）`, Math.round(15 + 15 * Math.max(0, 1 - d / 24)), Math.max(0.55, 1 - d / 40));
+  const arrow = dot > 0.7 ? '↑' : dot < -0.5 ? '↓' : cr > 0 ? '→' : '←';   // 向きは小さな矢印だけ。近さは字の大きさと濃さで表す（距離の言葉は出さない）
+  const k = Math.max(0, 1 - d / 22);                                          // 22m 以内で、近いほど 1
+  caption(`のし……　のし……${arrow}`, Math.round(13 + 36 * k * k), 0.45 + 0.55 * k);
 }
 
 function trigger() {
