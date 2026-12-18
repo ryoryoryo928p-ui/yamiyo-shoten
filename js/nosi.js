@@ -26,6 +26,7 @@ const GRACE_SEC = 2.0;      // 操作を返してから、追いはじめるま�
 const SPEED = 4.8;          // 追う速さ（m/秒）。プレイヤーは歩き3.0、走り5.2、忍び足1.5。のっぺり2.4
 const HIT_R = 0.9, DAMAGE = 1, STUN_SEC = 2.5, BACKOFF = 1.5;   // 触れる距離、体力、触れたあと止まる秒数、下がる距離
 const STARE_SEC = 3.5, FADE_SEC = 1.5, STARE_MAX = 9;           // 扉の向こうで見ている秒数、消える秒数、そこへ行くまでの最長
+const SIDE_W = 0.62;        // 扉を通るあいだの、体の幅の倍率（横向き）
 const GUIDE_AFTER = 12;     // 追われてからこの秒数たつか、閉まった扉に当たると、ミニマップでベーカリーの裏の扉がゆっくり点滅する
 const STEP_R = 35;          // 足音が聞こえる距離（m）
 
@@ -224,6 +225,9 @@ function updateNosi(dt, frozen) {
   const wob = walking ? Math.abs(Math.sin(N.t * Math.PI / 0.55)) * 0.06 : 0, face = Math.atan2(p.x - N.x, p.z - N.z);
   for (const m of [grp, leanMesh]) { m.position.set(N.x, N.y + wob, N.z); m.rotation.y = face; }
   grp.visible = !leanOn; leanMesh.visible = leanOn;
+  // 扉を通るあいだは横向きで肩をすぼめる（幅 SIDE_W 倍）。通りぬけたら、0.8秒かけて正面に向き直る（まろ：最初に食堂から出てくるときぐらい横にしてよい）
+  const turn = N.phase === 'emerge' ? Math.max(0, Math.min(1, (N.t - CUT_SEC) / 0.8)) : 1, sk = SIDE_W + (1 - SIDE_W) * turn * turn * (3 - 2 * turn);
+  leanMesh.scale.x = SIDE_W; grp.scale.x = sk;
   sway(dt, N.phase === 'chase');
   // 近くを歩くと、画面が少し揺れる
   const d = Math.hypot(p.x - N.x, p.z - N.z);
