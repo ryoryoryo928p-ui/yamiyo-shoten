@@ -8,13 +8,14 @@
 //         鏡（前に立つと3回に1回くらい、後ろに何か映る。演出）、封鎖された上のトイレ（近くを通るとたまにノックと水の音。演出）
 // 薬局の鍵・薬・薬品レジは js/keys.js と js/shop.js
 import * as THREE from '../vendor/three.module.js';
-import { $, W, D, H, tileAt, isSolid, regionAt, BACK, STORE, blocked, rubble, TAPE, lockedCells } from './map.js';
+import { $, W, D, H, tileAt, isSolid, regionAt, BACK, STORE, blocked, rubble, TAPE, lockedCells, DECO, deco, EXITS, openCells } from './map.js';
+import { hideStack, resetStacks, updatePeek } from './backstage.js';
 import { scene, camera } from './scene.js';
 import { G, p, mon } from './state.js';
 import { toast, hurt, catCells, CAT_NAME } from './shop.js';
 import { spatial, burst, tone, thud } from './sound.js';
 import { say } from './voice.js';
-import { GIVEUP_SEC } from './grid.js';
+import { GIVEUP_SEC, setLure } from './grid.js';
 import { resetPath } from './monster.js';
 import { kasas } from './kasa.js';
 import { guru } from './guru.js';
@@ -36,8 +37,9 @@ const CALL_SEC = 10;                                 // 店内放送：怪異が
 const PHONE_SEC = 10, PHONE_DELAY = 1.5;             // 電話：鳴っている秒数、引き出しを開けてから鳴るまで
 const BREAKER_SEC = 60;                              // ブレーカー：明るい秒数
 const COLD_SEC = 20;                                 // 冷蔵庫：この秒数ごとに体力-1
-const BOX_SEC = 30, BOX_AFTER = 15, BOX_RATE = 0.06; // 段ボール：ふさがる秒数、バックヤードにいてから起きうるまでの秒数、1秒あたりの起きやすさ
+const BOX_SEC = 30, BOX_AFTER = 15, BOX_RATE = 0.5;  // 段ボール：ふさがる秒数、バックヤードにいてから起きうるまでの秒数、積んだ所の前を通るときの1秒あたりの起きやすさ
 const STALL_USES = 2, STALL_SEC = 15;                // 個室：回数、最長の秒数
+const SHUTTER_HOLD = 8, SHUTTER_NOISE = 16;         // 搬入口のシャッター：長押しで上がりきるまでの秒数、上げる音が届く距離（m。怪異が10秒集まる）
 const MIRROR_P = 1 / 3;                              // 鏡：後ろに映る確率
 const KNOCK_R = 5;                                   // 封鎖トイレ：音が聞こえる距離（m）
 
@@ -49,7 +51,8 @@ const MONITOR = { x: 56.4, z: OFFICE.y1 + 1, nx: 0, nz: -1 }, MIC = { x: 55.9, z
 let DESK = { x: 56.5, z: 4.5 };
 for (let y = OFFICE.y0; y <= OFFICE.y1; y++) for (let x = OFFICE.x0; x <= OFFICE.x1; x++) if (tileAt(x, y) === 'S') DESK = { x: x + .5, z: y + .5 };
 // ブレーカー：バックヤードの左の通路の壁（壁に面した床のマス）
-const BREAKER = (() => { for (const y of [12, 11, 13, 10, 14]) if (tileAt(1, y) === 'B' && tileAt(0, y) === '#') return { x: 1.0, z: y + .5 }; return null; })();
+// ブレーカー：パンのキッチンを抜けた先の、上の通路の北の壁（まろの指定で、キッチンから移した）
+const BREAKER = (() => { for (const x of [6, 7, 5, 8]) if (tileAt(x, 1) === 'B' && tileAt(x, 0) === '#') return { x: x + .5, z: 1.0 }; return null; })();
 // トイレ：開いている部屋と、封鎖された部屋（引き戸から T の床をたどる）
 const toilets = [];
 for (let y = 0; y < D; y++) for (let x = 0; x < W; x++) {
@@ -73,6 +76,9 @@ const MIRROR = (() => {
   return null;
   function dz0(dy) { return dy * 0.49; }
 })();
+// 搬入口のシャッターの開閉ボタン：シャッターの右の壁（バックヤード側）
+const SHUTTER_BTN = (() => { const e = EXITS.dock; if (!e) return null; const xs = e.cells.map(c => c[0]), y = e.cells[0][1], x = Math.max(...xs) + 1;
+  return { x: x + .5, z: y - e.inZ * 0 + (e.inZ < 0 ? 0 : 1), nz: e.inZ, front: { x: x + .5, z: y + .5 + e.inZ * 0.9 } }; })();
 const SEALED = sealedWC ? { x: sealedWC.door[0] + .5, z: sealedWC.door[1] + .5 } : null;
 
 // ---------- 見た目 ----------
@@ -148,7 +154,7 @@ const breaker = new THREE.Group();
 box(breaker, 0.45, 0.6, 0.12, lam(0x8a9099), 0, 1.4, 0.06);
 const lever = box(breaker, 0.06, 0.18, 0.06, lam(0xc8302c), 0, 1.3, 0.15);
 breaker.add(at(new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.09), new THREE.MeshBasicMaterial({ map: canvasTex(64, 20, g => { g.fillStyle = '#f1d84a'; g.fillRect(0, 0, 64, 20); g.fillStyle = '#222'; g.font = 'bold 12px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('分電盤', 32, 11); }) })), 0, 1.62, 0.125));
-if (BREAKER) onWall(breaker, BREAKER.x, BREAKER.z, 1, 0);
+if (BREAKER) onWall(breaker, BREAKER.x, BREAKER.z, 0, 1);
 // トイレ：鏡、洗面台、便器
 const mirrorTex = { plain: null, ghost: null };
 {
@@ -178,6 +184,14 @@ if (MIRROR) {
   const wall = [[0, -1], [0, 1], [-1, 0], [1, 0]].find(([dx, dy]) => tileAt(bx + dx, by + dy) === '#') || [0, -1];
   wc.rotation.y = Math.atan2(-wall[0], -wall[1]);
   box(wc, 0.38, 0.4, 0.5, lam(0xf2f2ee), 0, 0.2, 0.05); box(wc, 0.42, 0.04, 0.52, lam(0xe2e2dc), 0, 0.42, 0.05); box(wc, 0.4, 0.4, 0.18, lam(0xf2f2ee), 0, 0.6, -0.27);
+}
+// 搬入口のシャッターの開閉ボタン（黄色い箱に、上・止・下の3つのボタン）
+if (SHUTTER_BTN) {
+  const g = new THREE.Group();
+  box(g, 0.28, 0.42, 0.1, lam(0xd9b81f), 0, 1.3, 0.05);
+  [[0xc8302c, 1.42], [0x222222, 1.3], [0x2a7a3a, 1.18]].forEach(([c, y]) => box(g, 0.1, 0.07, 0.04, lam(c), 0, y, 0.11));
+  g.add(at(new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.12), new THREE.MeshBasicMaterial({ map: canvasTex(80, 24, q => { q.fillStyle = '#e8e4d0'; q.fillRect(0, 0, 80, 24); q.fillStyle = '#222'; q.font = 'bold 13px sans-serif'; q.textAlign = 'center'; q.textBaseline = 'middle'; q.fillText('シャッター開閉', 40, 13); }) })), 0, 1.65, 0.01));
+  onWall(g, SHUTTER_BTN.x, SHUTTER_BTN.z, 0, SHUTTER_BTN.nz);
 }
 // 薬品レジの看板（天井から吊るす）
 for (let y = 0; y < D; y++) for (let x = 0; x < W; x++) if (tileAt(x, y) === '2') {
@@ -253,7 +267,8 @@ function resetRooms(saved) {
   G.room = Object.assign({ cam: 1, call: 1, phone: 1, breaker: 1, boxes: 1, stall: STALL_USES, drawer: 0 }, saved || {});
   Object.assign(R, { phoneDelay: -1, phoneT: 0, ringT: 0, inBackT: 0, boxT: 0, coldT: 0, inCold: false, mirrorLook: false, mirrorT: 0, mirrorCool: 0, knockT: 10 + Math.random() * 20 });
   G.camT = 0; G.camDots = null; G.call = null; G.breakerT = 0; G.hideT = 0;
-  rubble.clear(); rubbleGroup.clear(); lever.position.y = 1.3; drawScreen(false);
+  rubble.clear(); rubbleGroup.clear(); resetStacks(); lever.position.y = 1.3; drawScreen(false);
+  G.shutterLift = 0; G.dockOpen = false; R.hold = false; R.liftSnd = 0; R.lureT = 0; R.peekT = 0; R.peekCool = 8;
   $('stall').style.display = 'none'; $('callmenu').style.display = 'none'; document.body.classList.remove('cold');
 }
 
@@ -340,7 +355,13 @@ function roomAction() {
   if (!G.room.drawer && G.keysEmptyDrawer && near(DESK, 1.05)) return { type: 'room', label: '机の引き出しを開ける', btn: '開ける', run: () => { G.room.drawer = 1; burst({ vol: 0.2, freq: 700, q: 1, dur: 0.15 }); toast('引き出しは、空っぽだった'); G.onDrawer(); } };
   if (near({ x: MONITOR.x, z: MONITOR.z - 0.9 }, 1.0)) return G.room.cam ? { type: 'room', label: '防犯カメラのモニターを見る', btn: '見る', run: lookCamera } : { type: 'none', label: '防犯カメラ：砂あらししか映らない' };
   if (near({ x: MIC.x, z: MIC.z + 0.9 }, 1.0)) return G.room.call ? { type: 'room', label: '店内放送をする', btn: '放送', run: openCall } : { type: 'none', label: '店内放送：もう声が出ない' };
-  if (BREAKER && near({ x: BREAKER.x + 0.5, z: BREAKER.z }, 1.2)) return G.room.breaker ? { type: 'room', label: 'ブレーカーを上げる', btn: '上げる', run: raiseBreaker } : { type: 'none', label: G.breakerT > 0 ? 'ブレーカー：上がっている' : 'ブレーカー：焦げて、もう上がらない' };
+  if (BREAKER && near({ x: BREAKER.x, z: BREAKER.z + 0.6 }, 1.2)) return G.room.breaker ? { type: 'room', label: 'ブレーカーを上げる', btn: '上げる', run: raiseBreaker } : { type: 'none', label: G.breakerT > 0 ? 'ブレーカー：上がっている' : 'ブレーカー：焦げて、もう上がらない' };
+  // 搬入口のシャッターの開閉ボタン：会計したあとなら、出口がどこでも長押しで上げて出られる（早いけど、音で怪異が寄ってくる）
+  if (SHUTTER_BTN && near(SHUTTER_BTN.front, 1.1)) {
+    if (G.dockOpen || openCells.has(EXITS.dock.cells[0].join(','))) return { type: 'none', label: 'シャッター：開いている' };
+    if (!G.paid) return { type: 'none', label: 'シャッターの開閉ボタン：会計が済むまで動かない' };
+    return { type: 'room', label: `シャッターを上げる（長押し ${Math.floor((G.shutterLift || 0) * 100)}%）`, btn: '長押し', run: () => { R.hold = true; } };
+  }
   if (inWC(p.x, p.z)) return G.room.stall > 0 ? { type: 'room', label: `個室に隠れる（あと${G.room.stall}回）`, btn: '隠れる', run: hide } : { type: 'none', label: '個室：もう隠れられない気がする' };
   return null;
 }
@@ -373,7 +394,7 @@ function updateRooms(dt) {
   else R.coldT = Math.max(0, R.coldT - dt);
   // 段ボールが崩れる：バックヤードの通路で、前のほうがふさがる
   if (reg === BACK && tileAt(cx, cz) === 'B' && !inOffice(p.x, p.z)) R.inBackT += dt;
-  if (G.room.boxes && R.inBackT >= BOX_AFTER && reg === BACK && Math.random() < dt * BOX_RATE) collapse();
+  if (G.room.boxes && R.inBackT >= BOX_AFTER && reg === BACK && Math.random() < dt * BOX_RATE) { const st = nearStack(); if (st) collapse(st); }
   if (R.boxT > 0 && (R.boxT -= dt) <= 0) { rubble.clear(); rubbleGroup.clear(); resetPath(); toast('崩れた段ボールを、押しのけられるようになった'); }
   // 個室に隠れている
   if (G.hideT > 0) {
@@ -382,6 +403,8 @@ function updateRooms(dt) {
     $('stallT').textContent = Math.ceil(G.hideT);
     if (G.hideT <= 0) unhide('……息が続かない。個室から出た');
   }
+  updateShutter(dt);
+  updatePeek(dt);
   // 鏡
   if (MIRROR) {
     const fx = -Math.sin(p.yaw), fz = -Math.cos(p.yaw), dx = MIRROR.x - p.x, dz = MIRROR.z - p.z, d = Math.hypot(dx, dz);
@@ -397,29 +420,40 @@ function updateRooms(dt) {
     if (Math.random() < 0.5) knock(SEALED.x - 1, SEALED.z, 1); else flush(SEALED.x - 1, SEALED.z);
   }
 }
+addEventListener('keyup', e => { if (e.code === 'KeyE' || e.code === 'Space') R.hold = false; });
+for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) $('act').addEventListener(ev, () => { R.hold = false; });
+function updateShutter(dt) {
+  if (!SHUTTER_BTN || G.dockOpen) { R.hold = false; return; }
+  if (!R.hold || !G.paid || !near(SHUTTER_BTN.front, 1.3)) { R.hold = false; return; }
+  G.shutterLift = Math.min(1, (G.shutterLift || 0) + dt / SHUTTER_HOLD);
+  R.liftSnd -= dt; if (R.liftSnd <= 0) { R.liftSnd = 0.25; burst({ vol: 0.35, freq: 220 + Math.random() * 120, q: 0.8, dur: 0.22, type: 'lowpass' }); burst({ vol: 0.12, freq: 1800, q: 3, dur: 0.05, at: 0.1 }); }
+  R.lureT -= dt; if (R.lureT <= 0) { R.lureT = 1; setLure(SHUTTER_BTN.x, SHUTTER_BTN.z - 0.5, SHUTTER_NOISE, 10); }   // ガラガラという音で、近くの怪異が寄ってくる
+  if (G.shutterLift >= 1) { G.dockOpen = true; R.hold = false; EXITS.dock.cells.forEach(([x, y]) => openCells.add(x + ',' + y)); resetPath(); thud(0.7); toast('シャッターが上がりきった。搬入口から出られる'); }
+}
 function knock(x, z, v) { const s = spatial(x, z, 8); for (let i = 0; i < 3; i++) burst({ vol: 0.45 * v * (s.vol + 0.2), pan: s.pan, freq: 160, q: 0.8, dur: 0.07, type: 'lowpass', at: i * 0.28 }); }
 function flush(x, z) { const s = spatial(x, z, 9); for (let i = 0; i < 14; i++) burst({ vol: 0.12 * (s.vol + 0.15) * (1 - i / 16), pan: s.pan, freq: 500 + i * 40, q: 0.6, dur: 0.2, at: i * 0.12 }); }
-function collapse() {
-  // 前の向き（東西南北のどれか）の3〜5マス先で、通路を横切るマスの並び（幅3マスまで）をふさぐ
-  const fx = -Math.sin(p.yaw), fz = -Math.cos(p.yaw), [dx, dy] = Math.abs(fx) > Math.abs(fz) ? [Math.sign(fx), 0] : [0, Math.sign(fz)];
-  const cx = Math.floor(p.x), cz = Math.floor(p.z);
-  for (let n = 3; n <= 5; n++) {
-    const x = cx + dx * n, y = cz + dy * n;
-    const ok = (a, b) => tileAt(a, b) === 'B' && !isSolid(a, b) && regionAt(a, b) === BACK && !inOffice(a + .5, b + .5);
-    if (!ok(x, y) || [...Array(n)].some((_, i) => isSolid(cx + dx * i, cz + dy * i))) continue;
-    const cells = [[x, y]];
-    for (const s of [1, -1]) for (let i = 1; i <= 3; i++) { const a = x + dy * s * i, b = y + dx * s * i; if (!ok(a, b)) break; cells.push([a, b]); }
-    // 横切る並びが3マスまでで、両はしが壁など通れない所（＝通路がちゃんとふさがる）
-    if (cells.length > 3) continue;
-    const near0 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
-    if (cells.some(([a, b]) => near0.some(([ex, ey]) => tileAt(a + ex, b + ey) === 'P' || tileAt(a + ex, b + ey) === 'L'))) continue;   // 扉の前はさける
-    G.room.boxes = 0; R.boxT = BOX_SEC;
-    for (const [a, b] of cells) rubble.add(a + ',' + b);
-    buildRubble(cells); resetPath();
-    const s = spatial(x + .5, y + .5, 14); thud(0.9); for (let i = 0; i < 6; i++) burst({ vol: 0.25 * (s.vol + 0.3), pan: s.pan, freq: 300 + Math.random() * 500, q: 0.7, dur: 0.12, at: 0.05 + i * 0.09 });
-    toast('積んであった段ボールが崩れて、道がふさがった');
-    return;
-  }
+// 段ボールが崩れる：壁ぞいに積んだ段ボール（js/backstage.js）の前を通ろうとしたとき、前の通路へ崩れてふさぐ
+const stacks = DECO.boxes.filter(([x, y]) => deco.has(x + ',' + y)).map(([x, y]) => {
+  const d = [[0, 1], [0, -1], [1, 0], [-1, 0]].find(([dx, dy]) => tileAt(x + dx, y + dy) === 'B' && !deco.has((x + dx) + ',' + (y + dy)) && tileAt(x - dx, y - dy) === '#');
+  if (!d) return null;
+  const cells = []; for (let i = 1; i <= 4; i++) { const a = x + d[0] * i, b = y + d[1] * i; if (tileAt(a, b) !== 'B' || deco.has(a + ',' + b)) break; cells.push([a, b]); }
+  if (!cells.length || cells.length > 3) return null;   // 通路を横切って、ちゃんとふさがる所だけ
+  if (cells.some(([a, b]) => [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([ex, ey]) => 'PLK'.includes(tileAt(a + ex, b + ey))))) return null;   // 扉の前はさける
+  return { x, y, cells };
+}).filter(Boolean);
+function nearStack() {
+  const fx = -Math.sin(p.yaw), fz = -Math.cos(p.yaw);
+  return stacks.find(st => {
+    const [a, b] = st.cells[0], dx = a + .5 - p.x, dz = b + .5 - p.z, d = Math.hypot(dx, dz);
+    return d > 1.6 && d < 4.5 && (dx * fx + dz * fz) / d > 0.5 && !st.cells.some(([u, v]) => u === Math.floor(p.x) && v === Math.floor(p.z));
+  });
 }
-
+function collapse(st = nearStack() || stacks[0]) {
+  if (!st) return;
+  G.room.boxes = 0; R.boxT = BOX_SEC;
+  for (const [a, b] of st.cells) rubble.add(a + ',' + b);
+  buildRubble(st.cells); hideStack(st.x, st.y); resetPath();
+  const [x, y] = st.cells[0], s = spatial(x + .5, y + .5, 14); thud(0.9); for (let i = 0; i < 6; i++) burst({ vol: 0.25 * (s.vol + 0.3), pan: s.pan, freq: 300 + Math.random() * 500, q: 0.7, dur: 0.12, at: 0.05 + i * 0.09 });
+  toast('積んであった段ボールが崩れて、道がふさがった');
+}
 export { resetRooms, updateRooms, roomAction, inWC, OFFICE, R as roomState, collapse };

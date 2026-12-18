@@ -169,7 +169,8 @@ function updateExitDoors(dt) {
   for (const d of exitDoors) {
     const open = openCells.has(d.e.cells[0][0] + ',' + d.e.cells[0][1]);
     const near = Math.hypot(p.x - d.e.cx, p.z - d.e.cz) < 2.6;
-    const target = open && (d.e.kind === 'shutter' || near) ? 1 : 0;
+    // シャッターは、開閉ボタンを長押ししている途中なら、その分だけ上がっている（js/rooms.js の G.shutterLift）
+    const target = open && (d.e.kind === 'shutter' || near) ? 1 : d.e.kind === 'shutter' ? (G.shutterLift || 0) : 0;
     d.a += (target - d.a) * Math.min(1, dt * (d.e.kind === 'shutter' ? 2 : target ? 5 : 2.5));
     for (const q of d.panels) q.pg.position.x = q.side * q.w * 0.95 * d.a;
     if (d.shutter) { const k = Math.max(0.04, 1 - d.a); d.shutter.scale.y = 2.3 * k; d.shutter.position.y = 2.3 - 2.3 * k / 2; d.label.visible = d.a < 0.5; }
