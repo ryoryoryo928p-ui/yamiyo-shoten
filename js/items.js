@@ -131,7 +131,7 @@ function useSlot(i) {
 // 予備の電池に入れかえる。なければ false
 function swapBattery() {
   const i = G.inv.indexOf('battery'); if (i < 0) return false;
-  G.inv.splice(i, 1); G.battery = G.batCap = BATTERY_SEC * batMul(); renderInv(); sfx('swap'); return true;
+  G.inv.splice(i, 1); G.battery = G.batCap = BATTERY_SEC * batMul(); G.swapN = (G.swapN || 0) + 1; renderInv(); sfx('swap'); return true;   // swapN：右手の電池交換の動き（js/hand.js）
 }
 function toggleFlash() {
   sfx('click');

@@ -72,14 +72,15 @@ const qScene = new THREE.Scene(), qCam = new THREE.OrthographicCamera(-1, 1, 1, 
 // 置き場所（カメラから見て）と揺れ
 const BASE = new THREE.Vector3(0.13, -0.105, -0.3);
 rig.scale.setScalar(0.7);
-const st = { yaw: 0, pitch: 0, lagX: 0, lagY: 0, drop: 0, shake: 0, hp: null };
+const st = { yaw: 0, pitch: 0, lagX: 0, lagY: 0, drop: 0, shake: 0, hp: null, bat: null, swapN: 0, swapT: 0, deadT: 0 };
+const SWAP_SEC = 0.6, DEAD_SEC = 0.8;   // 電池を替えるとき手が下がって戻る秒、電池切れで懐中電灯を振る秒
 function resizeHand(w, h) {
   hCam.aspect = w / h; hCam.updateProjectionMatrix();   // 手は視野を狭く（50度）して、ゆがみを少なくする
   rt.setSize(Math.max(1, Math.round(w / PIXEL)), Math.max(1, Math.round(h / PIXEL)));
 }
 // 毎コマ：ゲームの画面を描いたあとに呼ぶ。moving：0〜1（歩いているか）、run：走っているか、amb：いまの全体の明るさ
 function renderHand(dt, moving, run, ambI) {
-  if (G.state === 'wait') return;
+  if (G.state === 'wait') { st.hp = st.bat = null; return; }
   // 見回すと、手が少し遅れてついてくる
   const dy = p.yaw - st.yaw, dp = p.pitch - st.pitch; st.yaw = p.yaw; st.pitch = p.pitch;
   st.lagX += (Math.max(-0.08, Math.min(0.08, dy)) * 0.6 - st.lagX) * Math.min(1, dt * 10);
@@ -89,12 +90,19 @@ function renderHand(dt, moving, run, ambI) {
   // 体力が減ったら、手がびくっとする
   if (st.hp !== null && G.hp < st.hp) st.shake = 0.35; st.hp = G.hp;
   st.shake = Math.max(0, st.shake - dt);
+  // 電池を替えた→手を一度下げて戻す。電池が切れた→懐中電灯を2回振る
+  if ((G.swapN || 0) !== st.swapN) { st.swapN = G.swapN || 0; st.swapT = SWAP_SEC; }
+  if (st.bat !== null && st.bat > 0 && G.battery <= 0) st.deadT = DEAD_SEC;
+  st.bat = G.battery;
+  st.swapT = Math.max(0, st.swapT - dt); st.deadT = Math.max(0, st.deadT - dt);
+  const swap = st.swapT > 0 ? Math.sin(Math.PI * (1 - st.swapT / SWAP_SEC)) : 0;
+  const dead = st.deadT > 0 ? Math.sin((1 - st.deadT / DEAD_SEC) * Math.PI * 4) * (st.deadT / DEAD_SEC) : 0;
   const a = (run ? 1.7 : 1) * moving, b = p.bob, sh = st.shake > 0 ? st.shake * 0.04 : 0;
   rig.position.set(
     BASE.x + Math.cos(b) * 0.007 * a + st.lagX * 0.25 + (Math.random() - 0.5) * sh,
-    BASE.y - Math.abs(Math.sin(b)) * 0.008 * a - st.drop * 0.04 - st.lagY * 0.15 + (Math.random() - 0.5) * sh,
+    BASE.y - Math.abs(Math.sin(b)) * 0.008 * a - st.drop * 0.04 - swap * 0.07 - st.lagY * 0.15 + (Math.random() - 0.5) * sh,
     BASE.z);
-  rig.rotation.set(0.06 - st.drop * 0.35 + st.lagY * 0.8, 0.03 + st.lagX * 1.2, -0.05 + Math.cos(b) * 0.02 * a);
+  rig.rotation.set(0.06 - st.drop * 0.35 - swap * 0.5 + st.lagY * 0.8 + dead * 0.15, 0.03 + st.lagX * 1.2, -0.05 + Math.cos(b) * 0.02 * a + dead * 0.35);
   // レンズ：懐中電灯の光と同じだけ光る（電池が少ないとちらつく）
   const k = G.flashOn ? Math.min(1, flash.intensity / 2.2) : 0;
   mLens.color.setHex(LENS).multiplyScalar(0.12 + 0.88 * k);
