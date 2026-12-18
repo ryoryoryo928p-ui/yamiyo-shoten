@@ -37,7 +37,7 @@ const CALL_SEC = 10;                                 // 店内放送：怪異が
 const PHONE_SEC = 10, PHONE_DELAY = 1.5;             // 電話：鳴っている秒数、引き出しを開けてから鳴るまで
 const BREAKER_SEC = 60;                              // ブレーカー：明るい秒数
 const COLD_SEC = 20;                                 // 冷蔵庫：この秒数ごとに体力-1
-const BOX_SEC = 30, BOX_AFTER = 15, BOX_RATE = 0.5;  // 段ボール：ふさがる秒数、バックヤードにいてから起きうるまでの秒数、積んだ所の前を通るときの1秒あたりの起きやすさ
+const BOX_SEC = 30, BOX_AFTER = 15, BOX_RATE = 0.5;  // 段ボール：ふさがる秒数、バックヤードにいてから起きうるまでの秒数、積んだ所の前を通るときの1秒あたりの起きやすさ（忍び足なら崩れない）
 const STALL_USES = 2, STALL_SEC = 15;                // 個室：回数、最長の秒数
 const SHUTTER_HOLD = 8, SHUTTER_NOISE = 16;         // 搬入口のシャッター：長押しで上がりきるまでの秒数、上げる音が届く距離（m。怪異が10秒集まる）
 const MIRROR_P = 1 / 3;                              // 鏡：後ろに映る確率
@@ -394,7 +394,7 @@ function updateRooms(dt) {
   else R.coldT = Math.max(0, R.coldT - dt);
   // 段ボールが崩れる：バックヤードの通路で、前のほうがふさがる
   if (reg === BACK && tileAt(cx, cz) === 'B' && !inOffice(p.x, p.z)) R.inBackT += dt;
-  if (G.room.boxes && R.inBackT >= BOX_AFTER && reg === BACK && Math.random() < dt * BOX_RATE) { const st = nearStack(); if (st) collapse(st); }
+  if (G.room.boxes && R.inBackT >= BOX_AFTER && reg === BACK && (G.moveMode === 'walk' || G.moveMode === 'run') && Math.random() < dt * BOX_RATE) { const st = nearStack(); if (st) collapse(st); }
   if (R.boxT > 0 && (R.boxT -= dt) <= 0) { rubble.clear(); rubbleGroup.clear(); resetPath(); toast('崩れた段ボールを、押しのけられるようになった'); }
   // 個室に隠れている
   if (G.hideT > 0) {
