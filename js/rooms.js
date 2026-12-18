@@ -190,7 +190,7 @@ if (SHUTTER_BTN) {
   const g = new THREE.Group();
   box(g, 0.28, 0.42, 0.1, lam(0xd9b81f), 0, 1.3, 0.05);
   [[0xc8302c, 1.42], [0x222222, 1.3], [0x2a7a3a, 1.18]].forEach(([c, y]) => box(g, 0.1, 0.07, 0.04, lam(c), 0, y, 0.11));
-  g.add(at(new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.12), new THREE.MeshBasicMaterial({ map: canvasTex(80, 24, q => { q.fillStyle = '#e8e4d0'; q.fillRect(0, 0, 80, 24); q.fillStyle = '#222'; q.font = 'bold 13px sans-serif'; q.textAlign = 'center'; q.textBaseline = 'middle'; q.fillText('シャッター開閉', 40, 13); }) })), 0, 1.65, 0.01));
+  g.add(at(new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.12), new THREE.MeshBasicMaterial({ map: canvasTex(80, 24, q => { q.fillStyle = '#e8e4d0'; q.fillRect(0, 0, 80, 24); q.fillStyle = '#222'; q.font = 'bold 10px sans-serif'; q.textAlign = 'center'; q.textBaseline = 'middle'; q.fillText('シャッター開閉', 40, 13); }) })), 0, 1.65, 0.01));
   onWall(g, SHUTTER_BTN.x, SHUTTER_BTN.z, 0, SHUTTER_BTN.nz);
 }
 // 薬品レジの看板（天井から吊るす）
