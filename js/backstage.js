@@ -19,7 +19,7 @@ const lam = (c, o = {}) => new THREE.MeshLambertMaterial({ color: c, ...o });
 const unit = new THREE.BoxGeometry(1, 1, 1);
 const add = (w, h, d, mat, x, y, z, parent = scene) => { const m = new THREE.Mesh(unit, mat); m.scale.set(w, h, d); m.position.set(x, y, z); parent.add(m); return m; };
 function canvasTex(w, h, draw) { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d')); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.magFilter = t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; return t; }
-const plate = (text, w = 0.5, bg = '#e8e4d0', fg = '#222') => new THREE.Mesh(new THREE.PlaneGeometry(w, w * 0.28), new THREE.MeshBasicMaterial({ map: canvasTex(100, 28, g => { g.fillStyle = bg; g.fillRect(0, 0, 100, 28); g.fillStyle = fg; g.font = 'bold 15px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, 50, 15); }) }));
+const plate = (text, w = 0.5, bg = '#e8e4d0', fg = '#222') => new THREE.Mesh(new THREE.PlaneGeometry(w, w * 0.28), new THREE.MeshBasicMaterial({ map: canvasTex(100, 28, g => { g.fillStyle = bg; g.fillRect(0, 0, 100, 28); g.fillStyle = fg; let fs = 15; g.font = 'bold ' + fs + 'px sans-serif'; const mw = g.measureText(text).width; if (mw > 92) { fs = Math.floor(fs * 92 / mw); g.font = 'bold ' + fs + 'px sans-serif'; } g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, 50, 15); }) }));
 // 壁から外へ向く向き（壁のないほう）
 const outDir = (x, y) => [[1, 0], [-1, 0], [0, 1], [0, -1]].find(([dx, dy]) => tileAt(x - dx, y - dy) === '#' && tileAt(x + dx, y + dy) === 'B') || [1, 0];
 const steel = lam(0xb8bcc2), dsteel = lam(0x7d838c), dark = lam(0x1c1d20);
