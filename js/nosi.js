@@ -49,11 +49,28 @@ function artTex(rows) {
   return t;
 }
 const PX = 1.9 / 28;                                                // のっぺりと同じ1ドットの大きさ
-const WID = NOSI.stand[0].length * PX, HGT = NOSI.stand.length * PX;   // 約1.63m × 2.85m
-const texStand = artTex(NOSI.stand), texLean = artTex(NOSI.lean);
-const mat = new THREE.MeshLambertMaterial({ map: texStand, emissiveMap: texStand, emissive: 0xffffff, emissiveIntensity: 0.35, transparent: true, alphaTest: 0.5 });
-const geo = new THREE.PlaneGeometry(WID, HGT); geo.translate(0, HGT / 2, 0);   // 足もとが原点
-const mesh = new THREE.Mesh(geo, mat); mesh.visible = false; scene.add(mesh);
+const HEAD_W = NOSI.head[0].length * PX, HEAD_H = NOSI.head.length * PX, BODY_W = NOSI.body[0].length * PX, BODY_H = NOSI.body.length * PX;   // 頭 約0.82×0.68m、体 約2.04×2.18m（全高 約2.85m）
+const LEAN_W = NOSI.lean[0].length * PX, LEAN_H = NOSI.lean.length * PX;
+const texHead = artTex(NOSI.head), texBody = artTex(NOSI.body), texLean = artTex(NOSI.lean);
+const mkMat = t => new THREE.MeshLambertMaterial({ map: t, emissiveMap: t, emissive: 0xffffff, emissiveIntensity: 0.35, transparent: true, alphaTest: 0.5 });
+const mats = [mkMat(texHead), mkMat(texBody), mkMat(texLean)];
+const plane = (w, h) => { const g = new THREE.PlaneGeometry(w, h); g.translate(0, h / 2, 0); return g; };   // 足もと（頭は首）が原点
+const leanMesh = new THREE.Mesh(plane(LEAN_W, LEAN_H), mats[2]); leanMesh.visible = false; scene.add(leanMesh);   // 扉をくぐる途中の1枚絵
+const grp = new THREE.Group(); grp.visible = false; scene.add(grp);                                        // 立っている姿：体と、首で振る頭
+const bodyMesh = new THREE.Mesh(plane(BODY_W, BODY_H), mats[1]); grp.add(bodyMesh);
+const headPivot = new THREE.Group(); headPivot.position.y = BODY_H - 0.04; grp.add(headPivot);              // 首（体の上の真ん中）
+const headMesh = new THREE.Mesh(plane(HEAD_W, HEAD_H), mats[0]); headPivot.add(headMesh);
+const setOpacity = (o, at) => mats.forEach(m => { m.opacity = o; m.alphaTest = at; });
+let leanOn = false;
+// 首振り：ゆっくり左右に振り続ける。追跡中は少し大きく、速く（おすすめの値）
+const SWAY = { idle: { sec: 3.4, tilt: 0.20, shift: 0.10 }, chase: { sec: 1.9, tilt: 0.40, shift: 0.22 } };
+let swayPh = 0;
+function sway(dt, chasing) {
+  const c = chasing ? SWAY.chase : SWAY.idle;
+  swayPh += dt / c.sec * Math.PI * 2;
+  const s = Math.sin(swayPh);
+  headPivot.rotation.z = -s * c.tilt; headPivot.position.x = s * c.shift;   // 首をかしげて、頭が横へずれる
+}
 // 開いた扉の奥（暗い戸口）と、食堂のうす明かり
 const hole = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 2.05), new THREE.MeshBasicMaterial({ color: 0x0a0806 }));
 hole.visible = false; scene.add(hole);
@@ -89,9 +106,9 @@ function setLocks(on) {
 }
 function reset() {
   N.phase = 'idle'; N.t = 0; N.stun = 0; N.chaseT = 0; N.guide = false; N.bump = {}; N.run = G.startTime; N.wasIn = false;
-  mesh.visible = false; mat.opacity = 1; mat.alphaTest = 0.5; setDoorOpen(false); setLocks(false); G.cutT = 0; G.nosiChase = false; G.holdOpen = null; G.nosiGuide = false;
+  grp.visible = leanMesh.visible = false; setOpacity(1, 0.5); setDoorOpen(false); setLocks(false); G.cutT = 0; G.nosiChase = false; G.holdOpen = null; G.nosiGuide = false;
 }
-function stop() { mesh.visible = false; N.phase = 'done'; setLocks(false); G.nosiChase = false; G.holdOpen = null; G.cutT = 0; G.nosiGuide = false; setDoorOpen(false); }
+function stop() { grp.visible = leanMesh.visible = false; N.phase = 'done'; setLocks(false); G.nosiChase = false; G.holdOpen = null; G.cutT = 0; G.nosiGuide = false; setDoorOpen(false); }
 
 // 足音：低い「どすっ」と、床がきしむ雑音。近いほど大きい。字幕にも出す（近さと向き）
 function step(heavy = 1) {
@@ -110,14 +127,14 @@ function trigger() {
   G.room.nosi = 0; N.phase = 'emerge'; N.t = 0; G.cutT = CUT_SEC;
   // 食堂の扉の中から
   N.x = shokudo.x - 0.7; N.z = shokudo.z; N.y = 0; N.lean = 1;
-  setDoorOpen(true); mesh.visible = true; mat.opacity = 1;
+  setDoorOpen(true); grp.visible = leanMesh.visible = true; setOpacity(1, 0.5);
   G.nosiChase = true; setLocks(true);   // 出てきた時から：ほかのバックヤードの怪異は消え、売場への扉はベーカリーの裏だけになる
   if (G.calmRooms) G.calmRooms();      // ブレーカーを落とし、崩れた段ボールをどける（js/rooms.js）
   thud(0.9); burst({ vol: 0.5, freq: 400, q: 0.5, dur: 0.25, type: 'lowpass' }); tone({ freq: 95, type: 'square', dur: 0.12, vol: 0.12, slide: 0.5 });
   caption('バタン！（右の方で、扉が開いた）', 26, 1, 1.4);
   N.from = { yaw: p.yaw, pitch: p.pitch };
 }
-function setLean(on) { const t = on ? texLean : texStand; if (mat.map !== t) { mat.map = mat.emissiveMap = t; mat.needsUpdate = true; } }
+function setLean(on) { leanOn = on; }
 function startChase() {
   N.phase = 'chase'; N.chaseT = 0;
   toast('ガチャン、ガチャン……どこかの扉に、鍵がかかる音がした');
@@ -127,7 +144,7 @@ function updateNosi(dt, frozen) {
   if (N.run !== G.startTime) reset();
   if (N.phase === 'done') return;
   if (!G.monsterOn || G.tourMode) { if (N.phase !== 'idle') stop(); return; }   // 怪異 OFF／見学モード：出ない（途中で切ったら消える）
-  if (G.state === 'wait') { mesh.visible = false; return; }
+  if (G.state === 'wait') { grp.visible = leanMesh.visible = false; return; }
   const cx = Math.floor(p.x), cz = Math.floor(p.z), preg = regionAt(cx, cz);
   if (N.phase === 'idle') {
     const inO = inOffice(p.x, p.z);
@@ -199,14 +216,15 @@ function updateNosi(dt, frozen) {
       } else if ((N.stareT = (N.stareT || 0) + dt) > STARE_SEC) { N.phase = 'fade'; N.t = 0; G.holdOpen = null; }
     }
   } else if (N.phase === 'fade') {
-    mat.alphaTest = 0.02; mat.opacity = Math.max(0, 1 - N.t / FADE_SEC);
+    setOpacity(Math.max(0, 1 - N.t / FADE_SEC), 0.02);
     if (N.t >= FADE_SEC) { stop(); return; }
   }
   // 姿：板はいつもプレイヤーを向く。歩くと重く上下に揺れる
   const walking = N.phase === 'chase' && N.stun <= 0 && !frozen;
-  mesh.position.set(N.x, N.y + (walking ? Math.abs(Math.sin(N.t * Math.PI / 0.55)) * 0.06 : 0), N.z);
-  mesh.rotation.y = Math.atan2(p.x - N.x, p.z - N.z);
-  mesh.visible = true;
+  const wob = walking ? Math.abs(Math.sin(N.t * Math.PI / 0.55)) * 0.06 : 0, face = Math.atan2(p.x - N.x, p.z - N.z);
+  for (const m of [grp, leanMesh]) { m.position.set(N.x, N.y + wob, N.z); m.rotation.y = face; }
+  grp.visible = !leanOn; leanMesh.visible = leanOn;
+  sway(dt, N.phase === 'chase');
   // 近くを歩くと、画面が少し揺れる
   const d = Math.hypot(p.x - N.x, p.z - N.z);
   if ((N.phase === 'chase' || N.phase === 'stare') && d < 8) camera.position.y += Math.sin(performance.now() / 45) * 0.012 * (1 - d / 8);
