@@ -1,5 +1,5 @@
 // ネジネジくん（店内）：頭が中心に向かって捻れている男の子
-// 見つけると、その場で約3秒、手足をバタバタ → まっすぐ突っ込む（止まらず、曲がらない）。壁や物に当たったら約30秒止まる
+// 見つけると、その場で約3秒、手足をバタバタ → まっすぐ突っ込む（止まらず、曲がらない）。壁や物に当たったら6秒止まる（2026-12-18 まろの変更。前は30秒）
 // 案：見つける距離8m、突っ込む速さ秒速7m、当たったら体力-1
 import * as THREE from '../vendor/three.module.js';
 import { STORE, W, isSolid, regionAt, blockedAt } from './map.js';
@@ -11,7 +11,7 @@ import { artTex } from './art.js';
 import { spatial, burst, thud } from './sound.js';
 import { bfsFrom, wander, randomFloor, GIVEUP_SEC } from './grid.js';
 
-const SEE = 8, FLAIL_SEC = 3, SPEED = 7, STUN_SEC = 30, WALK = 1.1, DAMAGE = 1, HIT_R = 0.7;
+const SEE = 8, FLAIL_SEC = 3, SPEED = 7, STUN_SEC = 6, WALK = 1.1, DAMAGE = 1, HIT_R = 0.7;
 // 仮のドット絵（12×18）：渦を巻く頭。A/B は手足の位置ちがい（バタバタ）
 const HEAD = ['...kkkkkk...', '..kssssssk..', '.kssskkssk..'.replace('k..', 'sk.'), '.kskkssksk..'.replace('k..', 'sk.'), '.ksskksksk..'.replace('k..', 'sk.'), '..kssssssk..', '...kkskkk...'];
 const BODY_A = ['....bbbb....', 's..bbbbbb..s', '.sbbbbbbbbs.', '...bbbbbb...', '...bbbbbb...', '...nn..nn...', '..nn....nn..', '..n......n..', '.dd......dd.', '............', '............'];
