@@ -1,7 +1,7 @@
 // バックヤードの作り込み（2026-12-18、まろが見て回った感想から）
 // - ベーカリーの裏（左の縦の通路）はパンのキッチン：オーブン、作業台、パンの台車、粉袋（通れない置き物は map.js の DECO）
 // - 通路の壁ぞいに積んだ段ボール（崩れるのはここだけ。js/rooms.js）
-// - 搬入口のシャッターの左に通用口（開かない飾り）
+// - 搬入口の壁の一番左に通用口（開かない飾り）
 // - 事務所の横（上の壁の、テープとバリケードの奥）：入れない飾りの部屋。テープの奥は女子更衣室、
 //   バリケードの奥は短い通路で、左に倉庫（手前）と食堂（奥）、右に休憩室（手前）と男子更衣室（奥）
 //   テープの奥の女子更衣室は、中を見せずにテープで封鎖された扉だけ
@@ -71,7 +71,8 @@ function resetStacks() { for (const g of Object.values(stackMeshes)) g.visible =
 
 // ---------- 搬入口の左の通用口（開かない飾り） ----------
 if (EXITS.dock) {
-  const e = EXITS.dock, xs = e.cells.map(c => c[0]), x = Math.min(...xs) - 1, y = e.cells[0][1];
+  const e = EXITS.dock, xs = e.cells.map(c => c[0]), y = e.cells[0][1], yi = y + (e.inZ < 0 ? 1 : -1);
+  let x = Math.min(...xs) - 1; while (tileAt(x - 1, yi) === 'B' && tileAt(x - 1, y) === '#') x--;   // 搬入口の壁の、バックヤードの一番左
   const z = e.inZ < 0 ? y : y + 1, n = e.inZ;   // 壁のバックヤード側の面と、その向き
   if (tileAt(x, y) === '#') {
     add(0.98, 2.15, 0.06, lam(0x5d6470), x + .5, 1.075, z + n * 0.03);           // 枠
@@ -82,6 +83,8 @@ if (EXITS.dock) {
   }
 }
 
+// 食堂の扉：のしのしさま（js/nosi.js）が、ここから出てくる
+const shokudo = { x: 0, z: 0, side: -1, mesh: null };
 // ---------- 事務所の横：入れない飾りの部屋（上の壁のテープとバリケードの奥。地図の外側に作る） ----------
 {
   const wallM = lam(0xbfc2c8), floorM = lam(0x3c3a44), ceilM = lam(0x1b1d24), doorM = lam(0x8a7a62), locker = lam(0x8f9aa8);
@@ -90,7 +93,7 @@ if (EXITS.dock) {
     add(x1 - x0, H, 0.2, wallM, (x0 + x1) / 2, H / 2, z0 - 0.1); add(0.2, H, z1 - z0, wallM, x0 - 0.1, H / 2, (z0 + z1) / 2); add(0.2, H, z1 - z0, wallM, x1 + 0.1, H / 2, (z0 + z1) / 2);
   };
   const door = (x, z, side, label) => {   // 通路の壁の扉（side：-1＝左の壁、1＝右の壁。扉は通路へ向く）
-    add(0.06, 2.05, 0.9, doorM, x - side * 0.03, 1.025, z); add(0.1, 0.05, 0.05, lam(0xc0c4ca), x - side * 0.08, 1.0, z - 0.3);
+    const m = add(0.06, 2.05, 0.9, doorM, x - side * 0.03, 1.025, z); if (label === '食堂') Object.assign(shokudo, { x, z, side, mesh: m }); add(0.1, 0.05, 0.05, lam(0xc0c4ca), x - side * 0.08, 1.0, z - 0.3);
     const pl = plate(label, 0.5); pl.position.set(x - side * 0.02, 2.25, z); pl.rotation.y = side < 0 ? Math.PI / 2 : -Math.PI / 2; scene.add(pl);
   };
   // テープの奥（46・47列）：女子更衣室。中は見せず、テープで封鎖された扉だけ置く
@@ -156,4 +159,4 @@ function updatePeek(dt) {
   k.face.visible = k.a > 0.03;
 }
 
-export { hideStack, resetStacks, updatePeek, PEEK as peekFace };
+export { hideStack, resetStacks, updatePeek, PEEK as peekFace, shokudo };

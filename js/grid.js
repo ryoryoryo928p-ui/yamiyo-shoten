@@ -1,5 +1,6 @@
 // 床をたどる道の計算（追加の怪異で使う）
 import { W, D, tileAt, isSolid, regionAt } from './map.js';
+import { spawnOk } from './doorguard.js';
 
 const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 const cellOk = (x, y, reg) => x >= 0 && y >= 0 && x < W && y < D && !isSolid(x, y) && regionAt(x, y) === reg;
@@ -38,10 +39,12 @@ function wander(o, reg, sp, dt, turnP = 0.25) {
   stepTo(o, o.tx, o.tz, sp, dt);
 }
 // その領域の床から、条件に合うマスをランダムに1つ
+// 扉の出待ち禁止（js/doorguard.js）：扉から5m以内には出さない。そこしかなければ、しかたなく扉の近くも使う
 function randomFloor(reg, ok = () => true) {
-  const c = [];
-  for (let y = 0; y < D; y++) for (let x = 0; x < W; x++) if ((tileAt(x, y) === '_' || tileAt(x, y) === 'B') && cellOk(x, y, reg) && ok(x, y)) c.push([x, y]);
-  return c.length ? c[Math.floor(Math.random() * c.length)] : null;
+  const c = [], near = [];
+  for (let y = 0; y < D; y++) for (let x = 0; x < W; x++) if ((tileAt(x, y) === '_' || tileAt(x, y) === 'B') && cellOk(x, y, reg) && ok(x, y)) (spawnOk(x, y) ? c : near).push([x, y]);
+  const a = c.length ? c : near;
+  return a.length ? a[Math.floor(Math.random() * a.length)] : null;
 }
 export { DIRS, cellOk, bfsFrom, nextStep, stepTo, wander, randomFloor };
 

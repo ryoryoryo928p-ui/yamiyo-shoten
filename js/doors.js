@@ -1,6 +1,6 @@
 // ドア：スイングドア、トイレの引き戸、出入口（自動ドアとシャッター）と誘導灯
 import * as THREE from '../vendor/three.module.js';
-import { SOLID, tileAt, EXITS, openCells, lockedCells } from './map.js';
+import { SOLID, tileAt, EXITS, openCells, lockedCells, tempLocked } from './map.js';
 import { scene } from './scene.js';
 import { unit, stripe, swingCells, slideCells } from './store.js';
 import { G, p, mon } from './state.js';
@@ -86,8 +86,8 @@ function updateDoors(dt) {
   }
   for (const d of swingDoors) {
     const who = [[p.x, p.z]]; if (G.monsterOn && G.noppe) who.push([mon.x, mon.z]);
-    let target = 0;
-    const shut = d.cells.some(k => lockedCells.has(k));           // 鍵がかかっている間は開かない（開いていたら閉じる）
+    let target = d.cells.some(k => G.holdOpen === k) ? 1.35 : 0;   // のしのしさまが扉の向こうから見ている間は、開いたまま（js/nosi.js）
+    const shut = d.cells.some(k => lockedCells.has(k) || tempLocked.has(k));           // 鍵がかかっている間は開かない（開いていたら閉じる）
     for (const [wx, wz] of shut ? [] : who) {
       const lz = d.alongZ ? wz - d.cz : wx - d.cx, lx = d.alongZ ? wx - d.cx : d.cz - wz;
       if (Math.abs(lz) < 1.3 && Math.abs(lx) < d.half + 0.2) { if (d.a < 0.05) d.dir = lz > 0 ? 1 : -1; target = 1.35; }
@@ -109,7 +109,7 @@ const exitDoors = [];
   const shutterTex = canvasTex(32, 64, g => { g.fillStyle = '#8d929a'; g.fillRect(0, 0, 32, 64); for (let y = 0; y < 64; y += 4) { g.fillStyle = '#6c717a'; g.fillRect(0, y, 32, 1); g.fillStyle = '#a4a9b0'; g.fillRect(0, y + 1, 32, 1); } });
   shutterTex.wrapS = shutterTex.wrapT = THREE.RepeatWrapping;
   const shutterMat = new THREE.MeshLambertMaterial({ map: shutterTex });
-  const label = (txt, bg, fg) => new THREE.MeshLambertMaterial({ map: canvasTex(128, 32, g => { g.fillStyle = bg; g.fillRect(0, 0, 128, 32); g.fillStyle = fg; g.font = 'bold 18px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(txt, 64, 17); }) });
+  const label = (txt, bg, fg, k = 1) => new THREE.MeshLambertMaterial({ map: canvasTex(128 * k, 32 * k, g => { g.fillStyle = bg; g.fillRect(0, 0, 128 * k, 32 * k); g.fillStyle = fg; g.font = 'bold ' + 18 * k + 'px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(txt, 64 * k, 17 * k); }) });
   // 誘導灯：緑の地に白い走る人と「出口」
   const signTex = canvasTex(96, 36, g => {
     g.fillStyle = '#12a04a'; g.fillRect(0, 0, 96, 36); g.fillStyle = '#f4fff6';
@@ -146,8 +146,8 @@ const exitDoors = [];
       d.shutter = box(g, n, 2.3, 0.08, shutterMat, 0, 1.15, 0);
       shutterTex.repeat.set(n, 1);
       box(g, n, 0.08, 0.12, alu, 0, 0.04, 0);                     // 下の座
-      const lb = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.22), label('搬入口', '#e8c82a', '#222'));
-      lb.position.set(0, 1.7, inLocal * 0.06); lb.rotation.y = inLocal > 0 ? 0 : Math.PI; g.add(lb); d.label = lb;
+      const lb = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 0.45), label('搬入口', '#e8c82a', '#222', 3));   // 2ブロック分の大きさ
+      lb.position.set(0, 1.6, inLocal * 0.06); lb.rotation.y = inLocal > 0 ? 0 : Math.PI; g.add(lb); d.label = lb;
     }
     // 誘導灯の箱（扉の上、内側の面）
     const sg = new THREE.Group(); sg.position.set(0, 2.62, inLocal * 0.56); g.add(sg);

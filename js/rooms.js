@@ -37,7 +37,7 @@ const CALL_SEC = 10;                                 // 店内放送：怪異が
 const PHONE_SEC = 10, PHONE_DELAY = 1.5;             // 電話：鳴っている秒数、引き出しを開けてから鳴るまで
 const BREAKER_SEC = 60;                              // ブレーカー：明るい秒数
 const COLD_SEC = 20;                                 // 冷蔵庫：この秒数ごとに体力-1
-const BOX_SEC = 30, BOX_AFTER = 15, BOX_RATE = 0.5;  // 段ボール：ふさがる秒数、バックヤードにいてから起きうるまでの秒数、積んだ所の前を通るときの1秒あたりの起きやすさ
+const BOX_SEC = 30, BOX_AFTER = 15, BOX_RATE = 0.5;  // 段ボール：ふさがる秒数、バックヤードにいてから起きうるまでの秒数、積んだ所の前を通るときの1秒あたりの起きやすさ（忍び足なら崩れない）
 const STALL_USES = 2, STALL_SEC = 15;                // 個室：回数、最長の秒数
 const SHUTTER_HOLD = 8, SHUTTER_NOISE = 16;         // 搬入口のシャッター：長押しで上がりきるまでの秒数、上げる音が届く距離（m。怪異が10秒集まる）
 const MIRROR_P = 1 / 3;                              // 鏡：後ろに映る確率
@@ -190,7 +190,7 @@ if (SHUTTER_BTN) {
   const g = new THREE.Group();
   box(g, 0.28, 0.42, 0.1, lam(0xd9b81f), 0, 1.3, 0.05);
   [[0xc8302c, 1.42], [0x222222, 1.3], [0x2a7a3a, 1.18]].forEach(([c, y]) => box(g, 0.1, 0.07, 0.04, lam(c), 0, y, 0.11));
-  g.add(at(new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.12), new THREE.MeshBasicMaterial({ map: canvasTex(80, 24, q => { q.fillStyle = '#e8e4d0'; q.fillRect(0, 0, 80, 24); q.fillStyle = '#222'; q.font = 'bold 13px sans-serif'; q.textAlign = 'center'; q.textBaseline = 'middle'; q.fillText('シャッター開閉', 40, 13); }) })), 0, 1.65, 0.01));
+  g.add(at(new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.12), new THREE.MeshBasicMaterial({ map: canvasTex(80, 24, q => { q.fillStyle = '#e8e4d0'; q.fillRect(0, 0, 80, 24); q.fillStyle = '#222'; q.font = 'bold 10px sans-serif'; q.textAlign = 'center'; q.textBaseline = 'middle'; q.fillText('シャッター開閉', 40, 13); }) })), 0, 1.65, 0.01));
   onWall(g, SHUTTER_BTN.x, SHUTTER_BTN.z, 0, SHUTTER_BTN.nz);
 }
 // 薬品レジの看板（天井から吊るす）
@@ -264,7 +264,7 @@ function buildRubble(cells) {
 // ---------- 遊び始めるたびに ----------
 const R = {};
 function resetRooms(saved) {
-  G.room = Object.assign({ cam: 1, call: 1, phone: 1, breaker: 1, boxes: 1, stall: STALL_USES, drawer: 0 }, saved || {});
+  G.room = Object.assign({ cam: 1, call: 1, phone: 1, breaker: 1, boxes: 1, stall: STALL_USES, drawer: 0, nosi: 1 }, saved || {});   // nosi：のしのしさま（js/nosi.js）がまだ出ていない
   Object.assign(R, { phoneDelay: -1, phoneT: 0, ringT: 0, inBackT: 0, boxT: 0, coldT: 0, inCold: false, mirrorLook: false, mirrorT: 0, mirrorCool: 0, knockT: 10 + Math.random() * 20 });
   G.camT = 0; G.camDots = null; G.call = null; G.breakerT = 0; G.hideT = 0;
   rubble.clear(); rubbleGroup.clear(); resetStacks(); lever.position.y = 1.3; drawScreen(false);
@@ -355,10 +355,12 @@ function roomAction() {
   if (!G.room.drawer && G.keysEmptyDrawer && near(DESK, 1.05)) return { type: 'room', label: '机の引き出しを開ける', btn: '開ける', run: () => { G.room.drawer = 1; burst({ vol: 0.2, freq: 700, q: 1, dur: 0.15 }); toast('引き出しは、空っぽだった'); G.onDrawer(); } };
   if (near({ x: MONITOR.x, z: MONITOR.z - 0.9 }, 1.0)) return G.room.cam ? { type: 'room', label: '防犯カメラのモニターを見る', btn: '見る', run: lookCamera } : { type: 'none', label: '防犯カメラ：砂あらししか映らない' };
   if (near({ x: MIC.x, z: MIC.z + 0.9 }, 1.0)) return G.room.call ? { type: 'room', label: '店内放送をする', btn: '放送', run: openCall } : { type: 'none', label: '店内放送：もう声が出ない' };
+  if (BREAKER && near({ x: BREAKER.x, z: BREAKER.z + 0.6 }, 1.2) && G.nosiChase) return { type: 'none', label: 'ブレーカー：レバーが、びくとも動かない' };   // のしのしさまに追われている間は使えない
   if (BREAKER && near({ x: BREAKER.x, z: BREAKER.z + 0.6 }, 1.2)) return G.room.breaker ? { type: 'room', label: 'ブレーカーを上げる', btn: '上げる', run: raiseBreaker } : { type: 'none', label: G.breakerT > 0 ? 'ブレーカー：上がっている' : 'ブレーカー：焦げて、もう上がらない' };
   // 搬入口のシャッターの開閉ボタン：会計したあとなら、出口がどこでも長押しで上げて出られる（早いけど、音で怪異が寄ってくる）
   if (SHUTTER_BTN && near(SHUTTER_BTN.front, 1.1)) {
     if (G.dockOpen || openCells.has(EXITS.dock.cells[0].join(','))) return { type: 'none', label: 'シャッター：開いている' };
+    if (G.nosiChase) return { type: 'none', label: 'シャッターの開閉ボタン：押しても反応しない' };
     if (!G.paid) return { type: 'none', label: 'シャッターの開閉ボタン：会計が済むまで動かない' };
     return { type: 'room', label: `シャッターを上げる（長押し ${Math.floor((G.shutterLift || 0) * 100)}%）`, btn: '長押し', run: () => { R.hold = true; } };
   }
@@ -368,6 +370,11 @@ function roomAction() {
 G.roomAction = roomAction;
 
 // ---------- 毎コマ ----------
+// のしのしさま（js/nosi.js）が追いはじめたとき：上がっていたブレーカーは落ち、崩れた段ボールはどける（一本道で詰まないように）
+G.calmRooms = () => {
+  if (G.breakerT > 0) { G.breakerT = 0; lever.position.y = 1.3; thud(0.6); }
+  if (R.boxT > 0) { R.boxT = 0; rubble.clear(); rubbleGroup.clear(); resetPath(); }
+};
 function updateRooms(dt) {
   // 薬局のテープ：鍵で外したら消える
   for (const k of TAPE) if (tapeMeshes[k]) tapeMeshes[k].visible = lockedCells.has(k);
@@ -394,7 +401,7 @@ function updateRooms(dt) {
   else R.coldT = Math.max(0, R.coldT - dt);
   // 段ボールが崩れる：バックヤードの通路で、前のほうがふさがる
   if (reg === BACK && tileAt(cx, cz) === 'B' && !inOffice(p.x, p.z)) R.inBackT += dt;
-  if (G.room.boxes && R.inBackT >= BOX_AFTER && reg === BACK && Math.random() < dt * BOX_RATE) { const st = nearStack(); if (st) collapse(st); }
+  if (G.room.boxes && !G.nosiChase && R.inBackT >= BOX_AFTER && reg === BACK && (G.moveMode === 'walk' || G.moveMode === 'run') && Math.random() < dt * BOX_RATE) { const st = nearStack(); if (st) collapse(st); }
   if (R.boxT > 0 && (R.boxT -= dt) <= 0) { rubble.clear(); rubbleGroup.clear(); resetPath(); toast('崩れた段ボールを、押しのけられるようになった'); }
   // 個室に隠れている
   if (G.hideT > 0) {
@@ -424,7 +431,7 @@ addEventListener('keyup', e => { if (e.code === 'KeyE' || e.code === 'Space') R.
 for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) $('act').addEventListener(ev, () => { R.hold = false; });
 function updateShutter(dt) {
   if (!SHUTTER_BTN || G.dockOpen) { R.hold = false; return; }
-  if (!R.hold || !G.paid || !near(SHUTTER_BTN.front, 1.3)) { R.hold = false; return; }
+  if (!R.hold || !G.paid || G.nosiChase || !near(SHUTTER_BTN.front, 1.3)) { R.hold = false; return; }
   G.shutterLift = Math.min(1, (G.shutterLift || 0) + dt / SHUTTER_HOLD);
   R.liftSnd -= dt; if (R.liftSnd <= 0) { R.liftSnd = 0.25; burst({ vol: 0.35, freq: 220 + Math.random() * 120, q: 0.8, dur: 0.22, type: 'lowpass' }); burst({ vol: 0.12, freq: 1800, q: 3, dur: 0.05, at: 0.1 }); }
   R.lureT -= dt; if (R.lureT <= 0) { R.lureT = 1; setLure(SHUTTER_BTN.x, SHUTTER_BTN.z - 0.5, SHUTTER_NOISE, 10); }   // ガラガラという音で、近くの怪異が寄ってくる

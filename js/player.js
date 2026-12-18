@@ -23,7 +23,7 @@ import { applyCarry, renderCarry } from './carry.js';
 import { setTonight, rollTonight, tonightNow } from './tonight.js';
 // 1回の挑戦で出る怪異（案）：店内は のっぺり／びゅんびゅんさま／ネジネジくん／ぐるぐるさん／ひそひそさん／おかいけいさん／ニコニコさん から1種類（のっぺりは出やすく、重み3。ほかは重み1）。
 // バックヤードは カサカサさん＋どろどろさん。ゆかは条件つき、ヒタヒタさんは演出なので数えない
-const EXTRA = ['noppe', 'noppe', 'noppe', 'byun', 'neji', 'guru', 'hiso', 'okai', 'nico', 'peta'];   // 店内：このうち1種類（のっぺりは3枚で出やすい）
+const EXTRA = ['byun', 'neji', 'guru', 'hiso', 'okai', 'nico', 'peta'];   // 店内：のっぺりは毎回いて、このうち1種類がいっしょに出る。そのあと2分ごとに、いない種類が1体ずつ増える（js/late.js）
 const EXTRA_BACK = ['doro', 'pito', 'shan'];   // ぴとぴとさんとしゃんしゃんさんは、どちらも怪異を集める役なので、同じ回には出ない                              // バックヤード：カサカサさん＋このうち1種類
 import { canvas } from './scene.js';
 import { setExitSigns, setSeal } from './doors.js';
@@ -38,7 +38,7 @@ addEventListener('keydown', e => { keys[e.code] = true; if (e.code === 'KeyF' &&
 addEventListener('keyup', e => { keys[e.code] = false; });
 const stick = { x: 0, y: 0 };
 function move(dx, dz) {
-  if (G.grab > 0 || G.state === 'carried' || G.hideT > 0) return;   // 足を掴まれている／運ばれている／個室に隠れている間は動けない
+  if (G.grab > 0 || G.state === 'carried' || G.hideT > 0 || G.cutT > 0) return;   // cutT：のしのしさまが出てくる間（js/nosi.js）は動けない   // 足を掴まれている／運ばれている／個室に隠れている間は動けない
   if (!blockedAt(p.x + dx, p.z)) p.x += dx;
   if (!blockedAt(p.x, p.z + dz)) p.z += dz;
 }
@@ -68,8 +68,9 @@ function begin(name, opt = {}) {
   resetRooms();                                 // 場所のギミック（js/rooms.js）
   setMonster(!G.tourMode); spawnMonster(); newList(); placeKeys(); resetItems(); placeKasa(); resetYuka(); resetHita();
   G.extra = opt.extra || G.forceExtra || EXTRA[Math.floor(Math.random() * EXTRA.length)];
+  if (!EXTRA.includes(G.extra)) G.extra = EXTRA[Math.floor(Math.random() * EXTRA.length)];   // 前の版の記録（noppe）も、のっぺり以外のもう1体に
   G.extraBack = opt.extraBack || G.forceBack || EXTRA_BACK[Math.floor(Math.random() * EXTRA_BACK.length)];
-  G.noppe = G.extra === 'noppe'; mMesh.visible = G.monsterOn && G.noppe;   // のっぺりは、毎回出るとはかぎらない
+  G.noppe = true; mMesh.visible = G.monsterOn;   // のっぺりは毎回出る
   placeByun(G.extra === 'byun'); placeNeji(G.extra === 'neji'); placeGuru(G.extra === 'guru');
   placeHiso(G.extra === 'hiso'); placeOkai(G.extra === 'okai'); placeNico(G.extra === 'nico');
   placeDoro(G.extraBack === 'doro'); placePito(G.extraBack === 'pito'); placeShan(G.extraBack === 'shan'); placePeta(G.extra === 'peta');
@@ -104,7 +105,7 @@ $('tour').addEventListener('click', e => { e.stopPropagation(); G.tourMode = !G.
 <h3>操作</h3><ul>${ops.map(t => '<li>' + t + '</li>').join('')}</ul>
 <h3>体力と持ち物</h3><ul><li>体力はハート3つ。怪異に当たると1つ減る。なくなったら終わり。</li><li><b>救急箱</b>は、使うとハートが1つ戻る。店内に1つと、バックヤードの<b>事務所</b>に1つある。<b>電池</b>は、店内にもバックヤードにも落ちていて、懐中電灯が切れたら自動で入れかわる。</li><li>持てるのは3つまで（持ち込みの🎒があれば4つ）。いっぱいだと拾えない。</li></ul>
 <h3>忍び足（${touch ? 'スティックを少しだけ倒す' : 'Cキー'}）</h3><ul><li>ゆっくり歩く（歩く速さの半分）かわりに、足音がほとんど鳴らない。</li><li>音につられて来る怪異（バックヤードの、天井から水が落ちてくるもの）に、気づかれにくくなる。</li><li>怪異に追われているときは、走って逃げたほうがいい。</li></ul>
-<h3>怪異のこと</h3><ul><li>怪異は毎回ちがう。知らない相手は、まず離れて様子を見る。</li><li>見つめている間だけ止まる怪異がいる。振り返る・目を離す・光を当てる、が効く相手もいる。</li><li>追いかけてくる怪異は、1分ほどで離れていく。</li><li>夜の途中で、びっくりすることが起きる（冷凍ケースが開く、缶が浮く、停電など）。ダメージはない。</li><li>5分たつと、店内の怪異がもう1体ふえる。</li></ul>
+<h3>怪異のこと</h3><ul><li>怪異は毎回ちがう。知らない相手は、まず離れて様子を見る。</li><li>見つめている間だけ止まる怪異がいる。振り返る・目を離す・光を当てる、が効く相手もいる。</li><li>バックヤードには、見つめても止まらないものがいる。</li><li>追いかけてくる怪異は、1分ほどで離れていく。</li><li>夜の途中で、びっくりすることが起きる（冷凍ケースが開く、缶が浮く、停電など）。ダメージはない。</li><li>5分たつと、店内の怪異がもう1体ふえる。</li></ul>
 <h3>鍵と扉</h3><ul><li>鍵を見つけると、行ける場所がふえる。バックヤードにも、鍵が必要。</li><li><b>西出入口（左）</b>の鍵を拾うと、体力の最大が1つふえて、次から左の出入口から入れる。同時に、<b>持ち込みアイテム</b>が使えるようになる。</li></ul>
 <h3>開始画面のこと</h3><ul><li>「今夜の条件」：夜ごとに、停電・霧・電池が少ない、などが変わる。「条件なし」にもできる。</li><li>「持ち込み」：西出入口の鍵を拾ったあとに、1つ選べる（懐中電灯・マイバッグ・安全第一・シューズ・ホイッスル）。</li><li>途中でやめても、「続きから」で、そのまま遊べる。</li></ul>`;
 }

@@ -70,6 +70,7 @@ const DECO = { oven: [[1, 6], [1, 7], [1, 11], [1, 12]], table: [[3, 8], [3, 9]]
 const deco = new Set(Object.values(DECO).flat().filter(([x, y]) => tiles[y] && tiles[y][x] === 'B').map(([x, y]) => x + ',' + y));
 const rubble = new Set();   // 崩れた段ボールでふさがったマス（バックヤード。しばらくすると片づく）
 const lockedCells = new Set();
+const tempLocked = new Set();   // のしのしさまに追われている間だけ閉まる扉（js/nosi.js）。途中セーブには入れない
 for (let y = 0; y < D; y++) for (let x = 0; x < W; x++) if (tileAt(x, y) === 'K') LOCKS.backyard.extra.push([x, y]);
 const lockCells = l => [...l.cells, ...(l.extra || [])];
 function relockAll() { lockedCells.clear(); for (const l of Object.values(LOCKS)) for (const [x, y] of lockCells(l)) lockedCells.add(x + ',' + y); }
@@ -92,7 +93,7 @@ const region = new Uint8Array(W * D);
   }
 }
 const regionAt = (x, y) => (x < 0 || y < 0 || x >= W || y >= D) ? 0 : region[x + y * W];
-const isSolid = (x, y) => { const t = tileAt(x, y), k = x + ',' + y; if (lockedCells.has(k) || rubble.has(k) || deco.has(k)) return true; if (TAPE.has(k)) return false;   // 外した薬局のテープは通れる
+const isSolid = (x, y) => { const t = tileAt(x, y), k = x + ',' + y; if (lockedCells.has(k) || tempLocked.has(k) || rubble.has(k) || deco.has(k)) return true; if (TAPE.has(k)) return false;   // 外した薬局のテープは通れる
   if (t === 'K') return false;   // 立入禁止の扉は、バックヤードの鍵を開けたら通れる
   if (t === 'D' || t === 'L') return !openCells.has(k); return SOLID.has(t) || blocked.has(k); };
 // 場所ごとの高さ（地図の heights）。塗っていないマスは種類ごとの標準の高さ
@@ -192,5 +193,5 @@ function blockedAt(nx, nz) {
 }
 
 export { H, EYE, RAD, SHELF, SOLID, SHELF_COL, FLOOR_COL, $, rnd, map, W, D, tiles, blocked, lightsAll, lightsOn, startMark, STORE, BACK, BORDER, regionAt, tileAt,
-  LS_LEFT, leftUnlocked, saveLeftUnlocked, LS_PHARM, pharmUnlocked, savePharmUnlocked, TAPE, rubble, DECO, deco, EXITS, openCells, LOCKS, lockedCells, relockAll, unlock, isSolid, heightOf, DEFAULT_H, isShelfAt, SB, FRESH, inBox, sackerBack, sightHeight,
+  LS_LEFT, leftUnlocked, saveLeftUnlocked, LS_PHARM, pharmUnlocked, savePharmUnlocked, TAPE, rubble, DECO, deco, EXITS, openCells, LOCKS, lockedCells, tempLocked, relockAll, unlock, isSolid, heightOf, DEFAULT_H, isShelfAt, SB, FRESH, inBox, sackerBack, sightHeight,
   findSpot, entranceSpot, blockedAt };
