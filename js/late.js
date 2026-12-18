@@ -12,9 +12,10 @@ import { guru, placeGuru } from './guru.js';
 import { hiso, placeHiso } from './hiso.js';
 import { okai, placeOkai } from './okai.js';
 import { nico, placeNico } from './nico.js';
+import { peta, placePeta } from './peta.js';
 
 const LATE_SEC = 300;
-const ALL = { byun: [byun, placeByun], neji: [neji, placeNeji], guru: [guru, placeGuru], hiso: [hiso, placeHiso], okai: [okai, placeOkai], nico: [nico, placeNico] };
+const ALL = { byun: [byun, placeByun], neji: [neji, placeNeji], guru: [guru, placeGuru], hiso: [hiso, placeHiso], okai: [okai, placeOkai], nico: [nico, placeNico], peta: [peta, placePeta] };
 // のっぺりは、いまの位置から15m以上はなれた所に出す
 function placeNoppe() { for (let i = 0; i < 12; i++) { spawnMonster(); if (Math.hypot(mon.x - p.x, mon.z - p.z) >= 15) break; } G.noppe = true; mMesh.visible = G.monsterOn; }
 const S = { seen: -1, t: 0, done: false, retry: 0 };

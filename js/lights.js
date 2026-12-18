@@ -12,7 +12,15 @@ function tubes(list, color) {
   list.forEach((l, i) => { tm.makeTranslation(l.x + .5, H - 0.04, l.y + .5); mesh.setMatrixAt(i, tm); });
   scene.add(mesh); return mesh;
 }
-const onTubes = tubes(lightsAll.filter(l => l.mode === 'on'), 0xe8f4ff);   // 出来事の停電で、色を暗くする
+const onList = lightsAll.filter(l => l.mode === 'on');
+const onTubes = tubes(onList, 0xe8f4ff);   // 出来事の停電で、色を暗くする
+// 1本ずつ消す・点ける（ぽつぽつさん）。消えた灯りは l.off = true（近くの点光源も消える）
+const litC = new THREE.Color(1, 1, 1), offC = new THREE.Color(0.16, 0.17, 0.19);
+onList.forEach((l, i) => { l.tube = i; onTubes.setColorAt(i, litC); });
+function setTubeLit(l, lit) {
+  if (l.tube === undefined) return;
+  l.off = !lit; onTubes.setColorAt(l.tube, lit ? litC : offC); onTubes.instanceColor.needsUpdate = true;
+}
 tubes(lightsAll.filter(l => l.mode === 'dark'), 0x2a2d33);
 const flickers = lightsAll.filter(l => l.mode === 'flicker');
 const flickTubes = tubes(flickers, 0xffffff);
@@ -35,4 +43,4 @@ flash.position.set(0.1, -0.1, 0.6); // 少し後ろから照らして、壁に�
 flash.target.position.set(0, 0, -1);
 camera.add(flash, flash.target);
 
-export { pool, flash, updateFlicker, onTubes };
+export { pool, flash, updateFlicker, onTubes, setTubeLit };

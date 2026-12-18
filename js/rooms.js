@@ -26,6 +26,9 @@ import { hiso } from './hiso.js';
 import { nico } from './nico.js';
 import { yuka } from './yuka.js';
 import { tapeMeshes, eatCells } from './store.js';
+import { potsu } from './potsu.js';
+import { shan } from './shan.js';
+import { peta } from './peta.js';
 
 // ---------- 数値（案） ----------
 const CAM_SEC = 5, CAM_GHOST_P = 1 / 3;              // 防犯カメラ：怪異が見える秒数、映像の後ろに誰かいる確率
@@ -258,6 +261,8 @@ function resetRooms(saved) {
 function scare() {
   for (const o of [mon, guru, doro, byun, neji, okai, ...kasas]) { o.giveup = Math.max(o.giveup || 0, GIVEUP_SEC); o.chaseT = 0; }
   if (hiso.state === 'run') { hiso.giveup = GIVEUP_SEC; }
+  peta.cool = Math.max(peta.cool || 0, GIVEUP_SEC);                       // ぺたぺたさん：しばらく当たらない
+  if (shan.ring > 0) { shan.ring = 0; shan.cool = Math.max(shan.cool, 20); }   // しゃんしゃんさん：鈴が止まる
   mon.away = null;
 }
 function hide() {
@@ -279,7 +284,8 @@ function camDots() {
   const d = [];
   if (!G.monsterOn) return d;
   if (G.noppe) d.push([mon.x, mon.z]);
-  for (const o of [guru, byun, neji, okai, hiso, nico]) if (o.on) d.push([o.x, o.z]);
+  for (const o of [guru, byun, neji, okai, hiso, nico, peta]) if (o.on) d.push([o.x, o.z]);
+  if (potsu.on && potsu.state !== 'gone') d.push([potsu.x, potsu.z]);
   if (yuka.state !== 'none' && yuka.state !== 'gone' && yuka.state !== 'saved') d.push([yuka.x, yuka.z]);
   if (R.camGhost) { const s = Math.sin(p.yaw), c = Math.cos(p.yaw); d.push([p.x + s * 0.8, p.z + c * 0.8, '#eee']); }
   return d;
