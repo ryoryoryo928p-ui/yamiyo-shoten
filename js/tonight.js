@@ -1,6 +1,6 @@
 // 今夜の条件：遊ぶたびに、条件が1つ決まる（おまかせ）。開始画面で「条件なし」にもできる（選んだものは覚える）。続きから遊ぶときは、保存したものを使う
 // 条件は、ほんの少しだけ遊びを変える。数値は案（変えるときはこのファイルの先頭）
-import { $ } from './map.js';
+import { $, leftUnlocked, pharmUnlocked } from './map.js';
 import { G } from './state.js';
 import { scene } from './scene.js';
 
@@ -26,7 +26,8 @@ const fogMul = () => is('fog') ? 2.2 : 1;             // 霧の濃さ
 const batMul = () => is('lowbat') ? 0.5 : 1;          // 電池の持ち時間
 const monMul = () => is('fast') ? 1.25 : 1;           // 怪異の速さ（動きの時間の進み方）
 const quiet = () => is('quiet');                      // BGM なし、足音が大きい
-const listN = () => is('many') ? 5 : 3;               // 買い物メモの品数
+const LIST_BASE = 3, LIST_MAX = 5;                    // 買い物メモの品数：はじめは3つ。持ち越しの鍵（西出入口、薬局）を開放するたびに1つずつふえて、最大5つ
+const listN = () => is('many') ? LIST_MAX : Math.min(LIST_MAX, LIST_BASE + (leftUnlocked() ? 1 : 0) + (pharmUnlocked() ? 1 : 0));
 
 function setTonight(id) {
   G.tonight = TONIGHT.some(t => t.id === id) ? id : '';
