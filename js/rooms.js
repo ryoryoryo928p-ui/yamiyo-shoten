@@ -9,6 +9,7 @@
 // 薬局の鍵・薬・薬品レジは js/keys.js と js/shop.js
 import * as THREE from '../vendor/three.module.js';
 import { $, W, D, H, tileAt, isSolid, regionAt, BACK, STORE, blocked, rubble, TAPE, lockedCells, DECO, deco, EXITS, openCells } from './map.js';
+import { doors as doorList } from './doorguard.js';
 import { hideStack, resetStacks, updatePeek } from './backstage.js';
 import { scene, camera } from './scene.js';
 import { G, p, mon } from './state.js';
@@ -252,12 +253,12 @@ for (const [x, z] of [[8, 8], [30, 8], [10, 23], [35, 24], [24, 15]]) {
 // 崩れた段ボールの山（ふさがったマスに出す）
 const boxMats = [lam(0x8a6a44), lam(0x9c7a50), lam(0x7a5c3a)];
 const rubbleGroup = new THREE.Group(); scene.add(rubbleGroup);
-function buildRubble(cells) {
-  rubbleGroup.clear();
-  for (const [x, y] of cells) for (let i = 0; i < 7; i++) {
+function buildRubble(cells, group = rubbleGroup, n = 7) {
+  if (group === rubbleGroup) rubbleGroup.clear();
+  for (const [x, y] of cells) for (let i = 0; i < n; i++) {
     const s = 0.35 + Math.random() * 0.25, m = new THREE.Mesh(unit, boxMats[i % 3]);
     m.scale.set(s, s * 0.8, s); m.position.set(x + .2 + Math.random() * .6, s * 0.4 + (i > 3 ? s * 0.8 : 0), y + .2 + Math.random() * .6); m.rotation.set(Math.random() * .4, Math.random() * 3, Math.random() * .4);
-    rubbleGroup.add(m);
+    group.add(m);
   }
 }
 
@@ -267,7 +268,7 @@ function resetRooms(saved) {
   G.room = Object.assign({ cam: 1, call: 1, phone: 1, breaker: 1, boxes: 1, stall: STALL_USES, drawer: 0, nosi: 1 }, saved || {});   // nosi：のしのしさま（js/nosi.js）がまだ出ていない
   Object.assign(R, { phoneDelay: -1, phoneT: 0, ringT: 0, inBackT: 0, boxT: 0, coldT: 0, inCold: false, mirrorLook: false, mirrorT: 0, mirrorCool: 0, knockT: 10 + Math.random() * 20 });
   G.camT = 0; G.camDots = null; G.call = null; G.breakerT = 0; G.hideT = 0;
-  rubble.clear(); rubbleGroup.clear(); resetStacks(); lever.position.y = 1.3; drawScreen(false);
+  rubble.clear(); rubbleGroup.clear(); clearRoutes(); resetStacks(); lever.position.y = 1.3; drawScreen(false);
   G.shutterLift = 0; G.dockOpen = false; R.hold = false; R.liftSnd = 0; R.lureT = 0; R.peekT = 0; R.peekCool = 8;
   $('stall').style.display = 'none'; $('callmenu').style.display = 'none'; document.body.classList.remove('cold');
 }
@@ -370,6 +371,49 @@ function roomAction() {
 G.roomAction = roomAction;
 
 // ---------- 毎コマ ----------
+// のしのしさまのチェイスのルートをランダムにする段ボールのバリケード（2026-12-18、まろ：逃げるとき簡単すぎた）
+// バックヤードの通路を横切って、段ボールを積む。1か所は必ず1マス（約1m）あけておく（あけるマスは毎回ランダム）ので、
+// 通路は交互に左右へよけながら進むことになる。スタートからベーカリーの裏の扉まで、必ず歩いて行けるのを確かめてから置く
+const ROUTE_MAX = 5, ROUTE_GAP = 7, ROUTE_FROM_PLAYER = 9;   // 最大の数、バリケードどうしの間かく（m）、いまの位置からの最小の距離（m）
+const routeGroup = new THREE.Group(); scene.add(routeGroup);
+let routeCells = [];
+function clearRoutes() { for (const [x, y] of routeCells) rubble.delete(x + ',' + y); routeCells = []; routeGroup.clear(); resetPath(); }
+function reachable(from, to, extra) {
+  const seen = new Set([from.join(',')]), q = [from];
+  while (q.length) {
+    const [x, y] = q.shift(); if (x === to[0] && y === to[1]) return true;
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + dx, ny = y + dy, k = nx + ',' + ny; if (seen.has(k) || isSolid(nx, ny) || extra.has(k) || nx < 0 || ny < 0 || nx >= W || ny >= D) continue; seen.add(k); q.push([nx, ny]); }
+  }
+  return false;
+}
+function blockRoutes() {
+  clearRoutes();
+  const start = [Math.floor(p.x), Math.floor(p.z)], goal = [2, 18];
+  const ok = (x, y) => tileAt(x, y) === 'B' && !isSolid(x, y) && !deco.has(x + ',' + y) && !(x >= OFFICE.x0 - 1);   // 事務所の前はさける
+  const run = (x, y, dx, dy) => { let a = 0, b = 0; while (ok(x - dx * (a + 1), y - dy * (a + 1)) && a < 4) a++; while (ok(x + dx * (b + 1), y + dy * (b + 1)) && b < 4) b++; return [...Array(a + b + 1)].map((_, i) => [x + dx * (i - a), y + dy * (i - a)]); };
+  const bakeryDoor = tileAt(goal[0], goal[1]) === 'P';
+  const cand = []; for (let y = 0; y < D; y++) for (let x = 0; x < W; x++) if (ok(x, y)) cand.push([x, y]);
+  const placed = [], cut = new Set();
+  for (let i = 0; i < 300 && placed.length < ROUTE_MAX && cand.length; i++) {
+    const [x, y] = cand[Math.floor(Math.random() * cand.length)];
+    if (Math.hypot(x + .5 - p.x, y + .5 - p.z) < ROUTE_FROM_PLAYER) continue;
+    if (Math.hypot(x + .5 - (goal[0] + .5), y + .5 - (goal[1] + .5)) < 5) continue;                  // ベーカリーの裏の扉の前には置かない（出待ち禁止とあわせて）
+    if (placed.some(([a, b]) => Math.hypot(x - a, y - b) < ROUTE_GAP)) continue;
+    const v = run(x, y, 0, 1), h = run(x, y, 1, 0), r = (v.length <= h.length ? v : h);
+    if (r.length < 2 || r.length > 3) continue;                                                      // 通路を横切るのが2〜3マスの所だけ（広い部屋は置かない）
+    if (r.some(([a, b]) => cut.has(a + ',' + b) || doorList.some(([dx, dz]) => Math.hypot(a + .5 - dx, b + .5 - dz) < 1.6))) continue;   // 脇の扉の真ん前もさける
+    const gap = Math.floor(Math.random() * r.length), cells = r.filter((_, k) => k !== gap);
+    const next = new Set([...cut, ...cells.map(([a, b]) => a + ',' + b)]);
+    if (bakeryDoor && !reachable(start, goal, next)) continue;                                      // ふさぎきらない
+    cells.forEach(([a, b]) => cut.add(a + ',' + b)); placed.push([x, y]);
+  }
+  routeCells = [...cut].map(k => k.split(',').map(Number));
+  routeCells.forEach(([x, y]) => rubble.add(x + ',' + y)); buildRubble(routeCells, routeGroup, 9);
+  resetPath();
+  if (routeCells.length) { thud(0.8); for (let i = 0; i < 8; i++) burst({ vol: 0.3, freq: 300 + Math.random() * 500, q: 0.7, dur: 0.12, at: 0.05 + i * 0.1 }); toast('ガタガタ……どこかで、段ボールの崩れる音がした'); }
+  return placed.length;
+}
+G.blockRoutes = blockRoutes; G.clearRoutes = clearRoutes;
 // のしのしさま（js/nosi.js）が追いはじめたとき：上がっていたブレーカーは落ち、崩れた段ボールはどける（一本道で詰まないように）
 G.calmRooms = () => {
   if (G.breakerT > 0) { G.breakerT = 0; lever.position.y = 1.3; thud(0.6); }

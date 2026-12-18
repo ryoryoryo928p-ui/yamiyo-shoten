@@ -4,12 +4,14 @@
 // - 近づくと（2.5m以内で見える）、案内できるようになって、ついてくる。ここからは下の決まり
 // - 約2m後ろをついてくる。目を離した時間が合計30秒で溶けて襲う（見ている間は、半分の速さで戻る）。溶ける10秒前から予兆
 // - 連れ回して合計3分でもアウト。残りは画面に出さず、声と表情で知らせる
-// - サービスカウンターに連れていくと助かる（そのままカウンターに残る）。捕まったら1発アウト（最初から）
+// - サービスカウンターに連れていくと助かる（そのままカウンターに残る）。連れている途中でバックヤードの鍵を取ったら、カウンターに入ってこなくても、自動で助かったことにする（2026-12-18、まろ）
+// - 捕まっても死なない：体力が1まで減って（瀕死）、ゆかは消える（2026-12-18、まろ。もとは1発アウト）
 import * as THREE from '../vendor/three.module.js';
 import { W, D, tileAt, isSolid, regionAt, STORE, LOCKS } from './map.js';
 import { scene, camera } from './scene.js';
 import { G, p } from './state.js';
-import { caught, hasLOS } from './monster.js';
+import { hasLOS } from './monster.js';
+import { hurt } from './shop.js';
 import { artTex, seenBy } from './art.js';
 import { say } from './voice.js';
 import { audio, out, spatial } from './sound.js';
@@ -109,6 +111,7 @@ function resetYuka() { Y.state = 'none'; Y.used = false; Y.lost = 0; mesh.visibl
 function updateYuka(dt) {
   const play = G.state === 'play';
   if (Y.state === 'none') { if (play && !Y.used && G.keys.has('counter')) appear(); mesh.visible = false; return; }
+  if (Y.state === 'gone') { mesh.visible = false; return; }   // 襲ったあと：消える
   mesh.visible = G.state !== 'wait';
   const d = Math.hypot(p.x - Y.x, p.z - Y.z);
   if (Y.state === 'lost' && play) {
@@ -138,14 +141,16 @@ function updateYuka(dt) {
     if (Y.away >= AWAY_MAX || Y.escort >= ESCORT_MAX) { Y.state = 'melt'; setTex('melt'); say('ゆか', 'ア……アア……とけ、ちゃう……', 'melt'); }
     // サービスカウンターに連れてきたら助かる
     const cs = counterSpot();
-    if (cs && Math.hypot(Y.x - cs[0], Y.z - cs[1]) < SAVE_R && Math.hypot(p.x - cs[0], p.z - cs[1]) < SAVE_R + 1) {
+    // バックヤードの鍵はサービスカウンターの中にある。取れたなら、そこまで連れてきたことにする（ゆかがカウンターに入ってこない回があったので）
+    const keyed = G.keys.has('backyard');
+    if (cs && (keyed || Math.hypot(Y.x - cs[0], Y.z - cs[1]) < SAVE_R && Math.hypot(p.x - cs[0], p.z - cs[1]) < SAVE_R + 1)) {
       Y.state = 'saved'; Y.x = cs[0] + 1; Y.z = cs[1]; setTex('normal');
       say('ゆか', 'ありがとう。ここで、おかあさん、まってる', 'small');
     }
   } else if (Y.state === 'melt' && play) {
     stepToward(SPEED_MELT, dt, 0);
     Y.cryT -= dt; if (Y.cryT <= 0) { Y.cryT = 1.4; cry(true); }   // 泣きながら襲う
-    if (d < CATCH_R) { Y.state = 'done'; caught(); }
+    if (d < CATCH_R && hurt(Math.max(0, G.hp - 1), 'ゆかに襲われた')) { Y.state = 'gone'; mesh.visible = false; say('ゆか', '……ごめん、なさい……', 'low'); }   // 即死ではなく瀕死（体力が1になる）。そのあとゆかは消える
   }
   mesh.position.set(Y.x, 0.55 - (Y.state === 'melt' ? 0.08 : 0), Y.z);
   mesh.rotation.y = Math.atan2(p.x - Y.x, p.z - Y.z);
