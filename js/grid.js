@@ -39,7 +39,7 @@ function wander(o, reg, sp, dt, turnP = 0.25) {
   stepTo(o, o.tx, o.tz, sp, dt);
 }
 // その領域の床から、条件に合うマスをランダムに1つ
-// 扉の出待ち禁止（js/doorguard.js）：扉から5m以内には出さない。そこしかなければ、しかたなく扉の近くも使う
+// 扉の出待ち禁止（js/doorguard.js。のしのしさまのイベント中だけ）：扉から5m以内には出さない。そこしかなければ、しかたなく扉の近くも使う。薬局の中は、いつも出さない
 function randomFloor(reg, ok = () => true) {
   const c = [], near = [];
   for (let y = 0; y < D; y++) for (let x = 0; x < W; x++) if ((tileAt(x, y) === '_' || tileAt(x, y) === 'B') && cellOk(x, y, reg) && ok(x, y) && !inSealedPharm(x, y)) (spawnOk(x, y) ? c : near).push([x, y]);

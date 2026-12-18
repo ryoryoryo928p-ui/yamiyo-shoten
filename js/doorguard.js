@@ -1,4 +1,8 @@
-// 扉の出待ち禁止（2026-12-18、まろの依頼。店内・バックヤード共通、すべての怪異）
+// 扉の出待ち禁止（2026-12-18、まろの依頼）。**のしのしさまのイベント中だけ**有効（G.doorGuard。店内の怪異も含む）。
+// イベント外は、怪異が扉の近くにいたり待ち伏せしたりするのは従来どおり（下の3つは全部切れる）。
+// 目的：チェイスでベーカリーの裏の扉を抜けた先に、店内の怪異が出待ちしていないこと。
+// 有効な期間（js/main.js で決める）：イベントが起きた（バタン）ときから、ベーカリーの裏の扉を抜けて「扉を通った直後」の猶予が終わるまで。
+//   チェイスが終わった瞬間には切れない（抜けた先で、すぐ怪異に当たらないように）。のしのしさま本人は対象外（止まらない）。
 // 1. 出現：扉から SPAWN_R m 以内には出ない（grid.js の randomFloor、のっぺり、カサカサさんの出る場所）
 // 2. 寄らない：扉から KEEP_R m 以内には入らない。プレイヤーが扉の向こう（別の領域）にいるときは、境目の扉から KEEP_FAR m。
 //    ただし、同じ領域で CHASE_R m 以内にいて、さえぎる物なしにプレイヤーが見えている（＝離れた所から追ってきた）ときは入ってよい。
@@ -6,8 +10,9 @@
 // 3. 通った直後：プレイヤーが扉のマスに入ってから、出たあと GRACE_SEC 秒か、扉から GRACE_DIST m 離れるまで、
 //    怪異は全員その場で止まる（動きも当たりもタイマーも。ホイッスルと同じ止め方）。扉に立ち止まっても、止めるのは最初の GRACE_SEC 秒だけ
 // どれも、扉から離れた場所から追ってくること自体は止めない
+// 別の決まり（イベントとは関係なく、いつも有効）：封鎖中の薬局（テープの内側）には怪異を出さない（inSealedPharm）
 import { W, D, tileAt, isSolid, regionAt, BORDER, TAPE, lockedCells, findSpot } from './map.js';
-import { p } from './state.js';
+import { G, p } from './state.js';
 
 const SPAWN_R = 5, KEEP_R = 3, KEEP_FAR = 6, CHASE_R = 6, PUSH = 1.5, GRACE_SEC = 3, GRACE_DIST = 4;   // 数値（案）
 
@@ -36,7 +41,8 @@ function pharmCells() {
 }
 const inSealedPharm = (x, y) => [...TAPE].some(k => lockedCells.has(k)) && pharmCells().has(x + ',' + y);
 // マス (x, y) に出してよいか（扉から SPAWN_R m より遠い）
-const spawnOk = (x, y) => nearestDoor(x + .5, y + .5).d > SPAWN_R && !inSealedPharm(x, y);
+// イベント中（G.doorGuard）だけ、扉から SPAWN_R m 以内を避ける。薬局の中は、いつも避ける
+const spawnOk = (x, y) => !inSealedPharm(x, y) && (!G.doorGuard || nearestDoor(x + .5, y + .5).d > SPAWN_R);
 
 // ---------- 通った直後 ----------
 const gr = { t: 0, door: null, inDoor: false, inT: 0 };
