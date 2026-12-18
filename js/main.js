@@ -38,6 +38,10 @@ import { updateBgm, setThreat } from './bgm.js';
 import { updateLate } from './late.js';
 import { updateEvents, lightEv, ambientEv, triggerEvent, evState } from './events.js';
 import { updateRooms, roomState, collapse } from './rooms.js';
+import { nosi, updateNosi, triggerNosi, NOSI_SPEED } from './nosi.js';
+import { updateGrace, grace, snapshot, keepAway } from './doorguard.js';
+import { hasLOS } from './monster.js';
+import { keys as inputKeys } from './player.js';
 
 const SNEAK_STICK = 0.4;                            // スマホ：スティックをこれより小さく倒すと忍び足（いっぱいに倒して1）
 const AMBIENT_STORE = 0.35, AMBIENT_BACK = 0.12;   // 全体の明るさ：店内／バックヤード
@@ -89,6 +93,14 @@ renderSnd();
   }
 }
 
+// 扉の出待ち禁止で見張る怪異（ゆか、ヒタヒタさん、のしのしさまは別）
+function guardList() {
+  const l = [];
+  if (G.noppe) l.push({ o: mon, watched: mon.watched });
+  for (const k of kasas) if (k.state && k.state !== 'gone') l.push({ o: k });
+  for (const o of [byun, neji, guru, doro, nico, hiso, okai, potsu, shan, peta]) if (o.on) l.push({ o });
+  return l;
+}
 // ---------- loop ----------
 function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
 addEventListener('resize', resize); resize();
@@ -130,17 +142,26 @@ function frame(now) {
   updateWhistle(dt);
   updateLate(dt);        // 5分たつと、店内の怪異がもう1体ふえる
   updateEvents(dt);      // 夜の途中の出来事（冷凍ケース、缶、停電、床から浮き上がる）
-  const frozen = G.whistleT > 0;
-  if (G.monsterOn) { if (!frozen) { const md = dt * monMul(); updateKasa(md); updateYuka(dt); updateHita(dt); updateByun(md); updateNeji(md); updateGuru(md); updateDoro(md); updateNico(dt); updateHiso(md); updateOkai(md); updatePito(dt); updatePotsu(md); updateShan(md); updatePeta(md); } }
+  // 扉の出待ち禁止（js/doorguard.js）：扉を通った直後は、怪異は全員その場で止まる（ホイッスルと同じ止め方）
+  const doorHold = G.state === 'play' && updateGrace(dt);
+  const frozen = G.whistleT > 0 || doorHold;
+  // のしのしさまに追われている間（G.nosiChase）は、ほかのバックヤードの怪異は出てこない（カサカサさん、どろどろさん、ぴとぴとさん、しゃんしゃんさん、ヒタヒタさん）
+  const solo = G.nosiChase;
+  if (solo) { hideKasa(); hideDoro(); hidePito(); hideShan(); hideHita(); }
+  // 寄らない：更新の前の位置を覚えておき、扉に寄ったら戻す
+  const guarded = G.monsterOn && G.state === 'play' ? guardList() : [], before = snapshot(guarded);
+  if (G.monsterOn) { if (!frozen) { const md = dt * monMul(); if (!solo) { updateKasa(md); updateHita(dt); updateDoro(md); updatePito(dt); updateShan(md); } updateYuka(dt); updateByun(md); updateNeji(md); updateGuru(md); updateNico(dt); updateHiso(md); updateOkai(md); updatePotsu(md); updatePeta(md); } }
   else { hideKasa(); hideYuka(); hideHita(); hideByun(); hideNeji(); hideGuru(); hideDoro(); hideNico(); hideHiso(); hideOkai(); hidePito(); hidePotsu(); hideShan(); hidePeta(); lure.t = 0; }   // 怪異 OFF（見学モード）では、ほかの怪異も出ない
   if (G.state === 'play' && !frozen) lure.t = Math.max(0, lure.t - dt);
   if (!G.monsterOn || !G.noppe) { mon.watched = false; mMesh.visible = false; }   // のっぺりがいない回は、何もしない
   else if (G.state !== 'wait') { if (!frozen) updateMonster(dt * monMul()); } else mMesh.position.set(mon.x, 0.95, mon.z);
+  if (guarded.length && !frozen) keepAway(guarded, before, dt, hasLOS);
+  updateNosi(dt, frozen);   // のしのしさま（js/nosi.js）。出てくる場面は止めない
   updateSound(dt);
   renderer.render(scene, camera);
   drawMini();
   $('pos').textContent = `x ${p.x.toFixed(1)}  z ${p.z.toFixed(1)}`;
   requestAnimationFrame(frame);
 }
-window.__dbg = { potsu, shan, peta, petaPrints, triggerEvent, evState, EXITS, openCells, get exitName() { return G.exitName; }, get startName() { return G.startName; }, begin, showStart, exitDoors, leftUnlocked, get safeLeft() { return G.safeT; }, onCatch, get hp() { return G.hp; }, MONSTER_KIND, get list() { return G.list; }, get paid() { return G.paid; }, doAction, nearAction, catCells, regCell, swingDoors, slideDoors, p, camera, scene, mon, SB, blockedAt, get state() { return G.state; }, retry, lockedCells, keyItems, get keys() { return [...G.keys]; }, regionAt, ambient, G, items, useSlot, kasas, yuka, hita, byun, neji, guru, doro, nico, hiso, okai, pitos, lure, roomState, collapse };
+window.__dbg = { potsu, shan, peta, petaPrints, triggerEvent, evState, EXITS, openCells, get exitName() { return G.exitName; }, get startName() { return G.startName; }, begin, showStart, exitDoors, leftUnlocked, get safeLeft() { return G.safeT; }, onCatch, get hp() { return G.hp; }, MONSTER_KIND, get list() { return G.list; }, get paid() { return G.paid; }, doAction, nearAction, catCells, regCell, swingDoors, slideDoors, p, camera, scene, mon, SB, blockedAt, get state() { return G.state; }, retry, lockedCells, keyItems, get keys() { return [...G.keys]; }, regionAt, ambient, G, items, useSlot, kasas, yuka, hita, byun, neji, guru, doro, nico, hiso, okai, pitos, lure, roomState, collapse, nosi, triggerNosi, NOSI_SPEED, grace, input: inputKeys, hasLOS };
 requestAnimationFrame(frame);

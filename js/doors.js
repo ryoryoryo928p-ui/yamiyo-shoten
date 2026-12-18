@@ -1,6 +1,6 @@
 // ドア：スイングドア、トイレの引き戸、出入口（自動ドアとシャッター）と誘導灯
 import * as THREE from '../vendor/three.module.js';
-import { SOLID, tileAt, EXITS, openCells, lockedCells } from './map.js';
+import { SOLID, tileAt, EXITS, openCells, lockedCells, tempLocked } from './map.js';
 import { scene } from './scene.js';
 import { unit, stripe, swingCells, slideCells } from './store.js';
 import { G, p, mon } from './state.js';
@@ -86,8 +86,8 @@ function updateDoors(dt) {
   }
   for (const d of swingDoors) {
     const who = [[p.x, p.z]]; if (G.monsterOn && G.noppe) who.push([mon.x, mon.z]);
-    let target = 0;
-    const shut = d.cells.some(k => lockedCells.has(k));           // 鍵がかかっている間は開かない（開いていたら閉じる）
+    let target = d.cells.some(k => G.holdOpen === k) ? 1.35 : 0;   // のしのしさまが扉の向こうから見ている間は、開いたまま（js/nosi.js）
+    const shut = d.cells.some(k => lockedCells.has(k) || tempLocked.has(k));           // 鍵がかかっている間は開かない（開いていたら閉じる）
     for (const [wx, wz] of shut ? [] : who) {
       const lz = d.alongZ ? wz - d.cz : wx - d.cx, lx = d.alongZ ? wx - d.cx : d.cz - wz;
       if (Math.abs(lz) < 1.3 && Math.abs(lx) < d.half + 0.2) { if (d.a < 0.05) d.dir = lz > 0 ? 1 : -1; target = 1.35; }

@@ -83,6 +83,8 @@ if (EXITS.dock) {
   }
 }
 
+// 食堂の扉：のしのしさま（js/nosi.js）が、ここから出てくる
+const shokudo = { x: 0, z: 0, side: -1, mesh: null };
 // ---------- 事務所の横：入れない飾りの部屋（上の壁のテープとバリケードの奥。地図の外側に作る） ----------
 {
   const wallM = lam(0xbfc2c8), floorM = lam(0x3c3a44), ceilM = lam(0x1b1d24), doorM = lam(0x8a7a62), locker = lam(0x8f9aa8);
@@ -91,7 +93,7 @@ if (EXITS.dock) {
     add(x1 - x0, H, 0.2, wallM, (x0 + x1) / 2, H / 2, z0 - 0.1); add(0.2, H, z1 - z0, wallM, x0 - 0.1, H / 2, (z0 + z1) / 2); add(0.2, H, z1 - z0, wallM, x1 + 0.1, H / 2, (z0 + z1) / 2);
   };
   const door = (x, z, side, label) => {   // 通路の壁の扉（side：-1＝左の壁、1＝右の壁。扉は通路へ向く）
-    add(0.06, 2.05, 0.9, doorM, x - side * 0.03, 1.025, z); add(0.1, 0.05, 0.05, lam(0xc0c4ca), x - side * 0.08, 1.0, z - 0.3);
+    const m = add(0.06, 2.05, 0.9, doorM, x - side * 0.03, 1.025, z); if (label === '食堂') Object.assign(shokudo, { x, z, side, mesh: m }); add(0.1, 0.05, 0.05, lam(0xc0c4ca), x - side * 0.08, 1.0, z - 0.3);
     const pl = plate(label, 0.5); pl.position.set(x - side * 0.02, 2.25, z); pl.rotation.y = side < 0 ? Math.PI / 2 : -Math.PI / 2; scene.add(pl);
   };
   // テープの奥（46・47列）：女子更衣室。中は見せず、テープで封鎖された扉だけ置く
@@ -157,4 +159,4 @@ function updatePeek(dt) {
   k.face.visible = k.a > 0.03;
 }
 
-export { hideStack, resetStacks, updatePeek, PEEK as peekFace };
+export { hideStack, resetStacks, updatePeek, PEEK as peekFace, shokudo };

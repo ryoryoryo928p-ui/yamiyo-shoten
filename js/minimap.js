@@ -18,6 +18,8 @@ function drawMini() {
   const g = mini.getContext('2d'); g.drawImage(base, 0, 0);
   // 防犯カメラを見ている間：店内の怪異の位置（js/rooms.js）
   if (G.camDots) for (const [x, z, c] of G.camDots) { g.fillStyle = c || '#f33'; g.beginPath(); g.arc(x * MS, z * MS, 3, 0, 7); g.fill(); }
+  // のしのしさまに追われていて、閉まった扉に当たったか、しばらくたったら：ベーカリーの裏の扉が、ゆっくり点滅する（js/nosi.js）
+  if (G.nosiGuide) { g.fillStyle = `rgba(255,214,120,${0.25 + 0.55 * (0.5 + 0.5 * Math.sin(performance.now() / 380))})`; g.beginPath(); g.arc(2.5 * MS, 18.5 * MS, 2.6, 0, 7); g.fill(); }
   g.fillStyle = '#ff0'; g.beginPath(); g.arc(p.x * MS, p.z * MS, 3, 0, 7); g.fill();
   g.strokeStyle = '#ff0'; g.beginPath(); g.moveTo(p.x * MS, p.z * MS); g.lineTo(p.x * MS - Math.sin(p.yaw) * 9, p.z * MS - Math.cos(p.yaw) * 9); g.stroke();
 }
