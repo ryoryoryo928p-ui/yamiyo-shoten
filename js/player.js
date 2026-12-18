@@ -92,6 +92,8 @@ function showStart() {
 $('goR').addEventListener('click', e => { e.stopPropagation(); begin('right'); });
 $('goL').addEventListener('click', e => { e.stopPropagation(); begin('left'); });
 canvas.addEventListener('click', () => { if (!touch && $('start').style.display === 'none' && !locked) { try { canvas.requestPointerLock(); } catch (e) {} } });
+// PC：左クリックで懐中電灯の入／切（F キーも使える）。カーソルを画面に固定しているときだけ（最初のクリックは固定に使う）
+addEventListener('mousedown', e => { if (!touch && locked && e.button === 0 && G.state === 'play') toggleFlash(); });
 $('fl').addEventListener('pointerdown', e => { e.stopPropagation(); toggleFlash(); });
 // 忍び足（スマホ）：押すたびに入／切
 $('sn').addEventListener('pointerdown', e => { e.stopPropagation(); G.sneak = !G.sneak; $('sn').classList.toggle('on', G.sneak); });
@@ -99,7 +101,7 @@ $('mon').addEventListener('pointerdown', e => { e.stopPropagation(); setMonster(
 $('tour').addEventListener('click', e => { e.stopPropagation(); G.tourMode = !G.tourMode; setMonster(!G.tourMode); $('tour').classList.toggle('on', G.tourMode); $('tour').textContent = '見学モード（怪異なし）：' + (G.tourMode ? 'ON' : 'OFF'); });
 // 遊び方（開始画面の「📖 遊び方」）
 {
-  const ops = touch ? ['左をなぞって移動', '右をなぞって見回し', '右上の🔦で懐中電灯', '左のスティックを少しだけ倒すと忍び足', '持ち物の枠をタップで使う', '「取る」ボタンで、拾う・カゴに入れる・会計'] : ['WASD / 矢印キーで移動', 'マウスで見回し', 'Shiftで走る', 'Cで忍び足', 'Fで懐中電灯', 'Eで、拾う・カゴに入れる・会計', '1〜4で持ち物を使う', 'Qでホイッスル', 'Vで音、Mで怪異のON/OFF'];
+  const ops = touch ? ['左をなぞって移動', '右をなぞって見回し', '右上の🔦で懐中電灯', '左のスティックを少しだけ倒すと忍び足', '持ち物の枠をタップで使う', '「取る」ボタンで、拾う・カゴに入れる・会計'] : ['WASD / 矢印キーで移動', 'マウスで見回し', 'Shiftで走る', 'Cで忍び足', '左クリック（またはF）で懐中電灯', 'Eで、拾う・カゴに入れる・会計', '1〜4で持ち物を使う', 'Qでホイッスル', 'Vで音、Mで怪異のON/OFF'];
   $('guideBody').innerHTML = `
 <h3>やること</h3><p>買い物メモの商品を、棚からカゴに入れる。<b>動くセルフレジ</b>で会計して、<b>緑の誘導灯が点いた出口</b>から出れば、脱出。</p>
 <h3>操作</h3><ul>${ops.map(t => '<li>' + t + '</li>').join('')}</ul>
@@ -111,7 +113,7 @@ $('tour').addEventListener('click', e => { e.stopPropagation(); G.tourMode = !G.
 }
 $('guideBtn').addEventListener('pointerup', e => { e.stopPropagation(); $('guide').style.display = 'block'; $('guide').scrollTop = 0; });
 $('guideClose').addEventListener('pointerup', e => { e.stopPropagation(); $('guide').style.display = 'none'; });
-$('how').innerHTML = (touch ? ['左をなぞって移動', '右をなぞって見回し', '右上の🔦で懐中電灯', 'スティックを少しだけ倒すと忍び足', '持ち物の枠をタップで使う'] : ['WASD / 矢印キーで移動', 'マウスで見回し（ドラッグでも可）', 'Shiftで走る', 'Cで忍び足', 'Fで懐中電灯', '1〜3で持ち物', 'Vで音', 'Escでカーソル解除']).map(t => '<span>' + t + '</span>').join('、');
+$('how').innerHTML = (touch ? ['左をなぞって移動', '右をなぞって見回し', '右上の🔦で懐中電灯', 'スティックを少しだけ倒すと忍び足', '持ち物の枠をタップで使う'] : ['WASD / 矢印キーで移動', 'マウスで見回し（ドラッグでも可）', 'Shiftで走る', 'Cで忍び足', '左クリック（またはF）で懐中電灯', '1〜3で持ち物', 'Vで音', 'Escでカーソル解除']).map(t => '<span>' + t + '</span>').join('、');
 $('goR').textContent = '東出入口（右）から入る';
 // 左の出入口のボタン：西出入口の鍵を拾ったことがあれば選べる（開始画面を出すたびに見なおす）
 function refreshLeft() { const u = leftUnlocked(); $('goL').classList.toggle('lock', !u); $('goL').innerHTML = u ? '西出入口（左）から入る' : '🔒 西出入口（左）<small>西出入口の鍵を手に入れると選べる</small>'; }
