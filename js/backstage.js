@@ -3,13 +3,16 @@
 // - 通路の壁ぞいに積んだ段ボール（崩れるのはここだけ。js/rooms.js）
 // - 搬入口のシャッターの左に通用口（開かない飾り）
 // - 事務所の横（上の壁の、テープとバリケードの奥）：入れない飾りの部屋。テープの奥は女子更衣室、
-//   バリケードの奥は短い通路で、左に部屋2つ（手前・奥）、右に部屋と男子更衣室（奥）
+//   バリケードの奥は短い通路で、左に倉庫（手前）と食堂（奥）、右に休憩室（手前）と男子更衣室（奥）
+//   テープの奥の女子更衣室は、中を見せずにテープで封鎖された扉だけ
+// - 上の通路（x27付近）の北の壁に、従業員用トイレ（男子・女子）の扉。入れない飾り
 // - 封鎖されたトイレの引き戸が少し開いていて、ときどき、すきまから誰かが覗く（演出だけ）
 import * as THREE from '../vendor/three.module.js';
 import { H, tileAt, DECO, deco, EXITS } from './map.js';
 import { scene, camera } from './scene.js';
 import { G, p } from './state.js';
 import { slideDoors } from './doors.js';
+import { tapeMeshes } from './store.js';
 import { tone } from './sound.js';
 
 const lam = (c, o = {}) => new THREE.MeshLambertMaterial({ color: c, ...o });
@@ -90,24 +93,36 @@ if (EXITS.dock) {
     add(0.06, 2.05, 0.9, doorM, x - side * 0.03, 1.025, z); add(0.1, 0.05, 0.05, lam(0xc0c4ca), x - side * 0.08, 1.0, z - 0.3);
     const pl = plate(label, 0.5); pl.position.set(x - side * 0.02, 2.25, z); pl.rotation.y = side < 0 ? Math.PI / 2 : -Math.PI / 2; scene.add(pl);
   };
-  // テープの奥（46・47列）：女子更衣室。ロッカーが並び、長いすがある
+  // テープの奥（46・47列）：女子更衣室。中は見せず、テープで封鎖された扉だけ置く
   const tx = [], bx = [];
   for (let x = 0; x < 58; x++) { if (tileAt(x, 0) === 'N') tx.push(x); if (tileAt(x, 0) === 'X') bx.push(x); }
   if (tx.length) {
-    const x0 = Math.min(...tx) - 1.5, x1 = Math.max(...tx) + 2.5;
-    room(x0, x1, -3.2, 0);
-    for (let i = 0; i < Math.floor(x1 - x0) * 2 - 1; i++) { add(0.46, 1.85, 0.5, locker, x0 + 0.3 + i * 0.48, 0.925, -2.9); add(0.2, 0.03, 0.01, lam(0x5a6470), x0 + 0.3 + i * 0.48, 1.6, -2.64); }
-    add(1.6, 0.06, 0.35, lam(0xc8a878), (x0 + x1) / 2, 0.45, -1.4); add(0.06, 0.42, 0.3, dsteel, (x0 + x1) / 2 - 0.7, 0.21, -1.4); add(0.06, 0.42, 0.3, dsteel, (x0 + x1) / 2 + 0.7, 0.21, -1.4);
-    const pl = plate('女子更衣室', 0.7, '#c84a6a', '#fff'); pl.position.set((Math.min(...tx) + Math.max(...tx) + 1) / 2, 2.45, 1.02); scene.add(pl);
+    const x0 = Math.min(...tx), x1 = Math.max(...tx) + 1;
+    add(x1 - x0, H, 1, wallM, (x0 + x1) / 2, H / 2, 0.5);   // 穴をふさぐ壁
+    for (let x = x0; x < x1; x++) {                          // 扉（1マスにつき1枚）、ノブ、小窓
+      add(0.9, 2.05, 0.06, doorM, x + .5, 1.025, 1.03); add(0.05, 0.05, 0.1, lam(0xc0c4ca), x + .5 + (x === x0 ? 0.33 : -0.33), 1.0, 1.1);
+    }
+    for (const x of tx) if (tapeMeshes[x + ',0']) tapeMeshes[x + ',0'].position.z = 1.12;   // テープは扉の手前へ
+    const pl = plate('女子更衣室', 0.7, '#c84a6a', '#fff'); pl.position.set((x0 + x1) / 2, 2.45, 1.02); scene.add(pl);
   }
-  // バリケードの奥（50〜52列）：短い通路。左に部屋2つ（手前・奥）、右に部屋（手前）と男子更衣室（奥）。扉は閉まっている
+  // バリケードの奥（50〜52列）：短い通路。左に倉庫（手前）と食堂（奥）、右に部屋（手前）と男子更衣室（奥）。扉は閉まっている
   if (bx.length) {
     const x0 = Math.min(...bx), x1 = Math.max(...bx) + 1;
     room(x0, x1, -7, 0);
-    door(x0, -1.8, -1, '休憩室'); door(x1, -1.8, 1, '倉庫');
-    door(x0, -5.0, -1, '用具室'); door(x1, -5.0, 1, '男子更衣室');
+    door(x0, -1.8, -1, '倉庫'); door(x1, -1.8, 1, '休憩室');
+    door(x0, -5.0, -1, '食堂'); door(x1, -5.0, 1, '男子更衣室');
     const pl = plate('関係者以外立入禁止', 0.9, '#c8302c', '#fff'); pl.position.set((x0 + x1) / 2, 2.45, 1.02); scene.add(pl);
   }
+}
+
+// ---------- 従業員用トイレ（男子・女子）：上の通路、x27付近の北の壁。入れない飾りの扉 ----------
+{
+  const wc = (x, label, bg) => {
+    add(0.9, 2.05, 0.06, lam(0x7a8088), x, 1.025, 1.03); add(0.05, 0.05, 0.1, lam(0xc0c4ca), x + 0.33, 1.0, 1.1);
+    add(0.2, 0.3, 0.02, lam(0x223040), x, 1.55, 1.07);                       // 小窓
+    const pl = plate(label, 0.8, bg, '#fff'); pl.position.set(x, 2.3, 1.02); scene.add(pl);
+  };
+  wc(25.5, '従業員用 男子トイレ', '#2a5ea8'); wc(28.5, '従業員用 女子トイレ', '#c84a6a');
 }
 
 // ---------- 封鎖されたトイレ：引き戸が少し開いていて、ときどき、すきまから誰かが覗く ----------
