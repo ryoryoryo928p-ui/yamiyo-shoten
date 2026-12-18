@@ -23,7 +23,7 @@ import { applyCarry, renderCarry } from './carry.js';
 import { setTonight, rollTonight, tonightNow } from './tonight.js';
 // 1回の挑戦で出る怪異（案）：店内は のっぺり／びゅんびゅんさま／ネジネジくん／ぐるぐるさん／ひそひそさん／おかいけいさん／ニコニコさん から1種類（のっぺりは出やすく、重み3。ほかは重み1）。
 // バックヤードは カサカサさん＋どろどろさん。ゆかは条件つき、ヒタヒタさんは演出なので数えない
-const EXTRA = ['noppe', 'noppe', 'noppe', 'byun', 'neji', 'guru', 'hiso', 'okai', 'nico', 'peta'];   // 店内：このうち1種類（のっぺりは3枚で出やすい）
+const EXTRA = ['byun', 'neji', 'guru', 'hiso', 'okai', 'nico', 'peta'];   // 店内：のっぺりは毎回いて、このうち1種類がいっしょに出る。そのあと2分ごとに、いない種類が1体ずつ増える（js/late.js）
 const EXTRA_BACK = ['doro', 'pito', 'shan'];   // ぴとぴとさんとしゃんしゃんさんは、どちらも怪異を集める役なので、同じ回には出ない                              // バックヤード：カサカサさん＋このうち1種類
 import { canvas } from './scene.js';
 import { setExitSigns, setSeal } from './doors.js';
@@ -68,8 +68,9 @@ function begin(name, opt = {}) {
   resetRooms();                                 // 場所のギミック（js/rooms.js）
   setMonster(!G.tourMode); spawnMonster(); newList(); placeKeys(); resetItems(); placeKasa(); resetYuka(); resetHita();
   G.extra = opt.extra || G.forceExtra || EXTRA[Math.floor(Math.random() * EXTRA.length)];
+  if (!EXTRA.includes(G.extra)) G.extra = EXTRA[Math.floor(Math.random() * EXTRA.length)];   // 前の版の記録（noppe）も、のっぺり以外のもう1体に
   G.extraBack = opt.extraBack || G.forceBack || EXTRA_BACK[Math.floor(Math.random() * EXTRA_BACK.length)];
-  G.noppe = G.extra === 'noppe'; mMesh.visible = G.monsterOn && G.noppe;   // のっぺりは、毎回出るとはかぎらない
+  G.noppe = true; mMesh.visible = G.monsterOn;   // のっぺりは毎回出る
   placeByun(G.extra === 'byun'); placeNeji(G.extra === 'neji'); placeGuru(G.extra === 'guru');
   placeHiso(G.extra === 'hiso'); placeOkai(G.extra === 'okai'); placeNico(G.extra === 'nico');
   placeDoro(G.extraBack === 'doro'); placePito(G.extraBack === 'pito'); placeShan(G.extraBack === 'shan'); placePeta(G.extra === 'peta');
