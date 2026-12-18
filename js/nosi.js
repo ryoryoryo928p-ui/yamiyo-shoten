@@ -21,7 +21,8 @@ import { spatial, burst, tone, thud } from './sound.js';
 import { resetPath } from './monster.js';
 
 // ---------- 数値（案） ----------
-const CUT_SEC = 1.6;        // バタンから操作を返すまで（視点が向くのは最初の0.35秒）
+const CUT_SEC = 1.6;        // 出てくる動きの長さ（バタンから、体を起こして歩きだすまで。この間も操作は戻っている）
+const LOOK_SEC = 0.6, MOVE_LOCK = 0.9;   // 視点を強制する秒数（0.35秒で向いて、0.25秒そのまま）、足が止まる秒数（2026-12-18：あとまで視点が固定されると言われたので短くした）
 const GRACE_SEC = 2.0;      // 操作を返してから、追いはじめるまで（食堂の前からバリケードまで、ゆっくり歩いてまたぐ）
 const SPEED = 4.8;          // 追う速さ（m/秒）。プレイヤーは歩き3.0、走り5.2、忍び足1.5。のっぺり2.4
 const HIT_R = 0.9, DAMAGE = 1, STUN_SEC = 2.5, BACKOFF = 1.5;   // 触れる距離、体力、触れたあと止まる秒数、下がる距離
@@ -107,9 +108,9 @@ function setLocks(on) {
 }
 function reset() {
   N.phase = 'idle'; N.t = 0; N.stun = 0; N.chaseT = 0; N.guide = false; N.bump = {}; N.run = G.startTime; N.wasIn = false;
-  grp.visible = leanMesh.visible = false; setOpacity(1, 0.5); setDoorOpen(false); setLocks(false); G.cutT = 0; G.nosiChase = false; G.holdOpen = null; G.nosiGuide = false;
+  grp.visible = leanMesh.visible = false; setOpacity(1, 0.5); setDoorOpen(false); setLocks(false); if (G.clearRoutes) G.clearRoutes(); G.cutT = 0; G.lookT = 0; G.nosiChase = false; G.holdOpen = null; G.nosiGuide = false;
 }
-function stop() { grp.visible = leanMesh.visible = false; N.phase = 'done'; setLocks(false); G.nosiChase = false; G.holdOpen = null; G.cutT = 0; G.nosiGuide = false; setDoorOpen(false); }
+function stop() { if (G.clearRoutes) G.clearRoutes(); grp.visible = leanMesh.visible = false; N.phase = 'done'; setLocks(false); G.nosiChase = false; G.holdOpen = null; G.cutT = 0; G.lookT = 0; G.nosiGuide = false; setDoorOpen(false); }
 
 // 足音：低い「どすっ」と、床がきしむ雑音。近いほど大きい。字幕にも出す（近さと向き）
 function step(heavy = 1) {
@@ -125,12 +126,13 @@ function step(heavy = 1) {
 }
 
 function trigger() {
-  G.room.nosi = 0; N.phase = 'emerge'; N.t = 0; G.cutT = CUT_SEC;
+  G.room.nosi = 0; N.phase = 'emerge'; N.t = 0; G.cutT = MOVE_LOCK; G.lookT = LOOK_SEC;
   // 食堂の扉の中から
   N.x = shokudo.x - 0.7; N.z = shokudo.z; N.y = 0; N.lean = 1;
   setDoorOpen(true); grp.visible = leanMesh.visible = true; setOpacity(1, 0.5);
   G.nosiChase = true; setLocks(true);   // 出てきた時から：ほかのバックヤードの怪異は消え、売場への扉はベーカリーの裏だけになる
   if (G.calmRooms) G.calmRooms();      // ブレーカーを落とし、崩れた段ボールをどける（js/rooms.js）
+  if (G.blockRoutes) G.blockRoutes();  // 通路に段ボールを積んで、ルートをランダムにする（js/rooms.js）
   thud(0.9); burst({ vol: 0.5, freq: 400, q: 0.5, dur: 0.25, type: 'lowpass' }); tone({ freq: 95, type: 'square', dur: 0.12, vol: 0.12, slide: 0.5 });
   caption('バタン！（右の方で、扉が開いた）', 26, 1, 1.4);
   N.from = { yaw: p.yaw, pitch: p.pitch };
@@ -156,9 +158,10 @@ function updateNosi(dt, frozen) {
   if (G.state !== 'play' && G.state !== 'carried') return;
   N.t += dt;
   if (N.phase === 'emerge') {
-    // 視点：最初の0.35秒で食堂の扉へ向けて、操作を返すまでそのまま
-    if (G.cutT > 0) {
-      G.cutT = Math.max(0, G.cutT - dt);
+    // 視点：最初の0.35秒で食堂の扉へ向けて、LOOK_SEC まで保つ。そのあとは、すぐ操作を返す（視点は触らない）
+    if (G.cutT > 0) G.cutT = Math.max(0, G.cutT - dt);
+    if (G.lookT > 0) {
+      G.lookT = Math.max(0, LOOK_SEC - N.t);
       const tx = shokudo.x + 0.9, tz = shokudo.z, ty = 1.7;
       const yaw = Math.atan2(-(tx - p.x), -(tz - p.z)), pitch = Math.atan2(ty - EYE, Math.hypot(tx - p.x, tz - p.z));
       let dy = yaw - N.from.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
@@ -177,7 +180,7 @@ function updateNosi(dt, frozen) {
     else { N.x = bx; N.z = 1.5; N.y = 0; startChase(); }
     N.stepT -= dt; if (t > tUp && N.stepT <= 0) { step(0.8); N.stepT = 0.75; }
   } else if (N.phase === 'chase') {
-    if (preg === STORE) { N.phase = 'stare'; N.t = 0; G.nosiChase = false; setLocks(false); G.holdOpen = BAKERY.join(','); toast('扉の向こうで、のしのしさまが、じっとこちらを見ている……'); }
+    if (preg === STORE) { N.phase = 'stare'; N.t = 0; G.nosiChase = false; setLocks(false); if (G.clearRoutes) G.clearRoutes(); G.holdOpen = BAKERY.join(','); toast('扉の向こうで、のしのしさまが、じっとこちらを見ている……'); }
     else if (!frozen) {
       N.chaseT += dt;
       if (N.chaseT > GUIDE_AFTER) G.nosiGuide = true;

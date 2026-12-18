@@ -3,12 +3,13 @@
 // 鍵はキラリと光って見える。持ち物の枠は取らない。置き場所は毎回ランダム（西出入口の鍵は事務所の机）
 import { sfx } from './sound.js';
 import * as THREE from '../vendor/three.module.js';
-import { W, D, tileAt, SB, LOCKS, lockedCells, unlock, saveLeftUnlocked, leftUnlocked, isSolid, pharmUnlocked, savePharmUnlocked } from './map.js';
+import { W, D, tileAt, SB, LOCKS, lockedCells, unlock, saveLeftUnlocked, leftUnlocked, isSolid, pharmUnlocked, savePharmUnlocked, EXITS, openCells } from './map.js';
 import { scene } from './scene.js';
 import { sparkTex } from './spark.js';
 import { G, p } from './state.js';
 import { catCells, toast, renderMemo, renderHp } from './shop.js';
 import { resetPath } from './monster.js';
+import { setExitSigns, setSeal } from './doors.js';
 
 const KEY_INFO = {
   counter: { name: 'サービスカウンターの鍵', opens: 'counter' },
@@ -97,8 +98,12 @@ function doKeyAction(a) {
     G.keys.add(a.id); sfx('key');
     if (a.id === 'old') {
       const first = !leftUnlocked(); saveLeftUnlocked();
-      if (first) { G.hp++; renderHp(); }   // 体力の最大が1つ増える（次の回からも4つ）。いまの回も1つ回復
-      toast(first ? '引き出しに、西出入口の鍵があった。体力のハートが1つ増えた。次から西出入口も選べる' : '引き出しに、西出入口の鍵があった');
+      if (first) {
+        G.hp++; renderHp();   // 体力の最大が1つ増える（次の回からも4つ）。いまの回も1つ回復
+        // 初めて西出入口の鍵を取った回は、出口を西出入口に決める（2026-12-18、まろ）。緑の誘導灯を西に移し、西の封鎖を外す
+        if (EXITS.left) { G.exitName = 'left'; setExitSigns('left'); setSeal(false); if (G.paid) EXITS.left.cells.forEach(([x, y]) => openCells.add(x + ',' + y)); }
+      }
+      toast(first ? '引き出しに、西出入口の鍵があった。体力のハートが1つ増えた。出口は西出入口に決まった（緑の誘導灯が移った）。次から西出入口も選べる' : '引き出しに、西出入口の鍵があった');
     }
     else if (a.id === 'pharm') { savePharmUnlocked(); toast('引き出しに、薬局の鍵があった。薬局のテープを外せる（次からは、薬局は最初から開いている）'); }
     else toast(`${KEY_INFO[a.id].name}を手に入れた`);

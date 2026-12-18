@@ -6,7 +6,7 @@
 // 3. 通った直後：プレイヤーが扉のマスに入ってから、出たあと GRACE_SEC 秒か、扉から GRACE_DIST m 離れるまで、
 //    怪異は全員その場で止まる（動きも当たりもタイマーも。ホイッスルと同じ止め方）。扉に立ち止まっても、止めるのは最初の GRACE_SEC 秒だけ
 // どれも、扉から離れた場所から追ってくること自体は止めない
-import { W, D, tileAt, isSolid, regionAt, BORDER } from './map.js';
+import { W, D, tileAt, isSolid, regionAt, BORDER, TAPE, lockedCells, findSpot } from './map.js';
 import { p } from './state.js';
 
 const SPAWN_R = 5, KEEP_R = 3, KEEP_FAR = 6, CHASE_R = 6, PUSH = 1.5, GRACE_SEC = 3, GRACE_DIST = 4;   // 数値（案）
@@ -20,8 +20,23 @@ function nearestDoor(x, z) {
   for (const d of doors) { const l = Math.hypot(d[0] - x, d[1] - z); if (l < bd) { bd = l; best = d; } }
   return { door: best, d: bd };
 }
+
+// 薬局（テープで囲った所）：テープがまだ閉まっている間は、怪異を出さない（中に湧いて閉じ込められることがあった。2026-12-18、まろ）
+// 薬局の床＝テープの内側（スタートから歩いて行けない床）。js/shop.js の pharmFloor と同じ求め方
+let pharm = null;
+function pharmCells() {
+  if (pharm) return pharm;
+  pharm = new Set();
+  const reach = new Set(), s0 = findSpot(), q0 = [[Math.floor(s0.x), Math.floor(s0.z)]]; reach.add(q0[0].join(','));
+  while (q0.length) { const [x, y] = q0.shift(); for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + dx, ny = y + dy, k = nx + ',' + ny; if (reach.has(k) || isSolid(nx, ny)) continue; reach.add(k); q0.push([nx, ny]); } }
+  const q = [...TAPE].map(k => k.split(',').map(Number));
+  while (q.length) { const [x, y] = q.shift(); for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + dx, ny = y + dy, k = nx + ',' + ny; if (pharm.has(k) || reach.has(k) || tileAt(nx, ny) !== '_') continue; pharm.add(k); q.push([nx, ny]); } }
+  for (const k of TAPE) pharm.add(k);
+  return pharm;
+}
+const inSealedPharm = (x, y) => [...TAPE].some(k => lockedCells.has(k)) && pharmCells().has(x + ',' + y);
 // マス (x, y) に出してよいか（扉から SPAWN_R m より遠い）
-const spawnOk = (x, y) => nearestDoor(x + .5, y + .5).d > SPAWN_R;
+const spawnOk = (x, y) => nearestDoor(x + .5, y + .5).d > SPAWN_R && !inSealedPharm(x, y);
 
 // ---------- 通った直後 ----------
 const gr = { t: 0, door: null, inDoor: false, inT: 0 };
@@ -83,4 +98,4 @@ function keepAway(list, prev, dt, hasLOS) {
     if (l > 1e-3) { const st = Math.min(l, PUSH * dt); o.x += (best[0] - o.x) / l * st; o.z += (best[1] - o.z) / l * st; }
   });
 }
-export { SPAWN_R, KEEP_R, KEEP_FAR, CHASE_R, GRACE_SEC, GRACE_DIST, doors, isDoorCell, nearestDoor, spawnOk, updateGrace, resetGrace, gr as grace, snapshot, keepAway };
+export { inSealedPharm, SPAWN_R, KEEP_R, KEEP_FAR, CHASE_R, GRACE_SEC, GRACE_DIST, doors, isDoorCell, nearestDoor, spawnOk, updateGrace, resetGrace, gr as grace, snapshot, keepAway };
