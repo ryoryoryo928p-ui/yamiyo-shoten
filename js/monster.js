@@ -50,7 +50,7 @@ function spawnMonster() {
   }
   if (!cand.length) for (let y = 0; y < D; y++) for (let x = 0; x < W; x++) if (dist[x + y * W] >= 10 && tiles[y][x] === '_') cand.push([x, y]);
   cand = cand.filter(([x, y]) => !inSealedPharm(x, y)) ;   // 薬局のテープが閉まっている間は、中に出さない
-  const far = cand.filter(([x, y]) => spawnOk(x, y)); if (far.length) cand = far;   // 扉の出待ち禁止：扉から5m以内には出ない（js/doorguard.js）
+  const far = cand.filter(([x, y]) => spawnOk(x, y)); if (far.length) cand = far;   // 扉の出待ち禁止（のしのしさまのイベント中だけ）：扉から5m以内には出ない（js/doorguard.js）
   const c = pick(cand);
   if (c) { mon.x = c[0] + .5; mon.z = c[1] + .5; }
   distFor = -1; resetChase(mon);

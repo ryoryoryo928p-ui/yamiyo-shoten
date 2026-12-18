@@ -60,7 +60,7 @@ const pick = a => a[Math.floor(Math.random() * a.length)];
 function placeKasa() {
   // 満遍なく散らす：最初の1体は無作為。あとは「すでにいる仲間から遠い場所」の上位から、無作為に選ぶ
   let cand = ceilCells.filter(q => Math.hypot(q[0] + .5 - 2.5, q[1] + .5 - 17.5) >= 6);
-  const far = cand.filter(([x, y]) => spawnOk(x, y)); if (far.length >= kasas.length) cand = far;   // 扉の出待ち禁止：扉から5m以内には出ない   // バックヤードの入口の真上はさける
+  const far = cand.filter(([x, y]) => spawnOk(x, y)); if (far.length >= kasas.length) cand = far;   // 扉の出待ち禁止（のしのしさまのイベント中だけ）：扉から5m以内には出ない   // バックヤードの入口の真上はさける
   const used = [];
   for (const k of kasas) {
     let c = null;

@@ -94,7 +94,7 @@ renderSnd();
   }
 }
 
-// 扉の出待ち禁止で見張る怪異（ゆか、ヒタヒタさん、のしのしさまは別）
+// 扉の出待ち禁止（のしのしさまのイベント中だけ）で見張る怪異（ゆか、ヒタヒタさん、のしのしさま本人は対象外）
 function guardList() {
   const l = [];
   if (G.noppe) l.push({ o: mon, watched: mon.watched });
@@ -143,21 +143,25 @@ function frame(now) {
   updateWhistle(dt);
   updateLate(dt);        // 5分たつと、店内の怪異がもう1体ふえる
   updateEvents(dt);      // 夜の途中の出来事（冷凍ケース、缶、停電、床から浮き上がる）
-  // 扉の出待ち禁止（js/doorguard.js）：扉を通った直後は、怪異は全員その場で止まる（ホイッスルと同じ止め方）
-  const doorHold = G.state === 'play' && updateGrace(dt);
-  const frozen = G.whistleT > 0 || doorHold;
+  // 扉の出待ち禁止（js/doorguard.js）は、のしのしさまのイベント中だけ（G.doorGuard）。イベント外は従来どおり
+  // イベント中：バタンから、ベーカリーの裏の扉を抜けて、扉を通った直後の猶予（3秒か4m）が終わるまで。チェイスが終わった瞬間には切れない
+  const graceOn = G.state === 'play' && updateGrace(dt);
+  const np = nosi.phase;
+  G.doorGuard = G.state === 'play' && G.monsterOn && (np === 'emerge' || np === 'chase' || ((np === 'stare' || np === 'fade') && graceOn));
+  // 扉を通った直後は、怪異は全員その場で止まる（ホイッスルと同じ止め方）。のしのしさま本人は止めない
+  const frozen = G.whistleT > 0 || (G.doorGuard && graceOn);
   // のしのしさまに追われている間（G.nosiChase）は、ほかのバックヤードの怪異は出てこない（カサカサさん、どろどろさん、ぴとぴとさん、しゃんしゃんさん、ヒタヒタさん）
   const solo = G.nosiChase;
   if (solo) { hideKasa(); hideDoro(); hidePito(); hideShan(); hideHita(); }
   // 寄らない：更新の前の位置を覚えておき、扉に寄ったら戻す
-  const guarded = G.monsterOn && G.state === 'play' ? guardList() : [], before = snapshot(guarded);
+  const guarded = G.monsterOn && G.state === 'play' && G.doorGuard ? guardList() : [], before = snapshot(guarded);
   if (G.monsterOn) { if (!frozen) { const md = dt * monMul(); if (!solo) { updateKasa(md); updateHita(dt); updateDoro(md); updatePito(dt); updateShan(md); } updateYuka(dt); updateByun(md); updateNeji(md); updateGuru(md); updateNico(dt); updateHiso(md); updateOkai(md); updatePotsu(md); updatePeta(md); } }
   else { hideKasa(); hideYuka(); hideHita(); hideByun(); hideNeji(); hideGuru(); hideDoro(); hideNico(); hideHiso(); hideOkai(); hidePito(); hidePotsu(); hideShan(); hidePeta(); lure.t = 0; }   // 怪異 OFF（見学モード）では、ほかの怪異も出ない
   if (G.state === 'play' && !frozen) lure.t = Math.max(0, lure.t - dt);
   if (!G.monsterOn || !G.noppe) { mon.watched = false; mMesh.visible = false; }   // のっぺりがいない回は、何もしない
   else if (G.state !== 'wait') { if (!frozen) updateMonster(dt * monMul()); } else mMesh.position.set(mon.x, 0.95, mon.z);
   if (guarded.length && !frozen) keepAway(guarded, before, dt, hasLOS);
-  updateNosi(dt, frozen);   // のしのしさま（js/nosi.js）。出てくる場面は止めない
+  updateNosi(dt, G.whistleT > 0);   // のしのしさま（js/nosi.js）。出てくる場面も、追ってくる間も、扉を通った直後の猶予では止めない（ホイッスルだけが止める）
   updateSound(dt);
   renderer.render(scene, camera);
   renderHand(dt, Math.min(1, l), run, ambient.intensity);   // 右手と懐中電灯（js/hand.js）
