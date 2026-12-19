@@ -71,6 +71,7 @@
   - `minimap.js`：ミニマップ
   - `signs.js`：売り場の看板。`keys.js`：鍵の流れ。`items.js`：持ち物・電池・救急箱。`carry.js`：持ち込みアイテム（選び方、ホイッスル）
   - 怪異：`kasa.js`（カサカサさん）、`yuka.js`（ゆか）、`hita.js`（ヒタヒタさん）、`byun.js`、`neji.js`、`doro.js`、`guru.js`、`hiso.js`、`okai.js`、`nico.js`、`pito.js`、`potsu.js`、`shan.js`、`peta.js`。道の計算と「しつこく追わない」は `grid.js`、光の当たり判定は `flash.js`
+  - 演出：`letterbox.js`（映画のような上下の黒い枠。いまはのしのしさまの出現だけ。README の「のしのしさま」）
   - 音：`sound.js`（効果音）、`voice.js`（声と字幕）、`bgm.js`。記録と途中セーブは `save.js`、`runsave.js`。スマホの拡大・コピー止めは `noselect.js`。`art.js`、`spark.js` は絵と光の部品。`tonight.js`（今夜の条件）、`events.js`（出来事）、`late.js`（5分で増える怪異）
 - `manifest.json`、`icons/`：「ホーム画面に追加」で全画面にするための設定とアイコン
 - `js/sprites.js`：怪異のドット絵（このまま使う。15種類の一覧は、スクラッチパッドで作って Maro に送った（2026-12-18、リポジトリには入れていない）。Maro は絵を入れる気はなく、ドットの味を気に入っている）
