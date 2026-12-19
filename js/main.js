@@ -114,11 +114,11 @@ function frame(now) {
   if (keys.ArrowLeft) p.yaw += 1.9 * dt; if (keys.ArrowRight) p.yaw -= 1.9 * dt;
   if (keys.ArrowUp) fz -= 1; if (keys.ArrowDown) fz += 1;
   const l = Math.hypot(fx, fz); if (l > 1) { fx /= l; fz /= l; }
-  // 歩き方：忍び足（C キー／スマホの「忍」）1.5、ふつう3.0、走る（Shift）5.2 m/秒。ニコニコさんに見られている間は2割遅い
+  // 歩き方：忍び足（C キー／右クリック／スマホの「忍」）1.5、ふつう3.0、走る（Shift）5.2 m/秒。ニコニコさんに見られている間は2割遅い
   // スマホ：左のスティックを少しだけ倒すと忍び足（SNEAK_STICK より小さく倒している間。速さは倒し方によらず忍び足の速さ）
   const sl = Math.hypot(stick.x, stick.y), stickSneak = sl > 0.05 && sl < SNEAK_STICK;
   if (stickSneak && l > 0.05) { fx /= l; fz /= l; }
-  const sneak = keys.KeyC || G.sneak || stickSneak, run0 = !sneak && (keys.ShiftLeft || keys.ShiftRight);
+  const sneak = keys.KeyC || keys.MouseRight || G.sneak || stickSneak, run0 = !sneak && (keys.ShiftLeft || keys.ShiftRight);
   G.moveMode = l < 0.05 ? 'still' : sneak ? 'sneak' : run0 ? 'run' : 'walk';
   const sp = (sneak ? 1.5 : run0 ? 5.2 : 3.0) * (G.slow || 1) * speedMul() * (G.heavyT > 0 ? 0.7 : 1) * dt;   // 手形を踏むと足が重い（ぺたぺたさん）
   const s = Math.sin(p.yaw), c = Math.cos(p.yaw);
