@@ -143,6 +143,13 @@ for (let y = 0; y < D; y++) for (let x = 0; x < W; x++) {
   }
   SB[x + ',' + y] = box;
 }
+// L字の角の棚（横の列と縦の列がつながる所）：角のマスは、横の列の奥行きと縦の列の奥行きが重なる小さい四角にする（はみ出さないように。2026-12-19、まろ「本棚の角がおかしい」）
+for (let y = 0; y < D; y++) for (let x = 0; x < W; x++) {
+  const b = SB[x + ',' + y]; if (!b || !isShelfAt(x, y) || b.sx < 0.95 || b.sz < 0.95) continue;
+  const h = [SB[(x - 1) + ',' + y], SB[(x + 1) + ',' + y]].find(n => n && isShelfAt(x, y) && n.sz < 0.9 && n.sx > 0.95);
+  const v = [SB[x + ',' + (y - 1)], SB[x + ',' + (y + 1)]].find(n => n && n.sx < 0.9 && n.sz > 0.95);
+  if (h && v) SB[x + ',' + y] = { cx: v.cx, cz: h.cz, sx: v.sx, sz: h.sz };
+}
 // 冷蔵・生鮮（畜産 d・水産 j・農産/青果 h・乳製品 l・飲料 b・お酒 g・卵 k・お惣菜 e）と、冷凍食品 c・パン i
 // 冷凍：壁や棚に背中が付いていればガラス扉の縦型ケース、島なら上が開いた平置きの冷凍庫。パン：壁ぞいは斜めの段の棚、島は木の台に段の棚
 // 壁や棚に背中が付いていれば冷蔵の多段ケース（お惣菜はショーケース、卵は台車）、島なら平台・カゴの台・瓶の棚
@@ -161,7 +168,7 @@ for (let y = 0; y < D; y++) for (let x = 0; x < W; x++) {
     const run = (dx, dy) => { let n = 1; for (let i = 1; isShelfAt(x + dx * i, y + dy * i); i++) n++; for (let i = 1; isShelfAt(x - dx * i, y - dy * i); i++) n++; return n; };
     const alongX = run(1, 0) >= run(0, 1);
     SB[key] = { cx: x + .5, cz: y + .5, sx: alongX ? 1.0 : 0.9, sz: alongX ? 0.9 : 1.0 };
-    FRESH[key] = { kind: t === 'c' ? 'chest' : 'djhlbkei'.includes(t) ? 'flat' : 'pile', alongX, front: alongX ? [0, 1] : [1, 0] };
+    FRESH[key] = { kind: t === 'c' ? 'chest' : t === 'h' ? 'basket' : 'djlbkei'.includes(t) ? 'flat' : 'pile', alongX, front: alongX ? [0, 1] : [1, 0] };   // 野菜・果物はカゴの平積み（まろ）
     continue;
   }
   if (!'djhlbgkeci'.includes(t) || !b || !isShelfAt(x, y)) continue;
