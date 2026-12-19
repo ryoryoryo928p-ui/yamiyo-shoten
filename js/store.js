@@ -61,6 +61,7 @@ for (let y = 0; y < D; y++) for (let x = 0; x < W; x++) {
   else if (t === 'H') add(H, 0x7e8798, { w: 1, d: 1 });
   else if (t === 'K') { swingCells.push([x, y, true]); add(0.7, 0x6b6f78, { yo: 2.3, w: 1, d: 1 }); }
   else if (t === 'Z') cartCells.push([x, y]);   // カート置き場：見た目は下（入れ子に並んだカート）
+  else if ('5678'.includes(t)) add(heightOf(x, y, 1.0), [0x5a5470, 0x4f5f72, 0x6a5466, 0x4f6a62]['5678'.indexOf(t)]);   // 新しい仮ブロック（中身はあとで決める。いまは灰色の箱）
   else if (t === '1') eatCells.push([x, y]);   // イートイン：見た目は js/rooms.js（カウンター席、手洗い、自販機）
   else if (t === '2') add(heightOf(x, y, 1.0), 0xd8d4c8);   // 薬品レジの台（上のレジと看板は js/rooms.js）
   else if (t === '3') { /* アテンダントの台（見た目は js/registers.js） */ }
