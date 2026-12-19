@@ -19,6 +19,7 @@ import { bfsFrom, nextStep, stepTo } from './grid.js';
 import { hurt, toast } from './shop.js';
 import { spatial, burst, tone, thud } from './sound.js';
 import { resetPath } from './monster.js';
+import { letterbox } from './letterbox.js';
 
 // ---------- 数値（案） ----------
 const CUT_SEC = 1.6;        // 出てくる動きの長さ（バタンから、体を起こして歩きだすまで。この間も操作は戻っている）
@@ -30,6 +31,7 @@ const STARE_SEC = 3.5, FADE_SEC = 1.5, STARE_MAX = 9;           // 扉の向こ�
 const SIDE_W = 0.62;        // 扉を通るあいだの、体の幅の倍率（横向き）
 const GUIDE_AFTER = 12;     // 追われてからこの秒数たつか、閉まった扉に当たると、ミニマップでベーカリーの裏の扉がゆっくり点滅する
 const STEP_R = 35;          // 足音が聞こえる距離（m）
+const LB_IN = 0.3;          // レターボックス（js/letterbox.js）：バタンと同時に上下から入る秒数。足が止まる時間（MOVE_LOCK）が終わると引きはじめ、出てくる動き（CUT_SEC）の終わりに消えきる
 
 // ---------- 場所 ----------
 const OFFICE = { x0: 53, x1: 56, y0: 1, y1: 7 };                 // 事務所と、その扉（53列4行）
@@ -108,9 +110,9 @@ function setLocks(on) {
 }
 function reset() {
   N.phase = 'idle'; N.t = 0; N.stun = 0; N.chaseT = 0; N.guide = false; N.bump = {}; N.run = G.startTime; N.wasIn = false;
-  grp.visible = leanMesh.visible = false; setOpacity(1, 0.5); setDoorOpen(false); setLocks(false); if (G.clearRoutes) G.clearRoutes(); G.cutT = 0; G.lookT = 0; G.nosiChase = false; G.holdOpen = null; G.nosiGuide = false;
+  grp.visible = leanMesh.visible = false; setOpacity(1, 0.5); setDoorOpen(false); setLocks(false); if (G.clearRoutes) G.clearRoutes(); G.cutT = 0; G.lookT = 0; G.nosiChase = false; G.holdOpen = null; G.nosiGuide = false; N.lbOut = false; letterbox.clear();
 }
-function stop() { if (G.clearRoutes) G.clearRoutes(); grp.visible = leanMesh.visible = false; N.phase = 'done'; setLocks(false); G.nosiChase = false; G.holdOpen = null; G.cutT = 0; G.lookT = 0; G.nosiGuide = false; setDoorOpen(false); }
+function stop() { if (G.clearRoutes) G.clearRoutes(); grp.visible = leanMesh.visible = false; N.phase = 'done'; setLocks(false); G.nosiChase = false; G.holdOpen = null; G.cutT = 0; G.lookT = 0; G.nosiGuide = false; setDoorOpen(false); letterbox.clear(); }
 
 // 足音：低い「どすっ」と、床がきしむ雑音。近いほど大きい。字幕にも出す（近さと向き）
 function step(heavy = 1) {
@@ -135,6 +137,7 @@ function trigger() {
   if (G.blockRoutes) G.blockRoutes();  // 通路に段ボールを積んで、ルートをランダムにする（js/rooms.js）
   thud(0.9); burst({ vol: 0.5, freq: 400, q: 0.5, dur: 0.25, type: 'lowpass' }); tone({ freq: 95, type: 'square', dur: 0.12, vol: 0.12, slide: 0.5 });
   caption('バタン！（右の方で、扉が開いた）', 26, 1, 1.4);
+  letterbox.show(LB_IN); N.lbOut = false;   // バタンと同時に、上下の黒い枠
   N.from = { yaw: p.yaw, pitch: p.pitch };
 }
 function setLean(on) { leanOn = on; }
@@ -147,7 +150,7 @@ function updateNosi(dt, frozen) {
   if (N.run !== G.startTime) reset();
   if (N.phase === 'done') return;
   if (!G.monsterOn || G.tourMode) { if (N.phase !== 'idle') stop(); return; }   // 怪異 OFF／見学モード：出ない（途中で切ったら消える）
-  if (G.state === 'wait') { grp.visible = leanMesh.visible = false; return; }
+  if (G.state === 'wait') { grp.visible = leanMesh.visible = false; if (letterbox.on) letterbox.clear(); return; }
   const cx = Math.floor(p.x), cz = Math.floor(p.z), preg = regionAt(cx, cz);
   if (N.phase === 'idle') {
     const inO = inOffice(p.x, p.z);
@@ -155,11 +158,12 @@ function updateNosi(dt, frozen) {
     N.wasIn = inO;
     if (N.phase === 'idle') return;
   }
-  if (G.state !== 'play' && G.state !== 'carried') return;
+  if (G.state !== 'play' && G.state !== 'carried') { if (letterbox.on) letterbox.clear(); return; }   // 捕まった・脱出・開始画面：枠を残さない
   N.t += dt;
   if (N.phase === 'emerge') {
     // 視点：最初の0.35秒で食堂の扉へ向けて、LOOK_SEC まで保つ。そのあとは、すぐ操作を返す（視点は触らない）
     if (G.cutT > 0) G.cutT = Math.max(0, G.cutT - dt);
+    if (!N.lbOut && N.t >= MOVE_LOCK) { N.lbOut = true; letterbox.hide(Math.max(0.1, CUT_SEC - N.t)); }   // 操作が戻ったら枠を引く（CUT_SEC で消えきる）
     if (G.lookT > 0) {
       G.lookT = Math.max(0, LOOK_SEC - N.t);
       const tx = shokudo.x + 0.9, tz = shokudo.z, ty = 1.7;
