@@ -1,6 +1,6 @@
 // レジのまわり：セルフレジとセミセルフの精算機、サッカー台、天井の番号札、レジ台
 import * as THREE from '../vendor/three.module.js';
-import { H, tileAt, isSolid, sackerBack } from './map.js';
+import { H, W, D, tileAt, isSolid, sackerBack } from './map.js';
 import { scene } from './scene.js';
 import { unit, regCells, deskCells, sackerCells } from './store.js';
 
@@ -127,6 +127,34 @@ if (deskCells.length) {
       part(g, 0.16, 0.2, 0.05, bag, 0.3, 1.1, 0.3);               // 袋
       part(g, 0.3, 0.1, 0.24, basketMat, -0.12, 0.97, -0.1);      // 置かれたカゴ
     }
+    scene.add(g);
+  }
+}
+
+// ---------- アテンダントの台（地図の「3」）：セルフレジを見守る店員が立つ、小さい台とモニター、呼び出しランプ。会計はできない ----------
+{
+  const white = new THREE.MeshLambertMaterial({ color: 0xe3e6ec }), grey = new THREE.MeshLambertMaterial({ color: 0x8d93a0 }), dark = new THREE.MeshLambertMaterial({ color: 0x2a2e37 });
+  const scr = new THREE.MeshLambertMaterial({ color: 0x0a0d12, emissive: 0x0b1a26 }), lamp = new THREE.MeshLambertMaterial({ color: 0x5a1a1a, emissive: 0x220404 });
+  const part = (g, w, h, d, mat, x, y, z, rz = 0) => { const m = new THREE.Mesh(unit, mat); m.scale.set(w, h, d); m.position.set(x, y, z); m.rotation.z = rz; g.add(m); return m; };
+  const dirs = [[1, 0, 0], [-1, 0, Math.PI], [0, 1, -Math.PI / 2], [0, -1, Math.PI / 2]];
+  for (let y = 0; y < D; y++) for (let x = 0; x < W; x++) {
+    if (tileAt(x, y) !== '3') continue;
+    const g = new THREE.Group(); g.position.set(x + .5, 0, y + .5);
+    const open = dirs.find(([dx, dy]) => !isSolid(x + dx, y + dy)); if (open) g.rotation.y = open[2];   // +x が店員の立つ側
+    part(g, 0.5, 1.0, 0.8, white, -0.15, 0.5, 0);                // 台
+    part(g, 0.56, 0.04, 0.86, grey, -0.15, 1.02, 0);             // 天板
+    part(g, 0.02, 0.6, 0.6, grey, 0.105, 0.5, 0);                // 前の板
+    part(g, 0.06, 0.3, 0.06, grey, -0.25, 1.18, 0);              // モニターの柱
+    part(g, 0.05, 0.34, 0.5, dark, -0.22, 1.42, 0, -0.3);        // モニター（セルフレジの様子）
+    part(g, 0.02, 0.28, 0.44, scr, -0.195, 1.42, 0, -0.3);
+    part(g, 0.25, 0.04, 0.32, dark, 0.0, 1.06, 0.1);             // キーボード
+    part(g, 0.04, 0.9, 0.04, grey, -0.35, 1.45, -0.36);          // 呼び出しランプの柱
+    part(g, 0.1, 0.12, 0.1, lamp, -0.35, 1.95, -0.36);           // 呼び出しランプ（消えている）
+    const cv = document.createElement('canvas'); cv.width = 128; cv.height = 40; const c = cv.getContext('2d');
+    c.fillStyle = '#1d3f78'; c.fillRect(0, 0, 128, 40); c.fillStyle = '#fff'; c.font = 'bold 18px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('アテンダント', 64, 21);
+    const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
+    const pl = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.16), new THREE.MeshLambertMaterial({ map: tex }));
+    pl.position.set(0.115, 0.85, 0); pl.rotation.y = Math.PI / 2; g.add(pl);
     scene.add(g);
   }
 }

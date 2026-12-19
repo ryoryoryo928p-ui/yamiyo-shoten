@@ -120,7 +120,7 @@ const isSolid = (x, y) => { const t = tileAt(x, y), k = x + ',' + y; if (lockedC
 const HT = {}; (map.heights || []).forEach(h => { HT[h.x + ',' + h.y] = h.level; });
 const LEVEL_H = { low: 0.95, high: 2.3, ceil: H };
 const heightOf = (x, y, def) => LEVEL_H[HT[x + ',' + y]] ?? def;
-const DEFAULT_H = { '#': H, R: 1.0, '1': 0.8, '2': 1.0, '3': 2.2, '4': 1.0, r: 1.0, S: 0.9, Y: 0.95, Z: 1.1, q: 1.1, H: H, K: 2.2, X: 1.0, N: 0, '.': H };
+const DEFAULT_H = { '#': H, R: 1.0, '1': 0.8, '2': 1.0, '3': 1.1, '4': 1.0, r: 1.0, S: 0.9, Y: 0.95, Z: 1.1, q: 1.1, H: H, K: 2.2, X: 1.0, N: 0, '.': H };
 // ---------- 薄い棚：並びの向きを隣のマスから自動で決める ----------
 const SHELF_DEPTH = 0.5;
 const isShelfAt = (x, y) => SHELF.includes(tileAt(x, y)) && !blocked.has(x + ',' + y);

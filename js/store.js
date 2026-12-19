@@ -63,7 +63,7 @@ for (let y = 0; y < D; y++) for (let x = 0; x < W; x++) {
   else if (t === 'Z') cartCells.push([x, y]);   // カート置き場：見た目は下（入れ子に並んだカート）
   else if (t === '1') eatCells.push([x, y]);   // イートイン：見た目は js/rooms.js（カウンター席、手洗い、自販機）
   else if (t === '2') add(heightOf(x, y, 1.0), 0xd8d4c8);   // 薬品レジの台（上のレジと看板は js/rooms.js）
-  else if (t === '3') add(heightOf(x, y, 2.2), 0x8a3d6a);
+  else if (t === '3') { /* アテンダントの台（見た目は js/registers.js） */ }
   else if (t === 'X') { const m = new THREE.Mesh(unit, stripe); m.scale.set(0.98, 1.0, 0.5); m.position.set(x + .5, .5, y + .5); scene.add(m); }
   else if (t === 'N') { const m = new THREE.Mesh(unit, stripe); const vert = (tileAt(x, y - 1) === 'N' || tileAt(x, y + 1) === 'N') && tileAt(x - 1, y) !== 'N' && tileAt(x + 1, y) !== 'N'; m.scale.set(vert ? 0.1 : 1, 0.25, vert ? 1 : 0.1); m.position.set(x + .5, 1.0, y + .5); scene.add(m); tapeMeshes[x + ',' + y] = m; }
   else if (t === 'P' || t === 'D') {
