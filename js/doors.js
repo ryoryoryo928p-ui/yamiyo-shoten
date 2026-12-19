@@ -182,6 +182,7 @@ const exitDoors = [], innerDoors = [];
     const cur = exitDoors.find(d => d.e.name === name);
     if (cur) exitLight.position.copy(cur.signPos); else exitLight.position.set(0, -10, 0);
   };
+  var signMats = { on: signOn, off: signOff };
   var setSeal = sealed => { const d = exitDoors.find(d => d.seal); if (d) d.seal.visible = sealed; };
 }
 function updateExitDoors(dt) {
@@ -204,4 +205,4 @@ function updateInnerDoors(dt) {
     for (const q of d.panels) q.pg.position.x = q.side * q.w * 0.95 * d.a;
   }
 }
-export { updateInnerDoors, swingDoors, slideDoors, exitDoors, updateDoors, updateExitDoors, setExitSigns, setSeal };
+export { updateInnerDoors, swingDoors, slideDoors, exitDoors, updateDoors, updateExitDoors, setExitSigns, setSeal, signMats };
