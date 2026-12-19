@@ -158,3 +158,35 @@ if (deskCells.length) {
     scene.add(g);
   }
 }
+
+// ---------- コピー機・両替機・電子レンジのコーナー（地図の「5」、まろ 2026-12-19）：並びの順に、コピー機、両替機、電子レンジの台をくり返す。使えない飾り ----------
+{
+  const white = new THREE.MeshLambertMaterial({ color: 0xe8eaee }), grey = new THREE.MeshLambertMaterial({ color: 0x8d93a0 }), dark = new THREE.MeshLambertMaterial({ color: 0x2a2e37 });
+  const glass = new THREE.MeshLambertMaterial({ color: 0x1a2430, emissive: 0x05080c }), green = new THREE.MeshLambertMaterial({ color: 0x2f7a5a });
+  const part = (g, w, h, d, mat, x, y, z) => { const m = new THREE.Mesh(unit, mat); m.scale.set(w, h, d); m.position.set(x, y, z); g.add(m); return m; };
+  const label = (g, text, bg, y) => {
+    const cv = document.createElement('canvas'); cv.width = 128; cv.height = 36; const c = cv.getContext('2d');
+    c.fillStyle = bg; c.fillRect(0, 0, 128, 36); c.fillStyle = '#fff'; c.font = 'bold 18px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(text, 64, 19);
+    const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
+    const pl = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.14), new THREE.MeshLambertMaterial({ map: tex })); pl.position.set(0.32, y, 0); pl.rotation.y = Math.PI / 2; g.add(pl);
+  };
+  const dirs = [[1, 0, 0], [-1, 0, Math.PI], [0, 1, -Math.PI / 2], [0, -1, Math.PI / 2]];
+  const cells = []; for (let y = 0; y < D; y++) for (let x = 0; x < W; x++) if (tileAt(x, y) === '5') cells.push([x, y]);
+  cells.forEach(([x, y], i) => {
+    const g = new THREE.Group(); g.position.set(x + .5, 0, y + .5);
+    const open = dirs.find(([dx, dy]) => !isSolid(x + dx, y + dy)); if (open) g.rotation.y = open[2];   // +x が通路側
+    const k = i % 3;
+    if (k === 0) {            // コピー機
+      part(g, 0.6, 0.9, 0.8, white, 0, 0.45, 0); part(g, 0.62, 0.1, 0.82, grey, 0, 0.95, 0); part(g, 0.4, 0.02, 0.5, glass, 0, 1.01, 0);
+      part(g, 0.12, 0.08, 0.3, dark, 0.26, 0.92, 0.2); part(g, 0.3, 0.04, 0.5, grey, 0.0, 0.6, -0.42); label(g, 'コピー', '#1d3f78', 0.7);
+    } else if (k === 1) {     // 両替機
+      part(g, 0.55, 1.5, 0.6, white, -0.05, 0.75, 0); part(g, 0.02, 0.3, 0.4, glass, 0.23, 1.15, 0);
+      part(g, 0.02, 0.05, 0.22, dark, 0.235, 0.9, -0.08); part(g, 0.12, 0.08, 0.2, grey, 0.27, 0.6, 0.1); label(g, '両替機', '#2f7a5a', 1.42);
+    } else {                  // 電子レンジの台：台の上にレンジ2台
+      part(g, 0.6, 0.85, 0.8, grey, -0.05, 0.425, 0); part(g, 0.62, 0.04, 0.82, white, -0.05, 0.87, 0);
+      for (const z of [-0.2, 0.2]) { part(g, 0.4, 0.26, 0.36, white, -0.05, 1.02, z); part(g, 0.02, 0.18, 0.24, glass, 0.155, 1.02, z - 0.03); part(g, 0.02, 0.2, 0.06, dark, 0.155, 1.02, z + 0.13); }
+      part(g, 0.03, 0.1, 0.5, green, 0.25, 0.75, 0); label(g, '電子レンジ', '#7a3b24', 0.6);
+    }
+    scene.add(g);
+  });
+}
