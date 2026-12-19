@@ -48,9 +48,10 @@ function placeKeys() {
     put('counter', b.cx + dx * (b.sx / 2 + 0.03), 1.0, b.cz + dy * (b.sz / 2 + 0.03), dx ? Math.PI / 2 : 0);
   }
   // バックヤードの鍵：サービスカウンターの中。カウンター（入口の扉と同じ並びのレジ台）の内側のふち
-  const [cx0, cy0] = LOCKS.counter.cells[0] || [46, 28];
-  const desks = []; for (let x = cx0 + 1; x <= cx0 + 4; x++) if (tileAt(x, cy0 - 1) === 'S') desks.push(x);   // 扉より奥の机だけ
-  if (desks.length) put('backyard', pick(desks) + .5, 0.95, cy0 - 0.04);
+  // カウンターの中の床に面したレジ台（S）の、中がわのふち
+  const desks = [];
+  for (const [x, y] of COUNTER_IN.cells) for (const [dx, dy] of [[0, -1], [0, 1], [1, 0], [-1, 0]]) if (tileAt(x + dx, y + dy) === 'S') desks.push([x, y, dx, dy]);
+  if (desks.length) { const [x, y, dx, dy] = pick(desks); put('backyard', x + .5 + dx * .46, 0.95, y + .5 + dy * .46, dx ? Math.PI / 2 : 0); }
   // 事務所の鍵：事務所以外のバックヤードの床のどこか（壁ぎわ）
   const by = [];
   for (let y = 0; y < D; y++) for (let x = 0; x < W; x++) {

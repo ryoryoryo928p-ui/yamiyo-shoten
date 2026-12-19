@@ -59,8 +59,8 @@ const openCells = new Set();
 // cells：鍵を開ける扉（その前で開ける）。extra：いっしょに開く扉
 // バックヤードの鍵は、ベーカリーの裏の扉（2列18行）で開ける。開けると、売り場の上の「立入禁止の扉」（K）もぜんぶ通れるようになる
 // pharmacy：薬局の通路の両はしの規制テープ（薬局の鍵で外す。外れたテープは通れる）
-const LOCKS = { backyard: { name: 'バックヤード', cells: [[2, 18]], extra: [] }, counter: { name: 'サービスカウンター', cells: [[46, 28]] }, office: { name: '事務所', cells: [[79, 4]] },
-  pharmacy: { name: '薬局', cells: [[21, 12], [22, 12], [25, 12], [26, 12], [21, 25], [22, 25], [25, 25], [26, 25]], tape: true } };
+const LOCKS = { backyard: { name: 'バックヤード', cells: [[2, 18]], extra: [] }, counter: { name: 'サービスカウンター', cells: [[46, 31]] }, office: { name: '事務所', cells: [[79, 4]] },
+  pharmacy: { name: '薬局', cells: [[21, 13], [22, 13], [25, 13], [26, 13], [21, 24], [22, 24], [25, 24], [26, 24]], tape: true } };
 for (const l of Object.values(LOCKS)) l.cells = l.cells.filter(([x, y]) => tileAt(x, y) === (l.tape ? 'N' : 'P'));   // 地図が変わって扉がなくなっていたら外す
 const TAPE = new Set(LOCKS.pharmacy.cells.map(([x, y]) => x + ',' + y));
 // 置き物で通れないマス（バックヤード：パンのキッチンの機械、壁ぞいに積んだ段ボール。見た目は js/backstage.js）
@@ -205,7 +205,19 @@ function blockedAt(nx, nz) {
 // 事務所の部屋（扉の右の3列、1〜7行）。扉の場所から決める（2026-12-19、店を大きくしたときに右へ26列ずれた）
 const OFFICE = (() => { const d = LOCKS.office.cells[0] || [79, 4]; return { x0: d[0] + 1, x1: d[0] + 3, y0: 1, y1: 7 }; })();
 // サービスカウンターの中（扉の右の4列×4行）
-const COUNTER_IN = (() => { const d = LOCKS.counter.cells[0] || [46, 28]; return { x0: d[0] + 1, x1: d[0] + 4, y0: d[1], y1: d[1] + 3 }; })();
+// サービスカウンターの中：扉の両どなりの床からたどって、せまいほう（売り場ではないほう）の床。扉の向きはどちらでもよい
+const COUNTER_IN = (() => {
+  const d = LOCKS.counter.cells[0] || [46, 31];
+  const fill = (sx, sy) => { const seen = new Set(), q = [[sx, sy]];
+    while (q.length && seen.size < 60) { const [x, y] = q.pop(), k = x + ',' + y; if (seen.has(k) || tileAt(x, y) !== '_') continue; seen.add(k);
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) q.push([x + dx, y + dy]); }
+    return seen; };
+  let best = null;
+  for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const s = fill(d[0] + dx, d[1] + dy); if (s.size && s.size < 60 && (!best || s.size < best.size)) best = s; }
+  const cells = best ? [...best].map(k => k.split(',').map(Number)) : [[d[0] + 1, d[1]]];
+  const xs = cells.map(c => c[0]), ys = cells.map(c => c[1]);
+  return { x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys), cells };
+})();
 export { OFFICE, COUNTER_IN, H, EYE, RAD, SHELF, SOLID, SHELF_COL, FLOOR_COL, $, rnd, map, W, D, tiles, blocked, lightsAll, lightsOn, startMark, STORE, BACK, BORDER, regionAt, tileAt,
   LS_LEFT, leftUnlocked, saveLeftUnlocked, LS_PHARM, pharmUnlocked, savePharmUnlocked, TAPE, rubble, DECO, deco, EXITS, openCells, LOCKS, lockedCells, tempLocked, relockAll, unlock, isSolid, heightOf, DEFAULT_H, isShelfAt, SB, FRESH, inBox, sackerBack, sightHeight,
   findSpot, entranceSpot, blockedAt };
