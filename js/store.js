@@ -1,6 +1,6 @@
 // 店の床と壁：床の模様、天井、マスごとの箱（ブロック）、壁と貼り紙。売り場やレジで使うマスの一覧もここで集める
 import * as THREE from '../vendor/three.module.js';
-import { H, SHELF, FLOOR_COL, rnd, W, D, tiles, blocked, tileAt, isSolid, heightOf } from './map.js';
+import { H, SHELF, FLOOR_COL, rnd, W, D, tiles, blocked, tileAt, isSolid, heightOf, seams } from './map.js';
 import { scene } from './scene.js';
 
 // ---------- floor (pixel texture) ----------
@@ -61,9 +61,11 @@ for (let y = 0; y < D; y++) for (let x = 0; x < W; x++) {
   else if (t === 'H') add(H, 0x7e8798, { w: 1, d: 1 });
   else if (t === 'K') { swingCells.push([x, y, true]); add(0.7, 0x6b6f78, { yo: 2.3, w: 1, d: 1 }); }
   else if (t === 'Z') cartCells.push([x, y]);   // カート置き場：見た目は下（入れ子に並んだカート）
+  else if ('6789'.includes(t)) add(heightOf(x, y, 1.0), [0x4f5f72, 0x6a5466, 0x4f6a62, 0x5a5470]['6789'.indexOf(t)]);
+  else if (t === '5') { /* コピー機・両替機・電子レンジのコーナー（見た目は js/registers.js） */ }   // 新しい仮ブロック（中身はあとで決める。いまは灰色の箱）
   else if (t === '1') eatCells.push([x, y]);   // イートイン：見た目は js/rooms.js（カウンター席、手洗い、自販機）
   else if (t === '2') add(heightOf(x, y, 1.0), 0xd8d4c8);   // 薬品レジの台（上のレジと看板は js/rooms.js）
-  else if (t === '3') add(heightOf(x, y, 2.2), 0x8a3d6a);
+  else if (t === '3') { /* アテンダントの台（見た目は js/registers.js） */ }
   else if (t === 'X') { const m = new THREE.Mesh(unit, stripe); m.scale.set(0.98, 1.0, 0.5); m.position.set(x + .5, .5, y + .5); scene.add(m); }
   else if (t === 'N') { const m = new THREE.Mesh(unit, stripe); const vert = (tileAt(x, y - 1) === 'N' || tileAt(x, y + 1) === 'N') && tileAt(x - 1, y) !== 'N' && tileAt(x + 1, y) !== 'N'; m.scale.set(vert ? 0.1 : 1, 0.25, vert ? 1 : 0.1); m.position.set(x + .5, 1.0, y + .5); scene.add(m); tapeMeshes[x + ',' + y] = m; }
   else if (t === 'P' || t === 'D') {
@@ -151,6 +153,47 @@ for (let y = 0; y < D; y++) for (let x = 0; x < W; x++) {
       v.set(px, py, pz).applyQuaternion(q).add(new THREE.Vector3(cx, 0, cz)); sc.set(w, h, d);
       const im = meshes.get(mat); mm.compose(v, q, sc); im.setMatrixAt(im.count++, mm);
     }
+  }
+}
+
+// ---------- 売り場とバックヤードの境目（壁のないところ） ----------
+// 裏が冷蔵庫（C）などは薄い壁。裏がバックヤードの床（B）は、腰壁＋ガラス窓にして、向こうに水産の加工場（キッチン）を見せる（2026-12-19、まろ）
+{
+  const wallMat = new THREE.MeshLambertMaterial({ color: 0xc9ccd3 }), band = new THREE.MeshLambertMaterial({ color: 0x3f6b73 });
+  const glass = new THREE.MeshLambertMaterial({ color: 0xcfe6ee, transparent: true, opacity: 0.18, depthWrite: false });
+  const steel = new THREE.MeshLambertMaterial({ color: 0xb8bec6 }), dsteel = new THREE.MeshLambertMaterial({ color: 0x7c838c });
+  const board = new THREE.MeshLambertMaterial({ color: 0xf2efe6 }), white = new THREE.MeshLambertMaterial({ color: 0xf4f6f8 });
+  const fishM = [0x8fa3b8, 0xc0c8d0, 0xd8614a, 0x6f8598].map(c => new THREE.MeshLambertMaterial({ color: c }));
+  const box = (w, h, d, mat, x, y, z) => { const m = new THREE.Mesh(unit, mat); m.scale.set(w, h, d); m.position.set(x, y, z); scene.add(m); return m; };
+  const T = 0.1, SILL = 1.0, TOP = 2.4;
+  const kitchen = [];
+  for (const [x, y, dx, dy, win] of seams) {
+    const cx = x + .5 + dx * (0.5 + T / 2), cz = y + .5 + dy * (0.5 + T / 2);   // 境目のすぐ向こう側
+    const w = dx ? T : 1.0, d = dx ? 1.0 : T;
+    if (!win) { box(w, H, d, wallMat, cx, H / 2, cz); continue; }
+    box(w, SILL, d, band, cx, SILL / 2, cz);                    // 腰壁
+    box(w, H - TOP, d, wallMat, cx, (H + TOP) / 2, cz);         // 窓の上の壁
+    box(dx ? 0.02 : 1.0, TOP - SILL, dx ? 1.0 : 0.02, glass, cx, (SILL + TOP) / 2, cz);   // ガラス
+    box(dx ? 0.06 : 0.04, TOP - SILL, dx ? 0.04 : 0.06, dsteel, cx - (dy ? 0.5 : 0), (SILL + TOP) / 2, cz - (dx ? 0.5 : 0));   // 窓の桟
+    kitchen.push([x + dx, y + dy, dx, dy]);
+  }
+  // キッチン（窓のすぐ向こうのマス）：ステンレスの作業台、まな板と魚、ところどころにシンク。上に白い蛍光灯
+  kitchen.forEach(([x, y, dx, dy], i) => {
+    const cx = x + .5, cz = y + .5;
+    box(0.96, 0.06, 0.96, steel, cx, 0.88, cz); box(0.9, 0.04, 0.9, dsteel, cx, 0.25, cz);
+    for (const [ox, oz] of [[-.42, -.42], [.42, -.42], [-.42, .42], [.42, .42]]) box(0.04, 0.88, 0.04, dsteel, cx + ox, 0.44, cz + oz);
+    if (i % 3 === 2) { box(0.6, 0.18, 0.6, dsteel, cx, 0.82, cz); box(0.04, 0.3, 0.04, steel, cx, 1.05, cz + 0.25); }   // シンク
+    else {
+      box(0.5, 0.03, 0.35, board, cx, 0.93, cz);
+      const f = box(0.34, 0.07, 0.11, fishM[i % 4], cx + (i % 2 ? .05 : -.05), 0.98, cz); f.rotation.y = (i % 5 - 2) * 0.2;
+      if (i % 2) box(0.12, 0.05, 0.08, fishM[(i + 1) % 4], cx + 0.28, 0.96, cz - 0.08);
+    }
+    if (i % 2 === 0) { box(0.9, 0.04, 0.14, white, cx, H - 0.05, cz); }
+  });
+  if (kitchen.length) {   // 夜でも作業灯だけ点いている（売り場から中が見える）
+    const xs = kitchen.map(k => k[0]), ys = kitchen.map(k => k[1]);
+    const lx = (Math.min(...xs) + Math.max(...xs) + 1) / 2, lz = (Math.min(...ys) + Math.max(...ys) + 1) / 2;
+    const pl = new THREE.PointLight(0xe8f4ff, 1.4, 9, 1.6); pl.position.set(lx, 2.6, lz); scene.add(pl);
   }
 }
 

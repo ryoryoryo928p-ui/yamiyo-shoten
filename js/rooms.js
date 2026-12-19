@@ -210,18 +210,19 @@ if (eatCells.length) {
   const x0 = Math.min(...xs), x1 = Math.max(...xs) + 1, y0 = Math.min(...ys), y1 = Math.max(...ys) + 1;
   const wood = lam(0x6b3f26), metal = lam(0xb8bcc2), seat = lam(0xd9c09a);
   const add = (w, h, d, mat, x, y, z) => { const m = new THREE.Mesh(unit, mat); m.scale.set(w, h, d); m.position.set(x, y, z); scene.add(m); return m; };
-  // カウンター：南の壁ぞい
-  add(x1 - x0 - 0.1, 0.05, 0.45, wood, (x0 + x1) / 2, 0.95, y1 - 0.25);
-  for (const lx of [x0 + 0.2, (x0 + x1) / 2, x1 - 0.2]) add(0.05, 0.93, 0.05, metal, lx, 0.47, y1 - 0.2);
-  for (let i = 0; i < 3; i++) { const cx = x0 + 0.5 + i * (x1 - x0 - 1) / 2; if (i < 2) add(0.02, 0.35, 0.4, lam(0xdfe6ea, { transparent: true, opacity: 0.5 }), cx + 0.5, 1.15, y1 - 0.25);
+  // カウンター：南の壁ぞい（左下のすみは自販機なので、その右から）
+  const c0 = x0 + 1;
+  add(x1 - c0 - 0.1, 0.05, 0.45, wood, (c0 + x1) / 2, 0.95, y1 - 0.25);
+  for (const lx of [c0 + 0.2, (c0 + x1) / 2, x1 - 0.2]) add(0.05, 0.93, 0.05, metal, lx, 0.47, y1 - 0.2);
+  for (let i = 0; i < 3; i++) { const cx = c0 + 0.5 + i * (x1 - c0 - 1) / 2; if (i < 2) add(0.02, 0.35, 0.4, lam(0xdfe6ea, { transparent: true, opacity: 0.5 }), cx + 0.5, 1.15, y1 - 0.25);
     add(0.38, 0.04, 0.36, seat, cx, 0.65, y1 - 0.75); add(0.38, 0.4, 0.04, seat, cx, 0.9, y1 - 0.95); for (const [ox, oz] of [[-0.15, -0.15], [0.15, -0.15], [-0.15, 0.15], [0.15, 0.15]]) add(0.025, 0.63, 0.025, metal, cx + ox, 0.32, y1 - 0.75 + oz); }
-  // 自販機：北西のすみ（赤い箱、明るい見本の窓、取り出し口）
-  const vx = x0 + 0.45, vz = y0 + 0.4;
+  // 自販機：左下（南西）のすみ（まろの指定）。北を向く（赤い箱、明るい見本の窓、取り出し口）
+  const vx = x0 + 0.45, vz = y1 - 0.4;
   add(0.85, 1.85, 0.7, lam(0xb8262c), vx, 0.925, vz);
   const vtex = canvasTex(40, 48, g => { g.fillStyle = '#e8eef2'; g.fillRect(0, 0, 40, 48); const cols = ['#c8302c', '#2a6fb0', '#e8a020', '#3a9a4a', '#ffffff', '#6a3a1a']; for (let r = 0; r < 3; r++) for (let c = 0; c < 6; c++) { g.fillStyle = cols[(r * 2 + c) % 6]; g.fillRect(2 + c * 6.3, 4 + r * 15, 4, 9); g.fillStyle = '#3a8a3a'; g.fillRect(2 + c * 6.3, 14 + r * 15, 4, 2); } });
-  const vm = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 0.85), new THREE.MeshBasicMaterial({ map: vtex })); vm.position.set(vx, 1.35, vz + 0.355); scene.add(vm);
-  add(0.5, 0.15, 0.04, lam(0x111111), vx, 0.3, vz + 0.36);
-  const vl = new THREE.PointLight(0xdfeaff, 0.8, 3, 2); vl.position.set(vx, 1.4, vz + 0.7); scene.add(vl);
+  const vm = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 0.85), new THREE.MeshBasicMaterial({ map: vtex })); vm.position.set(vx, 1.35, vz - 0.355); vm.rotation.y = Math.PI; scene.add(vm);
+  add(0.5, 0.15, 0.04, lam(0x111111), vx, 0.3, vz - 0.36);
+  const vl = new THREE.PointLight(0xdfeaff, 0.8, 3, 2); vl.position.set(vx, 1.4, vz - 0.7); scene.add(vl);
   // 手洗い：北東のすみ（白い洗面器、蛇口、鏡なし。せっけん）
   const hx = x1 - 0.35, hz = y0 + 0.3;
   add(0.5, 0.8, 0.4, lam(0xe8e8e2), hx, 0.4, hz); add(0.44, 0.06, 0.34, lam(0xffffff), hx, 0.83, hz);
