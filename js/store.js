@@ -72,7 +72,7 @@ for (let y = 0; y < D; y++) for (let x = 0; x < W; x++) {
     else if (t === 'P' && !blk) swingCells.push([x, y, false]);
     add(0.7, t === 'P' ? 0x6b4a2a : 0x4d525c, { yo: 2.3, w: 1, d: 1 });
   }
-  else if (t === 'L') add(0.7, 0x4d525c, { yo: 2.3, w: 1, d: 1 });
+  else if (t === 'L' || t === 'W') add(0.7, 0x4d525c, { yo: 2.3, w: 1, d: 1 });   // W：風除室の内側の自動ドア（上の壁だけ。扉は js/doors.js）
   if (blk && (t === 'D' || (t === 'P' && !slideCells.some(q => q[0] === x && q[1] === y)))) add(2.3, 0x8b2e2e, { w: 0.9, d: 0.2 });
 }
 {

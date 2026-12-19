@@ -3,7 +3,7 @@ const H = 3.0, EYE = 1.6, RAD = 0.35;   // RAD：体の当たりの半径（棚�
 const SHELF = 'abcdefghijklmno';
 const SOLID = new Set(['.', '#', 'R', 'X', 'N', 'H', 'K', '1', '2', '3', '4', 'q', 'r', 'S', 'Y', ...SHELF]);
 const SHELF_COL = {a:0xd9622b,b:0x3aa6a0,c:0x7fb3e6,d:0xc4435a,e:0xb58a3a,f:0x8e7fd1,g:0x8a4b2a,h:0x5aa63a,i:0xd9a35c,j:0x4f8fd9,k:0xe8dcae,l:0xa9c8e8,m:0xa8483a,n:0x3fae7a,o:0xc9569a};
-const FLOOR_COL = {_:'#b9bec9', B:'#4a3d5e', T:'#33527f', C:'#2c7487', P:'#6b4a2a', D:'#3d4048', L:'#3a3d44', '3':'#323946'};
+const FLOOR_COL = {_:'#b9bec9', B:'#4a3d5e', T:'#33527f', C:'#2c7487', P:'#6b4a2a', D:'#3d4048', W:'#3d4048', L:'#3a3d44', '3':'#323946'};
 const $ = id => document.getElementById(id);
 // 場所から決まる疑似乱数（毎回同じ見た目になる）
 function rnd(a, b) { let h = (Math.imul(a + 7, 374761393) + Math.imul(b + 13, 668265263)) >>> 0; h = Math.imul(h ^ (h >>> 13), 1274126177) >>> 0; return ((h ^ (h >>> 16)) >>> 0) / 4294967296; }
@@ -131,7 +131,9 @@ for (let y = 0; y < D; y++) for (let x = 0; x < W; x++) {
   const t = tileAt(x, y), key = x + ',' + y, b = SB[key];
   if (!'djhlbgkeci'.includes(t) || !b || !isShelfAt(x, y)) continue;
   const offX = b.cx - (x + .5), offZ = b.cz - (y + .5);
-  if (Math.abs(offX) > 0.01 || Math.abs(offZ) > 0.01) {         // 背中付き → 多段ケース（奥行き0.8m）
+  // 畜産・水産・冷凍は、壁に背中が付いているときだけ多段ケース／ガラス扉。島（棚どうしで背中合わせ）は平台・平置き（2026-12-19、まろ）
+  const flatIsle = 'djc'.includes(t) && tileAt(x + Math.sign(offX), y + Math.sign(offZ)) !== '#';
+  if ((Math.abs(offX) > 0.01 || Math.abs(offZ) > 0.01) && !flatIsle) {         // 背中付き → 多段ケース（奥行き0.8m）
     const bx = Math.sign(offX), bz = Math.sign(offZ), dep = 0.8, o = 0.5 - dep / 2;
     SB[key] = bx ? { cx: x + .5 + bx * o, cz: y + .5, sx: dep, sz: 1.0 } : { cx: x + .5, cz: y + .5 + bz * o, sx: 1.0, sz: dep };
     FRESH[key] = { kind: t === 'e' ? 'deli' : t === 'k' ? 'egg' : t === 'c' ? 'freezer' : t === 'i' ? 'breadwall' : 'case', front: [-bx, -bz] };
