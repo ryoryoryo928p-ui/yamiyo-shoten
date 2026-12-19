@@ -16,7 +16,7 @@ import { G, p } from './state.js';
 
 const SPAWN_R = 5, KEEP_R = 3, KEEP_FAR = 6, CHASE_R = 6, PUSH = 1.5, GRACE_SEC = 3, GRACE_DIST = 4;   // 数値（案）
 
-const DOOR_T = new Set(['P', 'K', 'D', 'L']);   // 通れるドア、立入禁止の扉、出入口、搬入口
+const DOOR_T = new Set(['P', 'K', 'D', 'L', 'W']);   // 通れるドア、立入禁止の扉、出入口、搬入口、風除室の内側の自動ドア
 const doors = [];
 for (let y = 0; y < D; y++) for (let x = 0; x < W; x++) if (DOOR_T.has(tileAt(x, y))) doors.push([x + .5, y + .5]);
 const isDoorCell = (x, y) => DOOR_T.has(tileAt(x, y));

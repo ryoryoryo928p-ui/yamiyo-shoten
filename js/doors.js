@@ -1,6 +1,6 @@
 // ドア：スイングドア、トイレの引き戸、出入口（自動ドアとシャッター）と誘導灯
 import * as THREE from '../vendor/three.module.js';
-import { SOLID, tileAt, EXITS, openCells, lockedCells, tempLocked } from './map.js';
+import { SOLID, W, D, tileAt, EXITS, openCells, lockedCells, tempLocked } from './map.js';
 import { scene } from './scene.js';
 import { unit, stripe, swingCells, slideCells } from './store.js';
 import { G, p, mon } from './state.js';
@@ -98,7 +98,7 @@ function updateDoors(dt) {
 }
 
 // ---------- 出入口の扉：ガラスの自動ドア（右・左）とシャッター（搬入口）。上に誘導灯の箱。本物の出口だけ点灯 ----------
-const exitDoors = [];
+const exitDoors = [], innerDoors = [];
 {
   const box = (g, w, h, d, mat, x, y, z) => { const m = new THREE.Mesh(unit, mat); m.scale.set(w, h, d); m.position.set(x, y, z); g.add(m); return m; };
   const alu = new THREE.MeshPhongMaterial({ color: 0x8c939c, specular: 0x555555, shininess: 30 });
@@ -157,6 +157,25 @@ const exitDoors = [];
     d.signPos = new THREE.Vector3(e.cx + (e.alongX ? 0 : e.inX * 0.9), 2.4, e.cz + (e.alongX ? e.inZ * 0.9 : 0));
     exitDoors.push(d);
   }
+  // 風除室の内側の自動ドア（W）：外の出入口と二重になる。鍵はなく、近づくといつでも開く（2026-12-19、まろ）
+  const seen = new Set();
+  for (let y = 0; y < D; y++) for (let x = 0; x < W; x++) {
+    if (tileAt(x, y) !== 'W' || seen.has(x + ',' + y)) continue;
+    const cells = []; for (let i = x; tileAt(i, y) === 'W'; i++) { cells.push([i, y]); seen.add(i + ',' + y); }
+    const n = cells.length, cx = x + n / 2, cz = y + .5, g = new THREE.Group(); g.position.set(cx, 0, cz); scene.add(g);
+    const inLocal = SOLID.has(tileAt(x, y - 1)) ? 1 : -1;
+    const d = { e: { cx, cz, cells, kind: 'inner' }, g, a: 0, panels: [] };
+    box(g, 0.08, 2.3, 0.14, alu, -n / 2 + 0.04, 1.15, 0); box(g, 0.08, 2.3, 0.14, alu, n / 2 - 0.04, 1.15, 0); box(g, n, 0.1, 0.16, alu, 0, 2.27, 0);
+    for (const side of [-1, 1]) {
+      const pg = new THREE.Group(); g.add(pg); const w = n / 2 - 0.06;
+      box(pg, w, 2.12, 0.03, glass, side * w / 2, 1.1, 0);
+      box(pg, w, 0.06, 0.05, alu, side * w / 2, 2.15, 0); box(pg, w, 0.1, 0.05, alu, side * w / 2, 0.07, 0);
+      box(pg, 0.05, 2.15, 0.05, alu, side * (w - 0.025), 1.1, 0); box(pg, 0.05, 2.15, 0.05, alu, side * 0.025, 1.1, 0);
+      d.panels.push({ pg, side, w });
+    }
+    for (const s of [1, -1]) { const st = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.12), label('自動ドア', '#e8eef2', '#2a5a8a')); st.position.set(0, 1.05, s * 0.04); st.rotation.y = s > 0 ? 0 : Math.PI; g.add(st); }
+    innerDoors.push(d);
+  }
   var exitLight = new THREE.PointLight(0x3dff7a, 4, 7, 2); exitLight.position.set(0, -10, 0); scene.add(exitLight);
   var setExitSigns = name => {
     for (const d of exitDoors) d.sign.material = d.e.name === name ? signOn : signOff;
@@ -175,6 +194,14 @@ function updateExitDoors(dt) {
     for (const q of d.panels) q.pg.position.x = q.side * q.w * 0.95 * d.a;
     if (d.shutter) { const k = Math.max(0.04, 1 - d.a); d.shutter.scale.y = 2.3 * k; d.shutter.position.y = 2.3 - 2.3 * k / 2; d.label.visible = d.a < 0.5; }
   }
+  updateInnerDoors(dt);
 }
 
-export { swingDoors, slideDoors, exitDoors, updateDoors, updateExitDoors, setExitSigns, setSeal };
+function updateInnerDoors(dt) {
+  for (const d of innerDoors) {
+    const target = Math.hypot(p.x - d.e.cx, p.z - d.e.cz) < 2.6 ? 1 : 0;
+    d.a += (target - d.a) * Math.min(1, dt * (target ? 5 : 2.5));
+    for (const q of d.panels) q.pg.position.x = q.side * q.w * 0.95 * d.a;
+  }
+}
+export { updateInnerDoors, swingDoors, slideDoors, exitDoors, updateDoors, updateExitDoors, setExitSigns, setSeal };

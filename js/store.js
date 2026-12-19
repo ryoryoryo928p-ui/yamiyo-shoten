@@ -45,7 +45,7 @@ function stripeMat() {
   return new THREE.MeshLambertMaterial({ map: t });
 }
 const boxes = []; // {x,y,h,w,d,color,yoff}
-const wallCells = [], shelfCells = [], bakeryCells = [], regCells = [], deskCells = [], sackerCells = [], swingCells = [], slideCells = [];
+const cartCells = [], wallCells = [], shelfCells = [], bakeryCells = [], regCells = [], deskCells = [], sackerCells = [], swingCells = [], slideCells = [];
 const stripe = stripeMat(), stripedMeshes = [];
 const tapeMeshes = {}, eatCells = [];   // 規制テープ（薬局のテープは鍵で外すと消す）、イートインのマス
 const unit = new THREE.BoxGeometry(1, 1, 1);
@@ -60,6 +60,7 @@ for (let y = 0; y < D; y++) for (let x = 0; x < W; x++) {
   else if (t === 'Y') sackerCells.push([x, y]);
   else if (t === 'H') add(H, 0x7e8798, { w: 1, d: 1 });
   else if (t === 'K') { swingCells.push([x, y, true]); add(0.7, 0x6b6f78, { yo: 2.3, w: 1, d: 1 }); }
+  else if (t === 'Z') cartCells.push([x, y]);   // カート置き場：見た目は下（入れ子に並んだカート）
   else if (t === '1') eatCells.push([x, y]);   // イートイン：見た目は js/rooms.js（カウンター席、手洗い、自販機）
   else if (t === '2') add(heightOf(x, y, 1.0), 0xd8d4c8);   // 薬品レジの台（上のレジと看板は js/rooms.js）
   else if (t === '3') add(heightOf(x, y, 2.2), 0x8a3d6a);
@@ -72,7 +73,7 @@ for (let y = 0; y < D; y++) for (let x = 0; x < W; x++) {
     else if (t === 'P' && !blk) swingCells.push([x, y, false]);
     add(0.7, t === 'P' ? 0x6b4a2a : 0x4d525c, { yo: 2.3, w: 1, d: 1 });
   }
-  else if (t === 'L') add(0.7, 0x4d525c, { yo: 2.3, w: 1, d: 1 });
+  else if (t === 'L' || t === 'W') add(0.7, 0x4d525c, { yo: 2.3, w: 1, d: 1 });   // W：風除室の内側の自動ドア（上の壁だけ。扉は js/doors.js）
   if (blk && (t === 'D' || (t === 'P' && !slideCells.some(q => q[0] === x && q[1] === y)))) add(2.3, 0x8b2e2e, { w: 0.9, d: 0.2 });
 }
 {
@@ -119,6 +120,37 @@ for (let y = 0; y < D; y++) for (let x = 0; x < W; x++) {
       pm.position.set(x + .5 + dx * 0.51, 1.5 + (rnd(x, y + k) - 0.5) * 0.3, y + .5 + dy * 0.51);
       pm.rotation.set(0, rot, (rnd(x + k, y * 3) - 0.5) * 0.12); scene.add(pm);
     });
+  }
+}
+
+// ---------- カート置き場（Z）：入れ子に並んだショッピングカート（2026-12-19、まろ）。縦に続けば縦の列、横なら横の列 ----------
+{
+  const metal = new THREE.MeshLambertMaterial({ color: 0xb8bcc4 }), basket = new THREE.MeshLambertMaterial({ color: 0x3a3d44 });
+  const grip = new THREE.MeshLambertMaterial({ color: 0x1b1b1e }), wheel = new THREE.MeshLambertMaterial({ color: 0x2a2a2a });
+  const parts = [];   // [mat, w, h, d, x, y, z]（カート1台、ローカル：+z が持ち手の向き）
+  parts.push([basket, 0.5, 0.3, 0.56, 0, 0.82, 0]);                       // かご
+  for (const s of [-1, 1]) parts.push([metal, 0.03, 0.03, 0.6, s * 0.26, 0.98, 0], [metal, 0.03, 0.75, 0.03, s * 0.24, 0.6, 0.3], [metal, 0.03, 0.03, 0.62, s * 0.22, 0.14, 0]);
+  parts.push([metal, 0.54, 0.03, 0.03, 0, 0.98, 0.3], [metal, 0.54, 0.03, 0.03, 0, 0.98, -0.3], [grip, 0.5, 0.05, 0.05, 0, 1.02, 0.36]);   // ふちと持ち手
+  parts.push([metal, 0.42, 0.02, 0.5, 0, 0.3, 0.02]);                     // 下の台
+  for (const [a, c] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) parts.push([wheel, 0.05, 0.09, 0.09, a * 0.2, 0.05, c * 0.25]);
+  const counts = new Map(); parts.forEach(q => counts.set(q[0], (counts.get(q[0]) || 0) + 1));
+  const isCart = (x, y) => tileAt(x, y) === 'Z';
+  const carts = [];
+  for (const [x, y] of cartCells) {
+    const alongZ = isCart(x, y - 1) || isCart(x, y + 1) || !(isCart(x - 1, y) || isCart(x + 1, y));
+    for (let i = 0; i < 3; i++) {
+      const o = -0.33 + i * 0.33;
+      carts.push(alongZ ? [x + .5, y + .5 + o, 0] : [x + .5 + o, y + .5, Math.PI / 2]);
+    }
+  }
+  const meshes = new Map(); for (const [mat, n] of counts) { const im = new THREE.InstancedMesh(unit, mat, n * carts.length); im.count = 0; meshes.set(mat, im); scene.add(im); }
+  const mm = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), sc = new THREE.Vector3();
+  for (const [cx, cz, ry] of carts) {
+    q.setFromEuler(e.set(0, ry, 0));
+    for (const [mat, w, h, d, px, py, pz] of parts) {
+      v.set(px, py, pz).applyQuaternion(q).add(new THREE.Vector3(cx, 0, cz)); sc.set(w, h, d);
+      const im = meshes.get(mat); mm.compose(v, q, sc); im.setMatrixAt(im.count++, mm);
+    }
   }
 }
 

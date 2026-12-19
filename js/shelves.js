@@ -89,6 +89,7 @@ const doorFrame = new THREE.MeshLambertMaterial({ color: 0x2a2d33 }), doorHandle
     h: [0x6fbf4a, 0x3f8f35, 0xe08a2a, 0xd23a2a, 0x8a4fa8, 0xf0d050], l: [0xf3d34a, 0x8a4fa8, 0x3f6fc9, 0xf4f4f4, 0x4fae5a, 0xe8823a, 0x7fc4e8],
     b: [0x3a7fd1, 0xe84a3a, 0xf2f2f2, 0x4fbf5a, 0xf2c230, 0xf28a2a, 0x2a2a2a], g: [0xe8c34a, 0x3a7fd1, 0xd23a3a, 0xc9c9c9, 0x4fae5a, 0xf0f0f0, 0x8a5a2a],
     e: [0xe8a23a, 0xc9572a, 0xf0d070, 0x6fae4a, 0xf4f4f4, 0xb03a2a, 0x8a4a2a], k: [0xd9a066, 0xc98a50, 0xf0ebe0],
+    m: [0x3a2414, 0xc98a2a, 0xe8eef0, 0xc9302c, 0x2f6b3a, 0xf2c230, 0xf0e0b0], a: [0xe8402a, 0xf2c230, 0x2f8fd9, 0xe86fa8, 0x7a3fb0, 0xf28a2a],
     c: [0xe8402a, 0xf2c230, 0x2f8fd9, 0x4fbf5a, 0xe86fa8, 0xf4f4f4, 0x7a3fb0, 0xf28a2a], i: [0xf0e0b0, 0xe8c070, 0xd9a040, 0xf4f0e8, 0xc9572a, 0xe8402a, 0xb07030],
   };
   const TRIM = { h: 0x2f7d3a, l: 0xe4e6ea, b: 0x2a5f9e, g: 0x1f5a4a };
@@ -172,14 +173,27 @@ const doorFrame = new THREE.MeshLambertMaterial({ color: 0x2a2d33 }), doorHandle
     } else if (f.kind === 'flat') {
       // 平台：腰の高さの冷蔵ケース。上からパックが見える（お惣菜は木の腰板）
       const lw = f.alongX ? 1.0 : 0.9, ld = f.alongX ? 0.9 : 1.0;
-      B.push([b.cx, 0.38, b.cz, lw, 0.76, ld, k === 'e' ? 0x5a3b26 : 0x2a2d33]);
+      const wood = k === 'e' || k === 'i';
+      B.push([b.cx, 0.38, b.cz, lw, 0.76, ld, k === 'e' ? 0x5a3b26 : k === 'i' ? 0x7a3b24 : 0x2a2d33]);
       B.push([b.cx, 0.79, b.cz, lw, 0.06, ld, 0x9aa0ac]);
-      L.push([b.cx, 0.8, b.cz, lw * 0.9, 0.012, ld * 0.85, k === 'e' ? 0xfff1cf : 0xdfefff]);
+      L.push([b.cx, 0.8, b.cz, lw * 0.9, 0.012, ld * 0.85, wood ? 0xfff1cf : 0xdfefff]);
       for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) {
         const px = b.cx + (-0.3 + i * 0.3) * (f.alongX ? 1 : 0.9), pz = b.cz + (-0.28 + j * 0.28) * (f.alongX ? 0.9 : 1);
         B.push([px, 0.84, pz, 0.26, 0.02, 0.22, k === 'e' ? 0x1b1b1b : 0xf2f2f2]); B.push([px, 0.87, pz, 0.22, 0.045, 0.18, pc(i * 3 + j)]);
       }
       for (const s of [-1, 1]) B.push(f.alongX ? [b.cx, 0.72, b.cz + s * 0.455, 1.0, 0.05, 0.012, 0xf2e6a0] : [b.cx + s * 0.455, 0.72, b.cz, 0.012, 0.05, 1.0, 0xf2e6a0]);
+    } else if (f.kind === 'pile') {
+      // 平積み（乾いた商品）：腰より低い台に、段ボールごと商品を積む（2026-12-19、まろ）
+      const lw = f.alongX ? 1.0 : 0.9, ld = f.alongX ? 0.9 : 1.0, pal = PACK[k] || [SHELF_COL[k] || 0x888888, 0xf4f4f4, 0xe8c070];
+      B.push([b.cx, 0.27, b.cz, lw, 0.54, ld, 0x6a5a48]);                    // 台
+      B.push([b.cx, 0.55, b.cz, lw, 0.03, ld, 0x9aa0ac]);
+      for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) {
+        const px = b.cx + (i - .5) * lw * 0.48, pz = b.cz + (j - .5) * ld * 0.48, n = 1 + Math.floor(rnd(x * 3 + i, y * 7 + j) * 2);
+        for (let s = 0; s < n; s++) {
+          const c = pal[Math.floor(rnd(x * 5 + i + s, y * 3 + j) * pal.length)];
+          B.push([px, 0.57 + s * 0.16 + 0.075, pz, lw * 0.44, 0.15, ld * 0.44, s === 0 && n > 1 ? 0xb08a5a : c]);   // 下は段ボール、上は商品
+        }
+      }
     } else if (f.kind === 'bottle') {
       // 瓶の棚（島）：両側から見える金属の棚に、酒瓶やペットボトルを並べる
       const dv = depth;

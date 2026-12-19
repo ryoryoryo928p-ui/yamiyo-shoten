@@ -2,7 +2,7 @@
 // 真下に約1秒いると落ちてくる（予兆あり。同時に落ちるのは1体まで）。当たると体力-1（もとは-2）。外れたら天井に戻る（答え22）
 // 懐中電灯の光を0.5秒当てると、その個体は逃げて戻ってこない。姿は暗くても見える
 import * as THREE from '../vendor/three.module.js';
-import { W, D, H, EYE, tileAt, isSolid, regionAt, BACK } from './map.js';
+import { OFFICE, W, D, H, EYE, tileAt, isSolid, regionAt, BACK } from './map.js';
 import { scene, camera } from './scene.js';
 import { G, p } from './state.js';
 import { hurt } from './shop.js';
@@ -53,7 +53,7 @@ for (let i = 0; i < COUNT; i++) {
   kasas.push({ mesh: m, x: 0, z: 0, y: CEIL, state: 'gone', tx: 0, tz: 0, underT: 0, lightT: 0, t: 0, sndT: 0, phase: Math.random() * 6 });
 }
 const ceilCells = [];   // 這える天井（バックヤードの床の上。事務所は鍵の向こうなので除く）
-for (let y = 0; y < D; y++) for (let x = 0; x < W; x++) if (tileAt(x, y) === 'B' && regionAt(x, y) === BACK && !(x >= 54 && y <= 7)) ceilCells.push([x, y]);
+for (let y = 0; y < D; y++) for (let x = 0; x < W; x++) if (tileAt(x, y) === 'B' && regionAt(x, y) === BACK && !(x >= OFFICE.x0 && x <= OFFICE.x1 && y <= OFFICE.y1)) ceilCells.push([x, y]);
 const okCell = (x, z) => { const cx = Math.floor(x), cz = Math.floor(z); return tileAt(cx, cz) === 'B' && !(cx >= 54 && cz <= 7); };
 const pick = a => a[Math.floor(Math.random() * a.length)];
 

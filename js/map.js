@@ -1,9 +1,9 @@
 // 地図と当たり判定：決まった数値、地図の読み込み、出入口、棚の箱、視線の高さ、立ち位置、当たり判定
 const H = 3.0, EYE = 1.6, RAD = 0.35;   // RAD：体の当たりの半径（棚にめり込んで画面が埋まらないよう 0.28→0.35）
 const SHELF = 'abcdefghijklmno';
-const SOLID = new Set(['.', '#', 'R', 'X', 'N', 'H', 'K', '1', '2', '3', '4', 'q', 'r', 'S', 'Y', ...SHELF]);
+const SOLID = new Set(['.', '#', 'R', 'X', 'N', 'H', 'K', '1', '2', '3', '4', 'q', 'r', 'S', 'Y', 'Z', ...SHELF]);
 const SHELF_COL = {a:0xd9622b,b:0x3aa6a0,c:0x7fb3e6,d:0xc4435a,e:0xb58a3a,f:0x8e7fd1,g:0x8a4b2a,h:0x5aa63a,i:0xd9a35c,j:0x4f8fd9,k:0xe8dcae,l:0xa9c8e8,m:0xa8483a,n:0x3fae7a,o:0xc9569a};
-const FLOOR_COL = {_:'#b9bec9', B:'#4a3d5e', T:'#33527f', C:'#2c7487', P:'#6b4a2a', D:'#3d4048', L:'#3a3d44', '3':'#323946'};
+const FLOOR_COL = {_:'#b9bec9', B:'#4a3d5e', T:'#33527f', C:'#2c7487', P:'#6b4a2a', D:'#3d4048', W:'#3d4048', L:'#3a3d44', '3':'#323946'};
 const $ = id => document.getElementById(id);
 // 場所から決まる疑似乱数（毎回同じ見た目になる）
 function rnd(a, b) { let h = (Math.imul(a + 7, 374761393) + Math.imul(b + 13, 668265263)) >>> 0; h = Math.imul(h ^ (h >>> 13), 1274126177) >>> 0; return ((h ^ (h >>> 16)) >>> 0) / 4294967296; }
@@ -59,14 +59,14 @@ const openCells = new Set();
 // cells：鍵を開ける扉（その前で開ける）。extra：いっしょに開く扉
 // バックヤードの鍵は、ベーカリーの裏の扉（2列18行）で開ける。開けると、売り場の上の「立入禁止の扉」（K）もぜんぶ通れるようになる
 // pharmacy：薬局の通路の両はしの規制テープ（薬局の鍵で外す。外れたテープは通れる）
-const LOCKS = { backyard: { name: 'バックヤード', cells: [[2, 18]], extra: [] }, counter: { name: 'サービスカウンター', cells: [[32, 28]] }, office: { name: '事務所', cells: [[53, 4]] },
-  pharmacy: { name: '薬局', cells: [[17, 9], [18, 9], [17, 22], [18, 22]], tape: true } };
+const LOCKS = { backyard: { name: 'バックヤード', cells: [[2, 18]], extra: [] }, counter: { name: 'サービスカウンター', cells: [[46, 28]] }, office: { name: '事務所', cells: [[79, 4]] },
+  pharmacy: { name: '薬局', cells: [[21, 12], [22, 12], [25, 12], [26, 12], [21, 25], [22, 25], [25, 25], [26, 25]], tape: true } };
 for (const l of Object.values(LOCKS)) l.cells = l.cells.filter(([x, y]) => tileAt(x, y) === (l.tape ? 'N' : 'P'));   // 地図が変わって扉がなくなっていたら外す
 const TAPE = new Set(LOCKS.pharmacy.cells.map(([x, y]) => x + ',' + y));
 // 置き物で通れないマス（バックヤード：パンのキッチンの機械、壁ぞいに積んだ段ボール。見た目は js/backstage.js）
 // kitchen：ベーカリーの裏（左の縦の通路）。oven＝オーブン、table＝作業台、rack＝パンの台車、flour＝粉袋
 const DECO = { oven: [[1, 6], [1, 7], [1, 11], [1, 12]], table: [[3, 8], [3, 9]], rack: [[3, 14], [3, 15]], flour: [[1, 15]],
-  boxes: [[9, 1], [10, 1], [22, 1], [23, 1], [31, 1], [38, 1], [39, 1], [44, 3], [51, 7], [52, 7]] };
+  boxes: [[9, 1], [10, 1], [22, 1], [23, 1], [31, 1], [38, 1], [39, 1], [70, 3], [77, 7], [78, 7]] };
 const deco = new Set(Object.values(DECO).flat().filter(([x, y]) => tiles[y] && tiles[y][x] === 'B').map(([x, y]) => x + ',' + y));
 const rubble = new Set();   // 崩れた段ボールでふさがったマス（バックヤード。しばらくすると片づく）
 const lockedCells = new Set();
@@ -100,7 +100,7 @@ const isSolid = (x, y) => { const t = tileAt(x, y), k = x + ',' + y; if (lockedC
 const HT = {}; (map.heights || []).forEach(h => { HT[h.x + ',' + h.y] = h.level; });
 const LEVEL_H = { low: 0.95, high: 2.3, ceil: H };
 const heightOf = (x, y, def) => LEVEL_H[HT[x + ',' + y]] ?? def;
-const DEFAULT_H = { '#': H, R: 1.0, '1': 0.8, '2': 1.0, '3': 2.2, '4': 1.0, r: 1.0, S: 0.9, Y: 0.95, q: 1.1, H: H, K: 2.2, X: 1.0, N: 0, '.': H };
+const DEFAULT_H = { '#': H, R: 1.0, '1': 0.8, '2': 1.0, '3': 2.2, '4': 1.0, r: 1.0, S: 0.9, Y: 0.95, Z: 1.1, q: 1.1, H: H, K: 2.2, X: 1.0, N: 0, '.': H };
 // ---------- 薄い棚：並びの向きを隣のマスから自動で決める ----------
 const SHELF_DEPTH = 0.5;
 const isShelfAt = (x, y) => SHELF.includes(tileAt(x, y)) && !blocked.has(x + ',' + y);
@@ -129,9 +129,19 @@ for (let y = 0; y < D; y++) for (let x = 0; x < W; x++) {
 const FRESH = {}; // "x,y" → { kind: 'case'|'deli'|'egg'|'flat'|'basket'|'bottle', front:[fx,fz] }
 for (let y = 0; y < D; y++) for (let x = 0; x < W; x++) {
   const t = tileAt(x, y), key = x + ',' + y, b = SB[key];
+  // 地図の高さで「低い」にしたマスは、種類にかかわらず平積み（2026-12-19、まろ）：冷蔵・パンは平台、冷凍は平置き、乾いた商品は台に箱を積む
+  if (b && isShelfAt(x, y) && HT[key] === 'low') {
+    const run = (dx, dy) => { let n = 1; for (let i = 1; isShelfAt(x + dx * i, y + dy * i); i++) n++; for (let i = 1; isShelfAt(x - dx * i, y - dy * i); i++) n++; return n; };
+    const alongX = run(1, 0) >= run(0, 1);
+    SB[key] = { cx: x + .5, cz: y + .5, sx: alongX ? 1.0 : 0.9, sz: alongX ? 0.9 : 1.0 };
+    FRESH[key] = { kind: t === 'c' ? 'chest' : 'djhlbkei'.includes(t) ? 'flat' : 'pile', alongX, front: alongX ? [0, 1] : [1, 0] };
+    continue;
+  }
   if (!'djhlbgkeci'.includes(t) || !b || !isShelfAt(x, y)) continue;
   const offX = b.cx - (x + .5), offZ = b.cz - (y + .5);
-  if (Math.abs(offX) > 0.01 || Math.abs(offZ) > 0.01) {         // 背中付き → 多段ケース（奥行き0.8m）
+  // 畜産・水産・冷凍は、壁に背中が付いているときだけ多段ケース／ガラス扉。島（棚どうしで背中合わせ）は平台・平置き（2026-12-19、まろ）
+  const flatIsle = 'djc'.includes(t) && tileAt(x + Math.sign(offX), y + Math.sign(offZ)) !== '#';
+  if ((Math.abs(offX) > 0.01 || Math.abs(offZ) > 0.01) && !flatIsle) {         // 背中付き → 多段ケース（奥行き0.8m）
     const bx = Math.sign(offX), bz = Math.sign(offZ), dep = 0.8, o = 0.5 - dep / 2;
     SB[key] = bx ? { cx: x + .5 + bx * o, cz: y + .5, sx: dep, sz: 1.0 } : { cx: x + .5, cz: y + .5 + bz * o, sx: 1.0, sz: dep };
     FRESH[key] = { kind: t === 'e' ? 'deli' : t === 'k' ? 'egg' : t === 'c' ? 'freezer' : t === 'i' ? 'breadwall' : 'case', front: [-bx, -bz] };
@@ -159,7 +169,7 @@ function sightHeight(x, y) {
   const t = tileAt(x, y);
   if (blocked.has(x + ',' + y) && (t === 'P' || t === 'D')) return 2.3;
   const fk = FRESH[x + ',' + y];
-  if (fk && (fk.kind === 'flat' || fk.kind === 'basket' || fk.kind === 'deli' || fk.kind === 'chest')) return heightOf(x, y, 1.0);   // 平台やカゴの台は低いので向こうが見える
+  if (fk && (fk.kind === 'flat' || fk.kind === 'basket' || fk.kind === 'deli' || fk.kind === 'chest' || fk.kind === 'pile')) return heightOf(x, y, 1.0);   // 平台やカゴの台は低いので向こうが見える
   if (SHELF.includes(t)) return heightOf(x, y, 1.75);
   if (t === '.' || t === 'H' || t === 'K' || t === 'X' || t === 'N') return DEFAULT_H[t];
   if (t === 'D' || t === 'L') return H;
@@ -192,6 +202,10 @@ function blockedAt(nx, nz) {
   return false;
 }
 
-export { H, EYE, RAD, SHELF, SOLID, SHELF_COL, FLOOR_COL, $, rnd, map, W, D, tiles, blocked, lightsAll, lightsOn, startMark, STORE, BACK, BORDER, regionAt, tileAt,
+// 事務所の部屋（扉の右の3列、1〜7行）。扉の場所から決める（2026-12-19、店を大きくしたときに右へ26列ずれた）
+const OFFICE = (() => { const d = LOCKS.office.cells[0] || [79, 4]; return { x0: d[0] + 1, x1: d[0] + 3, y0: 1, y1: 7 }; })();
+// サービスカウンターの中（扉の右の4列×4行）
+const COUNTER_IN = (() => { const d = LOCKS.counter.cells[0] || [46, 28]; return { x0: d[0] + 1, x1: d[0] + 4, y0: d[1], y1: d[1] + 3 }; })();
+export { OFFICE, COUNTER_IN, H, EYE, RAD, SHELF, SOLID, SHELF_COL, FLOOR_COL, $, rnd, map, W, D, tiles, blocked, lightsAll, lightsOn, startMark, STORE, BACK, BORDER, regionAt, tileAt,
   LS_LEFT, leftUnlocked, saveLeftUnlocked, LS_PHARM, pharmUnlocked, savePharmUnlocked, TAPE, rubble, DECO, deco, EXITS, openCells, LOCKS, lockedCells, tempLocked, relockAll, unlock, isSolid, heightOf, DEFAULT_H, isShelfAt, SB, FRESH, inBox, sackerBack, sightHeight,
   findSpot, entranceSpot, blockedAt };
