@@ -102,7 +102,7 @@ function updateMonster(dt) {
   } else if (!mon.watched && G.state === 'play' && G.freezeT <= 0) {   // 入ってすぐ（freezeT の間）は動かない
     mon.away = null;
     // 店内放送（js/rooms.js）の間は、呼ばれた売り場へ行く
-    const call = G.call && mon.region === STORE ? G.call : null;
+    const call = G.call && mon.region === STORE && !(G.call.r && Math.hypot(mon.x - G.call.x, mon.z - G.call.z) > G.call.r) ? G.call : null;   // r：その範囲の怪異だけ（ちかちかさん。店内放送は r なし）
     let tx = call ? call.x : p.x, tz = call ? call.z : p.z;
     const mc = Math.floor(mon.x) + Math.floor(mon.z) * W, pcx = Math.floor(tx), pcy = Math.floor(tz);
     if (distFor !== pcx + pcy * W) bfs(pcx, pcy);
