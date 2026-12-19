@@ -1,7 +1,7 @@
 // 地図と当たり判定：決まった数値、地図の読み込み、出入口、棚の箱、視線の高さ、立ち位置、当たり判定
 const H = 3.0, EYE = 1.6, RAD = 0.35;   // RAD：体の当たりの半径（棚にめり込んで画面が埋まらないよう 0.28→0.35）
 const SHELF = 'abcdefghijklmno';
-const SOLID = new Set(['.', '#', 'R', 'X', 'N', 'H', 'K', '1', '2', '3', '4', 'q', 'r', 'S', 'Y', ...SHELF]);
+const SOLID = new Set(['.', '#', 'R', 'X', 'N', 'H', 'K', '1', '2', '3', '4', 'q', 'r', 'S', 'Y', 'Z', ...SHELF]);
 const SHELF_COL = {a:0xd9622b,b:0x3aa6a0,c:0x7fb3e6,d:0xc4435a,e:0xb58a3a,f:0x8e7fd1,g:0x8a4b2a,h:0x5aa63a,i:0xd9a35c,j:0x4f8fd9,k:0xe8dcae,l:0xa9c8e8,m:0xa8483a,n:0x3fae7a,o:0xc9569a};
 const FLOOR_COL = {_:'#b9bec9', B:'#4a3d5e', T:'#33527f', C:'#2c7487', P:'#6b4a2a', D:'#3d4048', W:'#3d4048', L:'#3a3d44', '3':'#323946'};
 const $ = id => document.getElementById(id);
@@ -100,7 +100,7 @@ const isSolid = (x, y) => { const t = tileAt(x, y), k = x + ',' + y; if (lockedC
 const HT = {}; (map.heights || []).forEach(h => { HT[h.x + ',' + h.y] = h.level; });
 const LEVEL_H = { low: 0.95, high: 2.3, ceil: H };
 const heightOf = (x, y, def) => LEVEL_H[HT[x + ',' + y]] ?? def;
-const DEFAULT_H = { '#': H, R: 1.0, '1': 0.8, '2': 1.0, '3': 2.2, '4': 1.0, r: 1.0, S: 0.9, Y: 0.95, q: 1.1, H: H, K: 2.2, X: 1.0, N: 0, '.': H };
+const DEFAULT_H = { '#': H, R: 1.0, '1': 0.8, '2': 1.0, '3': 2.2, '4': 1.0, r: 1.0, S: 0.9, Y: 0.95, Z: 1.1, q: 1.1, H: H, K: 2.2, X: 1.0, N: 0, '.': H };
 // ---------- 薄い棚：並びの向きを隣のマスから自動で決める ----------
 const SHELF_DEPTH = 0.5;
 const isShelfAt = (x, y) => SHELF.includes(tileAt(x, y)) && !blocked.has(x + ',' + y);
@@ -129,6 +129,14 @@ for (let y = 0; y < D; y++) for (let x = 0; x < W; x++) {
 const FRESH = {}; // "x,y" → { kind: 'case'|'deli'|'egg'|'flat'|'basket'|'bottle', front:[fx,fz] }
 for (let y = 0; y < D; y++) for (let x = 0; x < W; x++) {
   const t = tileAt(x, y), key = x + ',' + y, b = SB[key];
+  // 地図の高さで「低い」にしたマスは、種類にかかわらず平積み（2026-12-19、まろ）：冷蔵・パンは平台、冷凍は平置き、乾いた商品は台に箱を積む
+  if (b && isShelfAt(x, y) && HT[key] === 'low') {
+    const run = (dx, dy) => { let n = 1; for (let i = 1; isShelfAt(x + dx * i, y + dy * i); i++) n++; for (let i = 1; isShelfAt(x - dx * i, y - dy * i); i++) n++; return n; };
+    const alongX = run(1, 0) >= run(0, 1);
+    SB[key] = { cx: x + .5, cz: y + .5, sx: alongX ? 1.0 : 0.9, sz: alongX ? 0.9 : 1.0 };
+    FRESH[key] = { kind: t === 'c' ? 'chest' : 'djhlbkei'.includes(t) ? 'flat' : 'pile', alongX, front: alongX ? [0, 1] : [1, 0] };
+    continue;
+  }
   if (!'djhlbgkeci'.includes(t) || !b || !isShelfAt(x, y)) continue;
   const offX = b.cx - (x + .5), offZ = b.cz - (y + .5);
   // 畜産・水産・冷凍は、壁に背中が付いているときだけ多段ケース／ガラス扉。島（棚どうしで背中合わせ）は平台・平置き（2026-12-19、まろ）
@@ -161,7 +169,7 @@ function sightHeight(x, y) {
   const t = tileAt(x, y);
   if (blocked.has(x + ',' + y) && (t === 'P' || t === 'D')) return 2.3;
   const fk = FRESH[x + ',' + y];
-  if (fk && (fk.kind === 'flat' || fk.kind === 'basket' || fk.kind === 'deli' || fk.kind === 'chest')) return heightOf(x, y, 1.0);   // 平台やカゴの台は低いので向こうが見える
+  if (fk && (fk.kind === 'flat' || fk.kind === 'basket' || fk.kind === 'deli' || fk.kind === 'chest' || fk.kind === 'pile')) return heightOf(x, y, 1.0);   // 平台やカゴの台は低いので向こうが見える
   if (SHELF.includes(t)) return heightOf(x, y, 1.75);
   if (t === '.' || t === 'H' || t === 'K' || t === 'X' || t === 'N') return DEFAULT_H[t];
   if (t === 'D' || t === 'L') return H;
