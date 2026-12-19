@@ -19,8 +19,9 @@ if (regCells.length) {
     // セルフレジ（R・4）：通路をはさんで向かいにセルフレジの列があれば、そちらを向く（向かい合わせ。2026-12-19、まろ）
     // セミセルフの精算機（r）は、組の相手（向かいの精算機）を見つけて、その反対（外）を向く
     const isSelf = (a, b) => { const c = tileAt(a, b); return t === 'r' ? c === 'r' : c === 'R' || c === '4'; };
-    const across = dirs.find(([dx, dy]) => !isSolid(x + dx, y + dy) &&
-      [2, 3, 4].some(n => [-2, -1, 0, 1, 2].some(o => isSelf(x + dx * n + dy * o, y + dy * n + dx * o))));
+    // いちばん近い向かいの台（どの方向にもいれば、近いほう）
+    const nearN = ([dx, dy]) => isSolid(x + dx, y + dy) ? 99 : ([2, 3, 4].find(n => [-2, -1, 0, 1, 2].some(o => isSelf(x + dx * n + dy * o, y + dy * n + dx * o))) || 99);
+    const across = dirs.map(d => [d, nearN(d)]).filter(([, n]) => n < 99).sort((a, b) => a[1] - b[1]).map(([d]) => d)[0];
     const partner = dirs.find(([dx, dy]) => isReg(x + dx, y + dy));
     if (across && t === 'r') ang = dirs.find(([a, b]) => a === -across[0] && b === -across[1])[2];   // セミセルフは向かいの台と背中合わせ（外向き。2026-12-19、まろ「そとむき」）
     else if (across) ang = across[2];
