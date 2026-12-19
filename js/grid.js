@@ -1,6 +1,7 @@
 // 床をたどる道の計算（追加の怪異で使う）
 import { W, D, tileAt, isSolid, regionAt } from './map.js';
 import { spawnOk, inSealedPharm } from './doorguard.js';
+import { G } from './state.js';
 
 const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 const cellOk = (x, y, reg) => x >= 0 && y >= 0 && x < W && y < D && !isSolid(x, y) && regionAt(x, y) === reg;
@@ -40,7 +41,9 @@ function wander(o, reg, sp, dt, turnP = 0.25) {
 }
 // その領域の床から、条件に合うマスをランダムに1つ
 // 扉の出待ち禁止（js/doorguard.js。のしのしさまのイベント中だけ）：扉から5m以内には出さない。そこしかなければ、しかたなく扉の近くも使う。薬局の中は、いつも出さない
+// 棚から浮かび上がった怪異（js/emerge.js）は、G.spawnCell に決めた場所へそのまま出す
 function randomFloor(reg, ok = () => true) {
+  if (G.spawnCell) return G.spawnCell;
   const c = [], near = [];
   for (let y = 0; y < D; y++) for (let x = 0; x < W; x++) if ((tileAt(x, y) === '_' || tileAt(x, y) === 'B') && cellOk(x, y, reg) && ok(x, y) && !inSealedPharm(x, y)) (spawnOk(x, y) ? c : near).push([x, y]);
   const a = c.length ? c : near;

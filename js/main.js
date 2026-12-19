@@ -36,6 +36,7 @@ import { lightMul, ambientMul, monMul } from './tonight.js';
 import { sfx, setMuted, isMuted } from './sound.js';
 import { updateBgm, setThreat } from './bgm.js';
 import { updateLate } from './late.js';
+import { updateEmerge } from './emerge.js';
 import { updateEvents, lightEv, ambientEv, triggerEvent, evState } from './events.js';
 import { updateRooms, roomState, collapse } from './rooms.js';
 import { nosi, updateNosi, triggerNosi, NOSI_SPEED } from './nosi.js';
@@ -143,6 +144,7 @@ function frame(now) {
   // ホイッスルで止まっている間（G.whistleT > 0）は、怪異をまったく動かさない（当たりも、タイマーも止まる）
   updateWhistle(dt);
   updateLate(dt);        // 5分たつと、店内の怪異がもう1体ふえる
+  updateEmerge(dt);      // 怪異が飲料・お酒の棚から浮かび上がる（js/emerge.js）
   updateEvents(dt);      // 夜の途中の出来事（冷凍ケース、缶、停電、床から浮き上がる）
   // 扉の出待ち禁止（js/doorguard.js）は、のしのしさまのイベント中だけ（G.doorGuard）。イベント外は従来どおり
   // イベント中：バタンから、ベーカリーの裏の扉を抜けて、扉を通った直後の猶予（3秒か4m）が終わるまで。チェイスが終わった瞬間には切れない
