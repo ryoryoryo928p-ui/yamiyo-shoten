@@ -101,10 +101,11 @@ function nearAction() {
     const [x, y] = it.cell;   // 取れるのは、点滅しているこのマスだけ
     const b = SB[x + ',' + y] || { cx: x + .5, cz: y + .5, sx: 1, sz: 1 };
     const qx = Math.max(b.cx - b.sx / 2, Math.min(p.x, b.cx + b.sx / 2)), qz = Math.max(b.cz - b.sz / 2, Math.min(p.z, b.cz + b.sz / 2));
-    if (Math.hypot(p.x - qx, p.z - qz) < 1.05) return { type: 'take', it, label: `${it.name}を取る` };
+    if (Math.hypot(p.x - qx, p.z - qz) < 1.05) return { type: 'take', it, label: `${it.name}を取る` + ((G.takeNote && G.takeNote(it)) || '') };   // にょきにょきさんの腕が押さえている（js/nyoki.js）
   }
   const ka = keyAction(); if (ka) return ka;   // 鍵を拾う、扉の鍵を開ける
   const ia = itemAction(); if (ia) return ia;  // 電池、救急箱を拾う
+  const ea = G.eventAction && G.eventAction(); if (ea) return ea;   // もぐもぐさんの交換（js/mogu.js）
   const ra = G.roomAction && G.roomAction(); if (ra) return ra;   // 場所のギミック（js/rooms.js）
   // 薬品レジ：薬は、ここで先に会計する
   const med = G.list.find(i => i.k === 'n');
@@ -117,13 +118,14 @@ function nearAction() {
 }
 function doAction() {
   const a = nearAction(); if (!a) return;
+  if (a.type === 'take' && G.onTake && G.onTake(a.it)) return;   // にょきにょきさんの腕が押さえている商品（js/nyoki.js）
   if (a.type === 'take') { a.it.got = true; sfx('take'); toast(`${a.it.name}をカゴに入れた`); renderMemo(); }
   else if (a.type === 'key' || a.type === 'unlock') doKeyAction(a);
   else if (a.type === 'item') doItemAction(a);
   else if (a.type === 'struggle') struggle();
   else if (a.type === 'room') a.run();
   else if (a.type === 'medpay') { G.medPaid = true; sfx('pay'); toast('ピッ……薬の会計が終わった。残りはセルフレジで'); renderMemo(); }
-  else if (a.type === 'pay') { G.paid = true; sfx('pay'); EXITS[G.exitName].cells.forEach(([x, y]) => openCells.add(x + ',' + y)); toast('ピッ……会計が終わった。緑の誘導灯の出口へ'); renderMemo(); }
+  else if (a.type === 'pay') { G.paid = true; sfx('pay'); EXITS[G.exitName].cells.forEach(([x, y]) => openCells.add(x + ',' + y)); toast('ピッ……会計が終わった。緑の誘導灯の出口へ'); renderMemo(); G.onPaid && G.onPaid(); }   // ちかちかさん（js/chika.js）
 }
 function win() {
   G.state = 'win'; sfx('win'); const t = (performance.now() - G.startTime) / 1000;

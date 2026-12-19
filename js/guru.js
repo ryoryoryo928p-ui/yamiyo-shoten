@@ -55,7 +55,7 @@ function updateGuru(dt) {
     const d = Math.hypot(p.x - U.x, p.z - U.z), pcx = Math.floor(p.x), pcy = Math.floor(p.z);
     let moving = true;
     const givingUp = chaseTick(U, d < NOTICE && G.safeT <= 0, dt);   // 1分追いかけ続けたら、20秒は離れていく（その間は捕まえない）
-    if (G.call) {   // 店内放送（js/rooms.js）の間は、呼ばれた売り場へ行く
+    if (G.call && !(G.call.r && Math.hypot(U.x - G.call.x, U.z - G.call.z) > G.call.r)) {   // 店内放送（js/rooms.js）の間は、呼ばれた売り場へ行く（r があれば、その範囲にいるときだけ。ちかちかさん）
       const cx = Math.floor(G.call.x), cy = Math.floor(G.call.z);
       if (distFor !== cx + cy * W) { bfsFrom(cx, cy, STORE, dist); distFor = cx + cy * W; }
       const s = nextStep(dist, U.x, U.z); if (s) stepTo(U, s[0], s[1], SPEED, dt); else moving = false; U.tx = undefined;
