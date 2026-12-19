@@ -1,4 +1,4 @@
-// レジのまわり：セルフレジと有人レジ、サッカー台、天井の番号札、レジ台
+// レジのまわり：セルフレジとセミセルフの精算機、サッカー台、天井の番号札、レジ台
 import * as THREE from '../vendor/three.module.js';
 import { H, tileAt, isSolid, sackerBack } from './map.js';
 import { scene } from './scene.js';
@@ -25,14 +25,18 @@ if (regCells.length) {
     else if (partner) { const [dx, dy] = partner; ang = dirs.find(([a, b]) => a === -dx && b === -dy)[2]; }
     else { const open = dirs.find(([dx, dy]) => !isSolid(x + dx, y + dy)); if (open) ang = open[2]; }
     g.rotation.y = ang;
-    if (t === 'r') {                                              // 有人レジ（ふつうのレジ）
-      part(g, 0.7, 0.92, 0.86, white, -0.1, 0.46, 0);             // レジ台
-      part(g, 0.72, 0.04, 0.88, grey, -0.1, 0.94, 0);             // 天板
-      part(g, 0.3, 0.1, 0.34, dark, 0.12, 1.0, 0.18);             // ドロア・スキャナー
-      part(g, 0.08, 0.34, 0.08, grey, -0.3, 1.14, -0.05);         // モニターの支柱
-      part(g, 0.05, 0.3, 0.42, dark, -0.3, 1.4, -0.05, 0.25);     // 店員側のモニター
-      part(g, 0.04, 0.2, 0.3, scrOff, -0.275, 1.4, -0.05, 0.25);  // お客側の小さい表示（消えている）
-      part(g, 0.1, 0.06, 0.2, dark, 0.2, 1.0, -0.26);             // カード読み取り機
+    if (t === 'r') {                                              // セミセルフの精算機（店員が商品を通し、お客がここで払う。2026-12-19、まろ：有人レジはやめる）
+      part(g, 0.46, 0.34, 0.6, dark, -0.12, 0.17, 0);             // 黒い下の箱
+      part(g, 0.02, 0.12, 0.3, white, 0.115, 0.2, 0);             // 下のカゴ置き
+      part(g, 0.46, 0.66, 0.6, white, -0.12, 0.67, 0);            // 本体（写真の白い精算機）
+      part(g, 0.36, 0.42, 0.5, white, -0.14, 1.2, 0);             // 上の段（お金の口）
+      part(g, 0.04, 0.24, 0.04, grey, -0.2, 1.5, 0);              // 画面の柱
+      part(g, 0.02, 0.05, 0.22, dark, 0.085, 1.08, -0.1);         // お札の口
+      part(g, 0.02, 0.07, 0.1, dark, 0.085, 0.98, 0.14);          // 小銭の口
+      part(g, 0.14, 0.04, 0.2, grey, 0.14, 0.96, 0.14);           // 小銭の受け皿
+      part(g, 0.06, 0.46, 0.5, white, -0.02, 1.62, 0, 0.32);      // 画面のふち
+      part(g, 0.04, 0.38, 0.42, scrOff, 0.005, 1.62, 0, 0.32);    // 画面（消えている）
+      part(g, 0.12, 0.08, 0.14, dark, 0.12, 1.3, 0.22);           // カード読み取り機
       scene.add(g); continue;
     }
     const on = t === 'R';                                         // セルフレジ（縦長の本体、胸の高さに大きい画面）
@@ -89,7 +93,7 @@ if (regCells.length) {
     c.fillStyle = '#f2f2f2'; c.font = 'bold 40px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
     c.fillText('R' + (i + 1), 64, 34);
     c.font = 'bold 15px sans-serif'; c.fillStyle = t === 'R' ? '#6dff9a' : t === 'r' ? '#bbb' : '#8fd3ff';
-    c.fillText(t === 'r' ? 'レジ' : t === 'R' ? 'セルフ 利用可' : 'セルフ', 64, 62);
+    c.fillText(t === 'r' ? 'セミセルフ' : t === 'R' ? 'セルフ 利用可' : 'セルフ', 64, 62);
     const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
     const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, color: t === 'R' ? 0xffffff : 0x9a9a9a });
     for (const r of [0, Math.PI]) {                                // 両面（裏返しの文字にならないよう2枚）
@@ -100,7 +104,7 @@ if (regCells.length) {
   });
 }
 
-// ---------- レジ台: 有人レジの手前＝商品を置くベルト、それ以外＝袋詰め台 ----------
+// ---------- レジ台: セミセルフの精算機の手前＝商品を置くベルト、それ以外＝袋詰め台 ----------
 if (deskCells.length) {
   const white = new THREE.MeshLambertMaterial({ color: 0xe3e6ec }), grey = new THREE.MeshLambertMaterial({ color: 0x8d93a0 }), dark = new THREE.MeshLambertMaterial({ color: 0x2a2e37 });
   const belt = new THREE.MeshLambertMaterial({ color: 0x3a3f4a }), basketMat = new THREE.MeshLambertMaterial({ color: 0xc0392b }), bag = new THREE.MeshLambertMaterial({ color: 0xcfd6c8 });
