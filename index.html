@@ -69,6 +69,14 @@ body.touch #memo .tg{display:inline}
 #memo.fold h3{border-bottom:none;margin:0;padding:0}
 /* 縦画面：ミニマップとメモを小さく */
 @media (max-aspect-ratio:1/1){#mini{width:116px;height:auto}#memo{width:158px;font-size:12px}}
+/* 縦画面：下から 字幕 → （右に決定ボタン）→ 決定の表示 → お知らせ → のしのしさまの足音 の順に積んで、重ならないようにする。
+   字幕は左寄せで、右の決定ボタン（下90〜168px）と左下の🔊（下10〜46px）をよける（2026-12-19） */
+@media (max-aspect-ratio:1/1){
+body #sub{left:8px;transform:none;bottom:54px;max-width:calc(100vw - 118px);box-sizing:border-box;font-size:14px;text-align:left}
+body #prompt{bottom:182px;width:max-content;max-width:88vw;box-sizing:border-box;white-space:normal;text-align:center;font-size:14px}
+body #toast{bottom:250px;width:max-content;max-width:88vw;box-sizing:border-box;text-align:center;font-size:15px}
+body #nosiSub{bottom:350px!important}
+}
 /* スマホの横持ち（画面の高さが低いとき）：開始画面はスクロールできるように小さく、遊んでいる間の表示も小さく */
 @media (orientation:landscape) and (max-height:500px){
 #start{justify-content:flex-start;overflow-y:auto;gap:4px;padding:10px 96px}
