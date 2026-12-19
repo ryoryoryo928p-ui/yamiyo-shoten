@@ -16,8 +16,13 @@ if (regCells.length) {
     // 向き：背中合わせの相手がいたら反対側が正面。いなければ通れる側
     const dirs = [[1, 0, 0], [-1, 0, Math.PI], [0, 1, -Math.PI / 2], [0, -1, Math.PI / 2]];
     let ang = 0;
+    // セルフレジ（R・4）：通路をはさんで向かいにセルフレジの列があれば、そちらを向く（向かい合わせ。2026-12-19、まろ）
+    const isSelf = (a, b) => { const c = tileAt(a, b); return c === 'R' || c === '4'; };
+    const across = t !== 'r' && dirs.find(([dx, dy]) => !isSolid(x + dx, y + dy) &&
+      [2, 3, 4].some(n => [-2, -1, 0, 1, 2].some(o => isSelf(x + dx * n + dy * o, y + dy * n + dx * o))));
     const partner = dirs.find(([dx, dy]) => isReg(x + dx, y + dy));
-    if (partner) { const [dx, dy] = partner; ang = dirs.find(([a, b]) => a === -dx && b === -dy)[2]; }
+    if (across) ang = across[2];
+    else if (partner) { const [dx, dy] = partner; ang = dirs.find(([a, b]) => a === -dx && b === -dy)[2]; }
     else { const open = dirs.find(([dx, dy]) => !isSolid(x + dx, y + dy)); if (open) ang = open[2]; }
     g.rotation.y = ang;
     if (t === 'r') {                                              // 有人レジ（ふつうのレジ）
