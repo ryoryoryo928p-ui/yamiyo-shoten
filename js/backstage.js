@@ -8,7 +8,7 @@
 // - 上の通路（x27付近）の北の壁に、従業員用トイレ（男子・女子）の扉。入れない飾り
 // - 封鎖されたトイレの引き戸が少し開いていて、ときどき、すきまから誰かが覗く（演出だけ）
 import * as THREE from '../vendor/three.module.js';
-import { H, tileAt, DECO, deco, EXITS } from './map.js';
+import { W, H, tileAt, DECO, deco, EXITS } from './map.js';
 import { scene, camera } from './scene.js';
 import { G, p } from './state.js';
 import { slideDoors } from './doors.js';
@@ -98,7 +98,7 @@ const shokudo = { x: 0, z: 0, side: -1, mesh: null };
   };
   // テープの奥（46・47列）：女子更衣室。中は見せず、テープで封鎖された扉だけ置く
   const tx = [], bx = [];
-  for (let x = 0; x < 58; x++) { if (tileAt(x, 0) === 'N') tx.push(x); if (tileAt(x, 0) === 'X') bx.push(x); }
+  for (let x = 0; x < W; x++) { if (tileAt(x, 0) === 'N') tx.push(x); if (tileAt(x, 0) === 'X') bx.push(x); }
   if (tx.length) {
     const x0 = Math.min(...tx), x1 = Math.max(...tx) + 1;
     add(x1 - x0, H, 1, wallM, (x0 + x1) / 2, H / 2, 0.5);   // 穴をふさぐ壁

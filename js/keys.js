@@ -3,7 +3,7 @@
 // 鍵はキラリと光って見える。持ち物の枠は取らない。置き場所は毎回ランダム（西出入口の鍵は事務所の机）
 import { sfx } from './sound.js';
 import * as THREE from '../vendor/three.module.js';
-import { W, D, tileAt, SB, LOCKS, lockedCells, unlock, saveLeftUnlocked, leftUnlocked, isSolid, pharmUnlocked, savePharmUnlocked, EXITS, openCells } from './map.js';
+import { OFFICE, COUNTER_IN, W, D, tileAt, SB, LOCKS, lockedCells, unlock, saveLeftUnlocked, leftUnlocked, isSolid, pharmUnlocked, savePharmUnlocked, EXITS, openCells } from './map.js';
 import { scene } from './scene.js';
 import { sparkTex } from './spark.js';
 import { G, p } from './state.js';
@@ -19,7 +19,6 @@ const KEY_INFO = {
   pharm: { name: '薬局の鍵', opens: 'pharmacy' },   // 西出入口を解放したあと、引き出しに西出入口の鍵の代わりに入っている（これも持ち越し）
 };
 const PICK_DIST = 1.05, DOOR_DIST = 1.3;
-const OFFICE = { x0: 54, x1: 56, y0: 1, y1: 7 };          // 事務所の部屋（事務所の鍵は、ここ以外のバックヤードに置く）
 
 // ---------- 見た目：金色の鍵と、キラリと光る星 ----------
 const gold = new THREE.MeshLambertMaterial({ color: 0xe8c04a, emissive: 0x3a2a00 });
@@ -49,7 +48,7 @@ function placeKeys() {
     put('counter', b.cx + dx * (b.sx / 2 + 0.03), 1.0, b.cz + dy * (b.sz / 2 + 0.03), dx ? Math.PI / 2 : 0);
   }
   // バックヤードの鍵：サービスカウンターの中。カウンター（入口の扉と同じ並びのレジ台）の内側のふち
-  const [cx0, cy0] = LOCKS.counter.cells[0] || [32, 28];
+  const [cx0, cy0] = LOCKS.counter.cells[0] || [46, 28];
   const desks = []; for (let x = cx0 + 1; x <= cx0 + 4; x++) if (tileAt(x, cy0 - 1) === 'S') desks.push(x);   // 扉より奥の机だけ
   if (desks.length) put('backyard', pick(desks) + .5, 0.95, cy0 - 0.04);
   // 事務所の鍵：事務所以外のバックヤードの床のどこか（壁ぎわ）
@@ -75,8 +74,8 @@ function updateKeys() {
   }
 }
 // いま近くでできること（鍵を拾う、扉の鍵を開ける）。なければ null
-// サービスカウンターの中（扉より奥の、扉と同じ行の床）にいるか
-function inCounter() { const [cx0, cy0] = LOCKS.counter.cells[0] || [32, 28]; return Math.floor(p.z) === cy0 && Math.floor(p.x) > cx0; }
+// サービスカウンターの中（扉の奥の4×4）にいるか
+function inCounter() { const x = Math.floor(p.x), y = Math.floor(p.z), c = COUNTER_IN; return x >= c.x0 && x <= c.x1 && y >= c.y0 && y <= c.y1; }
 function keyAction() {
   if (G.state !== 'play') return null;
   for (const [id, k] of Object.entries(keys)) {

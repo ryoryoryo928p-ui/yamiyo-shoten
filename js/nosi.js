@@ -10,7 +10,7 @@
 // - ベーカリーの裏の扉を抜けて売場に出たら終わり。扉の向こうからじっと見て（STARE_SEC）、消える。その回はもう出ない
 // - 足音「のし、のし」は近いほど大きい。音を消していても、画面の下の字幕で、バタンと足音（近さと向き）が分かる
 import * as THREE from '../vendor/three.module.js';
-import { W, D, EYE, tileAt, regionAt, BACK, STORE, tempLocked } from './map.js';
+import { OFFICE as ROOM, W, D, EYE, tileAt, regionAt, BACK, STORE, tempLocked } from './map.js';
 import { scene, camera } from './scene.js';
 import { G, p } from './state.js';
 import { NOSI, NOSI_PAL } from './sprites.js';
@@ -32,7 +32,7 @@ const GUIDE_AFTER = 12;     // 追われてからこの秒数たつか、閉ま�
 const STEP_R = 35;          // 足音が聞こえる距離（m）
 
 // ---------- 場所 ----------
-const OFFICE = { x0: 53, x1: 56, y0: 1, y1: 7 };                 // 事務所と、その扉（53列4行）
+const OFFICE = { ...ROOM, x0: ROOM.x0 - 1 };                       // 事務所と、その扉
 const inOffice = (x, z) => x >= OFFICE.x0 && x < OFFICE.x1 + 1 && z >= OFFICE.y0 && z < OFFICE.y1 + 1;
 const BAKERY = [2, 18];                                            // ベーカリーの裏の扉（バックヤードと売場の境目）
 const STARE = { x: BAKERY[0] + .5, z: BAKERY[1] + .5 - 3.2 };     // 扉の向こう（バックヤード側）で立って見る所

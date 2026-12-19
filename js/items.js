@@ -4,7 +4,7 @@
 // 救急箱は体力+1。PC は数字キー1〜3、スマホは枠をタップして使う（案。Maro の確認待ち）
 import { sfx } from './sound.js';
 import * as THREE from '../vendor/three.module.js';
-import { $, W, D, tileAt, isSolid, regionAt, STORE, BACK } from './map.js';
+import { OFFICE, $, W, D, tileAt, isSolid, regionAt, STORE, BACK } from './map.js';
 import { scene } from './scene.js';
 import { flash } from './lights.js';
 import { G, p, hpMax, slotCount } from './state.js';
@@ -16,7 +16,6 @@ import { keys as keyItems } from './keys.js';
 
 const BATTERY_SEC = 90;                          // 電池1本で点けていられる秒数（答え15）
 const PLACE = { store: { battery: 3, heal: 1 }, back: { battery: 3 }, office: { heal: 1 } };   // 落ちている数（答え16、17）。バックヤードは電池だけ、救急箱は事務所（鍵の向こう）に1つ
-const OFFICE = { x0: 54, x1: 56, y0: 1, y1: 7 };   // 事務所の部屋（keys.js と同じ）
 const LOW_SEC = 15;                              // 残りこれ以下でちらつく
 const PICK_DIST = 1.0;
 const INFO = { battery: { name: '電池', icon: '🔋' }, heal: { name: '救急箱', icon: '✚' } };

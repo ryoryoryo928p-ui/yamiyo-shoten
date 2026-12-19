@@ -8,7 +8,7 @@
 //         鏡（前に立つと3回に1回くらい、後ろに何か映る。演出）、封鎖された上のトイレ（近くを通るとたまにノックと水の音。演出）
 // 薬局の鍵・薬・薬品レジは js/keys.js と js/shop.js
 import * as THREE from '../vendor/three.module.js';
-import { $, W, D, H, tileAt, isSolid, regionAt, BACK, STORE, blocked, rubble, TAPE, lockedCells, DECO, deco, EXITS, openCells } from './map.js';
+import { OFFICE, $, W, D, H, tileAt, isSolid, regionAt, BACK, STORE, blocked, rubble, TAPE, lockedCells, DECO, deco, EXITS, openCells } from './map.js';
 import { doors as doorList } from './doorguard.js';
 import { hideStack, resetStacks, updatePeek } from './backstage.js';
 import { scene, camera } from './scene.js';
@@ -45,11 +45,10 @@ const MIRROR_P = 1 / 3;                              // 鏡：後ろに映る確
 const KNOCK_R = 5;                                   // 封鎖トイレ：音が聞こえる距離（m）
 
 // ---------- 場所 ----------
-const OFFICE = { x0: 54, x1: 56, y0: 1, y1: 7 };
 const inOffice = (x, z) => x >= OFFICE.x0 && x < OFFICE.x1 + 1 && z >= OFFICE.y0 && z < OFFICE.y1 + 1;
 // 防犯カメラ：事務所に入って扉から見て右奥（南東の角、南の壁ぞい）。店内放送：北の壁
-const MONITOR = { x: 56.4, z: OFFICE.y1 + 1, nx: 0, nz: -1 }, MIC = { x: 55.9, z: OFFICE.y0, nx: 0, nz: 1 };
-let DESK = { x: 56.5, z: 4.5 };
+const MONITOR = { x: OFFICE.x1 + 0.4, z: OFFICE.y1 + 1, nx: 0, nz: -1 }, MIC = { x: OFFICE.x1 - 0.1, z: OFFICE.y0, nx: 0, nz: 1 };
+let DESK = { x: OFFICE.x1 + 0.5, z: 4.5 };
 for (let y = OFFICE.y0; y <= OFFICE.y1; y++) for (let x = OFFICE.x0; x <= OFFICE.x1; x++) if (tileAt(x, y) === 'S') DESK = { x: x + .5, z: y + .5 };
 // ブレーカー：バックヤードの左の通路の壁（壁に面した床のマス）
 // ブレーカー：パンのキッチンを抜けた先の、上の通路の北の壁（まろの指定で、キッチンから移した）
@@ -245,7 +244,7 @@ if (eatCells.length) {
 }
 function rnd2(a, b, c, d) { const v = Math.sin(a * 12.9898 + b * 78.233 + c * 37.719 + d * 11.13) * 43758.5453; return v - Math.floor(v); }
 // 店内の天井の防犯カメラ（黒い半球）
-for (const [x, z] of [[8, 8], [30, 8], [10, 23], [35, 24], [24, 15]]) {
+for (const [x, z] of [[7, 8], [30, 7], [12, 21], [44, 26], [29, 18], [50, 11], [60, 26], [66, 16]]) {
   if (tileAt(x, z) !== '_') continue;
   const m = new THREE.Mesh(new THREE.SphereGeometry(0.14, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), lam(0x151518)); m.rotation.x = Math.PI; m.position.set(x + .5, H - 0.01, z + .5); scene.add(m);
   const l = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.02, 0.02), new THREE.MeshBasicMaterial({ color: 0xff2020 })); l.position.set(x + .5, H - 0.13, z + .6); scene.add(l);

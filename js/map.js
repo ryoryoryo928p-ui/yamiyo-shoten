@@ -59,14 +59,14 @@ const openCells = new Set();
 // cells：鍵を開ける扉（その前で開ける）。extra：いっしょに開く扉
 // バックヤードの鍵は、ベーカリーの裏の扉（2列18行）で開ける。開けると、売り場の上の「立入禁止の扉」（K）もぜんぶ通れるようになる
 // pharmacy：薬局の通路の両はしの規制テープ（薬局の鍵で外す。外れたテープは通れる）
-const LOCKS = { backyard: { name: 'バックヤード', cells: [[2, 18]], extra: [] }, counter: { name: 'サービスカウンター', cells: [[32, 28]] }, office: { name: '事務所', cells: [[53, 4]] },
-  pharmacy: { name: '薬局', cells: [[17, 9], [18, 9], [17, 22], [18, 22]], tape: true } };
+const LOCKS = { backyard: { name: 'バックヤード', cells: [[2, 18]], extra: [] }, counter: { name: 'サービスカウンター', cells: [[46, 28]] }, office: { name: '事務所', cells: [[79, 4]] },
+  pharmacy: { name: '薬局', cells: [[21, 12], [22, 12], [25, 12], [26, 12], [21, 25], [22, 25], [25, 25], [26, 25]], tape: true } };
 for (const l of Object.values(LOCKS)) l.cells = l.cells.filter(([x, y]) => tileAt(x, y) === (l.tape ? 'N' : 'P'));   // 地図が変わって扉がなくなっていたら外す
 const TAPE = new Set(LOCKS.pharmacy.cells.map(([x, y]) => x + ',' + y));
 // 置き物で通れないマス（バックヤード：パンのキッチンの機械、壁ぞいに積んだ段ボール。見た目は js/backstage.js）
 // kitchen：ベーカリーの裏（左の縦の通路）。oven＝オーブン、table＝作業台、rack＝パンの台車、flour＝粉袋
 const DECO = { oven: [[1, 6], [1, 7], [1, 11], [1, 12]], table: [[3, 8], [3, 9]], rack: [[3, 14], [3, 15]], flour: [[1, 15]],
-  boxes: [[9, 1], [10, 1], [22, 1], [23, 1], [31, 1], [38, 1], [39, 1], [44, 3], [51, 7], [52, 7]] };
+  boxes: [[9, 1], [10, 1], [22, 1], [23, 1], [31, 1], [38, 1], [39, 1], [70, 3], [77, 7], [78, 7]] };
 const deco = new Set(Object.values(DECO).flat().filter(([x, y]) => tiles[y] && tiles[y][x] === 'B').map(([x, y]) => x + ',' + y));
 const rubble = new Set();   // 崩れた段ボールでふさがったマス（バックヤード。しばらくすると片づく）
 const lockedCells = new Set();
@@ -192,6 +192,10 @@ function blockedAt(nx, nz) {
   return false;
 }
 
-export { H, EYE, RAD, SHELF, SOLID, SHELF_COL, FLOOR_COL, $, rnd, map, W, D, tiles, blocked, lightsAll, lightsOn, startMark, STORE, BACK, BORDER, regionAt, tileAt,
+// 事務所の部屋（扉の右の3列、1〜7行）。扉の場所から決める（2026-12-19、店を大きくしたときに右へ26列ずれた）
+const OFFICE = (() => { const d = LOCKS.office.cells[0] || [79, 4]; return { x0: d[0] + 1, x1: d[0] + 3, y0: 1, y1: 7 }; })();
+// サービスカウンターの中（扉の右の4列×4行）
+const COUNTER_IN = (() => { const d = LOCKS.counter.cells[0] || [46, 28]; return { x0: d[0] + 1, x1: d[0] + 4, y0: d[1], y1: d[1] + 3 }; })();
+export { OFFICE, COUNTER_IN, H, EYE, RAD, SHELF, SOLID, SHELF_COL, FLOOR_COL, $, rnd, map, W, D, tiles, blocked, lightsAll, lightsOn, startMark, STORE, BACK, BORDER, regionAt, tileAt,
   LS_LEFT, leftUnlocked, saveLeftUnlocked, LS_PHARM, pharmUnlocked, savePharmUnlocked, TAPE, rubble, DECO, deco, EXITS, openCells, LOCKS, lockedCells, tempLocked, relockAll, unlock, isSolid, heightOf, DEFAULT_H, isShelfAt, SB, FRESH, inBox, sackerBack, sightHeight,
   findSpot, entranceSpot, blockedAt };
