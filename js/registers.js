@@ -17,11 +17,13 @@ if (regCells.length) {
     const dirs = [[1, 0, 0], [-1, 0, Math.PI], [0, 1, -Math.PI / 2], [0, -1, Math.PI / 2]];
     let ang = 0;
     // セルフレジ（R・4）：通路をはさんで向かいにセルフレジの列があれば、そちらを向く（向かい合わせ。2026-12-19、まろ）
-    const isSelf = (a, b) => { const c = tileAt(a, b); return c === 'R' || c === '4'; };
-    const across = t !== 'r' && dirs.find(([dx, dy]) => !isSolid(x + dx, y + dy) &&
+    // セミセルフの精算機（r）は、組の相手（向かいの精算機）を見つけて、その反対（外）を向く
+    const isSelf = (a, b) => { const c = tileAt(a, b); return t === 'r' ? c === 'r' : c === 'R' || c === '4'; };
+    const across = dirs.find(([dx, dy]) => !isSolid(x + dx, y + dy) &&
       [2, 3, 4].some(n => [-2, -1, 0, 1, 2].some(o => isSelf(x + dx * n + dy * o, y + dy * n + dx * o))));
     const partner = dirs.find(([dx, dy]) => isReg(x + dx, y + dy));
-    if (across) ang = across[2];
+    if (across && t === 'r') ang = dirs.find(([a, b]) => a === -across[0] && b === -across[1])[2];   // セミセルフは向かいの台と背中合わせ（外向き。2026-12-19、まろ「そとむき」）
+    else if (across) ang = across[2];
     else if (partner) { const [dx, dy] = partner; ang = dirs.find(([a, b]) => a === -dx && b === -dy)[2]; }
     else { const open = dirs.find(([dx, dy]) => !isSolid(x + dx, y + dy)); if (open) ang = open[2]; }
     g.rotation.y = ang;
