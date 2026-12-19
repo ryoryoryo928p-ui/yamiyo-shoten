@@ -10,6 +10,7 @@ import { G, p, mon } from './state.js';
 import { showStart } from './player.js';
 import { spawnOk, inSealedPharm } from './doorguard.js';
 import { onCatch } from './shop.js';
+import { pickShelfSpot, emergeFrom } from './emerge.js';
 
 // ---------- monster: 見つめている間は動かない ----------
 function artTex(rows) {
@@ -37,7 +38,18 @@ function bfs(cx, cy) {
   }
   distFor = cx + cy * W;
 }
-function spawnMonster() {
+// emerge：触れられて消えたあと出なおすとき。飲料かお酒の棚から浮かび上がって出てくる（js/emerge.js、2026-12-19 まろ）。浮かんでいる間は当たらない
+function spawnMonster(emerge = false) {
+  mon.hidden = false;
+  if (emerge && mon.region === STORE) {
+    const spot = pickShelfSpot(12);
+    if (spot) {
+      const run = G.startTime; mon.hidden = true; mMesh.visible = false;
+      mon.x = spot[0] + .5; mon.z = spot[1] + .5; distFor = -1; resetChase(mon);
+      emergeFrom(spot, () => { if (run !== G.startTime) return; mon.hidden = false; mMesh.visible = G.monsterOn && G.noppe; });
+      return;
+    }
+  }
   // やるたびにランダム。「怪異の出現」の目印があればその中から、なければスタートから遠い床（歩いて40〜80マス）から選ぶ
   const marks = map.marks.filter(m => m.kind === 'monster');
   bfs(Math.floor(p.x), Math.floor(p.z));
@@ -76,6 +88,7 @@ function isWatched() {
   });
 }
 function updateMonster(dt) {
+  if (mon.hidden) { mon.watched = false; mMesh.visible = false; return; }   // 棚から浮かび上がっている途中
   mon.watched = isWatched();
   const d = Math.hypot(p.x - mon.x, p.z - mon.z);
   // 近く（15m以内、同じ領域）で追いかけ続けて1分たったら、20秒は離れていく（その間は捕まえない）

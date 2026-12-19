@@ -26,7 +26,7 @@ const dist = new Int16Array(W * D), home = new Int16Array(W * D); let distFor = 
 
 // 列の場所：サービスカウンターの扉の近くの、店内の床
 function queueCell() {
-  const [cx, cy] = LOCKS.counter.cells[0] || [46, 28];
+  const [cx, cy] = LOCKS.counter.cells[0] || [46, 31];
   let best = null, bd = 1e9;
   for (let y = 0; y < D; y++) for (let x = 0; x < W; x++) {
     if (tileAt(x, y) !== '_' || regionAt(x, y) !== STORE || isSolid(x, y)) continue;

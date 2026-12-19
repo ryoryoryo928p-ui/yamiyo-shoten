@@ -47,7 +47,7 @@ function onCatch() {
     if (G.paid) G.paid = false;                                  // 会計後に取られたら、取り直して会計し直し
     renderMemo(); toast(`${MONSTER_KIND.name}に${it.name}を取られた`);
   } else return caught();
-  hurtFlash(); sfx('hurt'); G.safeT = SAFE_SEC; spawnMonster();   // 怪異は離れた所へ消える。少しの間は捕まらない
+  hurtFlash(); sfx('hurt'); G.safeT = SAFE_SEC; spawnMonster(true);   // 怪異は離れた所へ消えて、飲料かお酒の棚から浮かび上がって出なおす。少しの間は捕まらない
 }
 // スタートから歩いて行ける床と、そこに面した売り場（封鎖の向こうの売り場は選ばない）
 const reach = new Set();

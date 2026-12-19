@@ -36,9 +36,11 @@ import { lightMul, ambientMul, monMul } from './tonight.js';
 import { sfx, setMuted, isMuted } from './sound.js';
 import { updateBgm, setThreat } from './bgm.js';
 import { updateLate } from './late.js';
+import { updateEmerge } from './emerge.js';
 import { updateEvents, lightEv, ambientEv, triggerEvent, evState } from './events.js';
 import { updateRooms, roomState, collapse } from './rooms.js';
 import { nosi, updateNosi, triggerNosi, NOSI_SPEED } from './nosi.js';
+import { letterbox } from './letterbox.js';
 import { updateGrace, grace, snapshot, keepAway } from './doorguard.js';
 import { hasLOS } from './monster.js';
 import { keys as inputKeys } from './player.js';
@@ -116,11 +118,11 @@ function frame(now) {
   if (keys.ArrowLeft) p.yaw += 1.9 * dt; if (keys.ArrowRight) p.yaw -= 1.9 * dt;
   if (keys.ArrowUp) fz -= 1; if (keys.ArrowDown) fz += 1;
   const l = Math.hypot(fx, fz); if (l > 1) { fx /= l; fz /= l; }
-  // 歩き方：忍び足（C キー／スマホの「忍」）1.5、ふつう3.0、走る（Shift）5.2 m/秒。ニコニコさんに見られている間は2割遅い
+  // 歩き方：忍び足（C キー／右クリック／スマホの「忍」）1.5、ふつう3.0、走る（Shift）5.2 m/秒。ニコニコさんに見られている間は2割遅い
   // スマホ：左のスティックを少しだけ倒すと忍び足（SNEAK_STICK より小さく倒している間。速さは倒し方によらず忍び足の速さ）
   const sl = Math.hypot(stick.x, stick.y), stickSneak = sl > 0.05 && sl < SNEAK_STICK;
   if (stickSneak && l > 0.05) { fx /= l; fz /= l; }
-  const sneak = keys.KeyC || G.sneak || stickSneak, run0 = !sneak && (keys.ShiftLeft || keys.ShiftRight);
+  const sneak = keys.KeyC || keys.MouseRight || G.sneak || stickSneak, run0 = !sneak && (keys.ShiftLeft || keys.ShiftRight);
   G.moveMode = l < 0.05 ? 'still' : sneak ? 'sneak' : run0 ? 'run' : 'walk';
   const sp = (sneak ? 1.5 : run0 ? 5.2 : 3.0) * (G.slow || 1) * speedMul() * (G.heavyT > 0 ? 0.7 : 1) * dt;   // 手形を踏むと足が重い（ぺたぺたさん）
   const s = Math.sin(p.yaw), c = Math.cos(p.yaw);
@@ -145,6 +147,7 @@ function frame(now) {
   // ホイッスルで止まっている間（G.whistleT > 0）は、怪異をまったく動かさない（当たりも、タイマーも止まる）
   updateWhistle(dt);
   updateLate(dt);        // 5分たつと、店内の怪異がもう1体ふえる
+  updateEmerge(dt);      // 怪異が飲料・お酒の棚から浮かび上がる（js/emerge.js）
   updateEvents(dt);      // 夜の途中の出来事（冷凍ケース、缶、停電、床から浮き上がる）
   // 扉の出待ち禁止（js/doorguard.js）は、のしのしさまのイベント中だけ（G.doorGuard）。イベント外は従来どおり
   // イベント中：バタンから、ベーカリーの裏の扉を抜けて、扉を通った直後の猶予（3秒か4m）が終わるまで。チェイスが終わった瞬間には切れない
@@ -173,5 +176,5 @@ function frame(now) {
   $('pos').textContent = `x ${p.x.toFixed(1)}  z ${p.z.toFixed(1)}`;
   requestAnimationFrame(frame);
 }
-window.__dbg = { potsu, shan, peta, petaPrints, triggerEvent, evState, EXITS, openCells, get exitName() { return G.exitName; }, get startName() { return G.startName; }, begin, showStart, exitDoors, leftUnlocked, get safeLeft() { return G.safeT; }, onCatch, get hp() { return G.hp; }, MONSTER_KIND, get list() { return G.list; }, get paid() { return G.paid; }, doAction, nearAction, catCells, regCell, swingDoors, slideDoors, p, camera, scene, mon, SB, blockedAt, get state() { return G.state; }, retry, lockedCells, keyItems, get keys() { return [...G.keys]; }, regionAt, ambient, G, items, useSlot, kasas, yuka, hita, byun, neji, guru, doro, nico, hiso, okai, pitos, lure, roomState, collapse, nosi, triggerNosi, NOSI_SPEED, grace, input: inputKeys, hasLOS, handRig, chika, mogu, nyoki };
+window.__dbg = { potsu, shan, peta, petaPrints, triggerEvent, evState, EXITS, openCells, get exitName() { return G.exitName; }, get startName() { return G.startName; }, begin, showStart, exitDoors, leftUnlocked, get safeLeft() { return G.safeT; }, onCatch, get hp() { return G.hp; }, MONSTER_KIND, get list() { return G.list; }, get paid() { return G.paid; }, doAction, nearAction, catCells, regCell, swingDoors, slideDoors, p, camera, scene, mon, SB, blockedAt, get state() { return G.state; }, retry, lockedCells, keyItems, get keys() { return [...G.keys]; }, regionAt, ambient, G, items, useSlot, kasas, yuka, hita, byun, neji, guru, doro, nico, hiso, okai, pitos, lure, roomState, collapse, nosi, triggerNosi, NOSI_SPEED, letterbox, grace, input: inputKeys, hasLOS, handRig, chika, mogu, nyoki };
 requestAnimationFrame(frame);
