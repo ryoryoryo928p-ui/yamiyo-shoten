@@ -3,6 +3,10 @@
 // - 缶が浮く：床の上に、ジュースの缶がふわりと浮かんで、あとで落ちて転がる（2026-12-19、まろ「どこでも缶が湧いて落ちてくるけど怖くないから無しでいい」で、出ないようにした。仕組みは残してある）
 // - 停電：店内の灯りが一瞬で消えて、しばらくして、ちらつきながら戻る
 // - 床から浮き上がる：目の前の床から、偽物のヒタヒタさん（長い黒髪で顔が見えない白い服）が浮き上がって、しばらく漂って、沈んでいく（当たらない）
+// - コピー機の暴走（2026-12-19 まろ案「コピー機からめちゃくちゃ印刷物が出てくる」）：コピー機（地図の「5」の1台め、js/registers.js）が勝手に動いて、
+//   紙を12秒間ふき出す。紙は床に散らばって、その回が終わるまで残る（飾り。拾えない。走って踏むとカサッと鳴る）。
+//   刷られているのは、のっぺりの顔・店の地図（いまいる所に×）・「たすけて」・誰かの後ろ姿など。
+//   印刷している間は、その音で店内の怪異がコピー機の前へ寄っていく（店内放送 G.call と同じ仕組み。放送中は起きない）。1回の挑戦で1回だけ
 import * as THREE from '../vendor/three.module.js';
 import { STORE, BACK, regionAt, isSolid } from './map.js';
 import { scene } from './scene.js';
@@ -12,15 +16,20 @@ import { onTubes } from './lights.js';
 import { hitaMat } from './hita.js';
 import { spatial, burst, tone, thud } from './sound.js';
 import { randomFloor } from './grid.js';
+import { copiers } from './registers.js';
+import { tiles as MAP, W as MW, D as MD } from './map.js';
 
 const FIRST_MIN = 35, FIRST_VAR = 25;        // 最初の出来事までの秒数（35〜60秒）
 const NEXT_MIN = 30, NEXT_VAR = 35;          // そのあとの間（30〜65秒）
-const WEIGHT = { freezer: 3, blackout: 2, rise: 2 };   // 缶が浮く（cans）は無しにした（2026-12-19 まろ）。戻すときは cans: 3 を足す
+const WEIGHT = { freezer: 3, blackout: 2, rise: 2, copy: 3 };   // 缶が浮く（cans）は無しにした（2026-12-19 まろ）。戻すときは cans: 3 を足す
 const BLACKOUT_SEC = 11;                     // 停電の長さ
 const DOOR_OPEN = 1.7, DOOR_HOLD = 9;        // 扉の開く角度（ラジアン）、開いている秒数
 const CAN_N = 6, CAN_FLOAT = 8;              // 缶の数、浮いている秒数
+const COPY_SEC = 12, COPY_RATE = 8;          // コピー機：紙を出す秒数、1秒あたりの枚数（12秒で約100枚）
+const COPY_NEAR = 4, COPY_FAR = 16;          // コピー機：プレイヤーがこの距離（m）の間にいるときだけ起きる
+const PAPER_W = 0.21, PAPER_H = 0.297;       // 紙の大きさ（A4）
 
-const S = { next: 0, startSeen: -1, act: null, last: '', lightF: 1, ambF: 1 };
+const S = { next: 0, startSeen: -1, act: null, last: '', lightF: 1, ambF: 1, copyDone: false, papers: [], stepCool: 0 };
 const rnd = (a, b) => a + Math.random() * (b - a);
 const ease = t => t * t * (3 - 2 * t);
 const inStore = () => regionAt(Math.floor(p.x), Math.floor(p.z)) === STORE;
@@ -42,6 +51,71 @@ function riser() {
     riseMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 1.75), m); riseMesh.visible = false; scene.add(riseMesh);
   }
   return riseMesh;
+}
+
+// コピー機の紙：刷られている絵（粗いドット、コピーのかすれ）。最初に使うときに作る
+let paperGeo = null, paperMats = null;
+function paperTex(draw) {
+  const c = document.createElement('canvas'); c.width = 42; c.height = 60; const g = c.getContext('2d');
+  g.fillStyle = '#f2f1ec'; g.fillRect(0, 0, 42, 60);
+  draw(g);
+  for (let i = 0; i < 70; i++) { g.fillStyle = `rgba(20,20,20,${Math.random() * 0.35})`; g.fillRect(Math.floor(Math.random() * 42), Math.floor(Math.random() * 60), 1, 1); }   // トナーのかすれ
+  g.fillStyle = 'rgba(0,0,0,0.25)'; g.fillRect(0, 0, 42, 2); g.fillRect(0, 58, 42, 2);
+  const t = new THREE.CanvasTexture(c); t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestFilter; t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+const PRINTS = [
+  g => {   // のっぺりの顔：まっ黒の中に、目も口もない白い顔
+    g.fillStyle = '#151515'; g.fillRect(3, 4, 36, 46);
+    g.fillStyle = '#d8d8d2'; g.beginPath(); g.ellipse(21, 25, 10, 14, 0, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#bdbdb6'; g.fillRect(14, 30, 14, 1);
+  },
+  g => {   // 店の地図：いまいる所に×
+    g.fillStyle = '#222'; g.font = 'bold 6px sans-serif'; g.fillText('闇夜商店', 3, 8);
+    const sx = 36 / MW, sy = 22 / MD;
+    for (let y = 0; y < MD; y++) for (let x = 0; x < MW; x++) { const t = MAP[y][x]; if (t !== '_' && t !== '.') { g.fillStyle = t === '#' ? '#333' : '#888'; g.fillRect(3 + Math.floor(x * sx), 14 + Math.floor(y * sy), 1, 1); } }
+    const px = 3 + Math.floor(p.x * sx), py = 14 + Math.floor(p.z * sy);
+    g.fillStyle = '#b01010'; for (let i = -2; i <= 2; i++) { g.fillRect(px + i, py + i, 1, 1); g.fillRect(px + i, py - i, 1, 1); }
+    g.fillStyle = '#555'; for (let i = 0; i < 5; i++) g.fillRect(3, 42 + i * 3, 20 + Math.floor(Math.random() * 15), 1);
+  },
+  g => {   // たすけて
+    g.fillStyle = '#111'; g.font = 'bold 9px sans-serif'; g.textAlign = 'center';
+    for (let i = 0; i < 5; i++) g.fillText('たすけて', 21 + (Math.random() * 4 - 2), 12 + i * 10);
+  },
+  g => {   // 誰かの後ろ姿（頭と肩。まっ黒）
+    g.fillStyle = '#9a9a94'; g.fillRect(3, 4, 36, 46);
+    g.fillStyle = '#0e0e0e'; g.beginPath(); g.ellipse(21, 22, 7, 8, 0, 0, Math.PI * 2); g.fill(); g.fillRect(8, 30, 26, 20);
+    g.fillStyle = '#222'; g.font = 'bold 5px sans-serif'; g.fillText('00:00', 4, 56);
+  },
+  g => {   // 真っ黒なページ（トナーの出すぎ）
+    g.fillStyle = '#1b1b1b'; g.fillRect(2, 3, 38, 54);
+  },
+  g => {},  // 白紙
+];
+function paperMat() {
+  if (!paperGeo) {
+    paperGeo = new THREE.PlaneGeometry(PAPER_W, PAPER_H);
+    paperMats = PRINTS.map(d => new THREE.MeshLambertMaterial({ map: paperTex(d), side: THREE.DoubleSide }));
+  }
+  const r = Math.random();   // 白紙と黒いページを少なめに
+  return paperMats[r < 0.2 ? 0 : r < 0.36 ? 1 : r < 0.56 ? 2 : r < 0.74 ? 3 : r < 0.84 ? 4 : 5];
+}
+function clearPapers() { S.papers.forEach(o => scene.remove(o.m)); S.papers = []; }
+// 紙1枚の動き：ふき出して、ひらひら落ちる。壁や棚には入らない
+function flyPaper(o, dt, cell) {
+  o.vx *= Math.exp(-1.1 * dt); o.vz *= Math.exp(-1.1 * dt);
+  o.vy = Math.max(-0.9, o.vy - 9.8 * dt);                               // ひらひら：落ちる速さに上限
+  o.ph += dt * o.fq;
+  const sway = o.vy < 0 ? 0.35 : 0;
+  const nx = o.m.position.x + (o.vx + Math.cos(o.ph) * sway) * dt, nz = o.m.position.z + (o.vz + Math.sin(o.ph * 0.7) * sway) * dt;
+  const c = Math.floor(nx) + Math.floor(nz) * 1000;
+  if (c === cell || !isSolid(Math.floor(nx), Math.floor(nz))) { o.m.position.x = nx; o.m.position.z = nz; } else { o.vx *= -0.3; o.vz *= -0.3; }
+  o.m.position.y += o.vy * dt;
+  o.m.rotation.x += o.sp[0] * dt; o.m.rotation.y += o.sp[1] * dt; o.m.rotation.z += o.sp[2] * dt;
+  if (o.m.position.y <= o.floorY) {                                      // 着地：床にぺたっと
+    const cx = Math.floor(o.m.position.x), cz = Math.floor(o.m.position.z);
+    if (isSolid(cx, cz)) { o.m.visible = false; }                         // 機械の上などに落ちた分は見せない
+    o.m.position.y = o.floorY; o.m.rotation.set(-Math.PI / 2, 0, Math.random() * Math.PI * 2); o.down = true;
+  }
 }
 
 // 近くの音（その場所から鳴る）
@@ -83,6 +157,17 @@ const START = {
     S.act = { id: 'blackout', t: 0 };
     thud(0.35); burst({ vol: 0.3, freq: 5000, q: 1, dur: 0.12 });            // ブツン
     tone({ freq: 70, type: 'sawtooth', dur: 1.6, vol: 0.06, slide: 0.5 });
+    return true;
+  },
+  copy() {
+    const c = copiers[0];
+    if (!c || S.copyDone || G.call || !inStore()) return false;
+    const d = Math.hypot(c.x - p.x, c.z - p.z); if (d < COPY_NEAR || d > COPY_FAR) return false;
+    S.copyDone = true;
+    G.call = { x: c.x + c.ox, z: c.z + c.oz, t: COPY_SEC };              // 音で、店内の怪異がコピー機の前へ寄る（js/monster.js、js/guru.js）
+    S.act = { id: 'copy', t: 0, c, out: 0, shh: 0, grr: 0, n: 0, beep: false };
+    thud(0.3 * spatial(c.x, c.z, 20).vol + 0.02);                         // ガコン
+    const s = spatial(c.x, c.z, 20); tone({ freq: 220, type: 'square', dur: 0.35, vol: 0.05 * s.vol, slide: 1.8, pan: s.pan });
     return true;
   },
   rise() {
@@ -147,6 +232,30 @@ const STEP = {
     onTubes.material.color.setHex(f ? 0xe8f4ff : 0x2a2d33);
     return a.t >= T;
   },
+  copy(a, dt) {
+    const c = a.c, s = spatial(c.x, c.z, 22), on = a.t < COPY_SEC;
+    c.lamp.material.color.setHex(on ? (Math.floor(a.t / 0.2) % 2 ? 0x40ff60 : 0x103010) : 0xff3020);   // 動いている間は緑の点滅、止まったら赤（紙づまり）
+    if (on) {
+      a.out += dt * COPY_RATE;
+      while (a.out >= 1) {
+        a.out -= 1 + (Math.random() - 0.5) * 0.4;
+        const side = (Math.random() - 0.5) * 0.4, sp = rnd(1.0, 3.2), sd = rnd(-1.3, 1.3);
+        const m = new THREE.Mesh(paperGeo || (paperMat(), paperGeo), paperMat());
+        m.position.set(c.x + c.ox * 0.34 - c.oz * side, 0.95, c.z + c.oz * 0.34 + c.ox * side);
+        m.rotation.set(rnd(-1, 1), rnd(0, 6.3), rnd(-1, 1)); scene.add(m);
+        S.papers.push({ m, vx: c.ox * sp - c.oz * sd, vz: c.oz * sp + c.ox * sd, vy: rnd(0.6, 2.0), ph: rnd(0, 6.3), fq: rnd(3, 6),
+          sp: [rnd(-6, 6), rnd(-4, 4), rnd(-6, 6)], floorY: 0.004 + (a.n++ % 60) * 0.0004, down: false, cell: Math.floor(c.x) + Math.floor(c.z) * 1000 });
+        burst({ vol: 0.16 * s.vol, pan: s.pan, freq: 3200 + Math.random() * 1500, q: 0.9, dur: 0.09 });   // シャッ
+      }
+      a.grr -= dt; if (a.grr <= 0) { a.grr = 0.09; burst({ vol: 0.14 * s.vol, pan: s.pan, freq: 170, q: 0.8, dur: 0.08, type: 'lowpass' }); }   // ガガガ
+    } else if (!a.beep) {
+      a.beep = true;                                                         // ピーッ（紙づまり）
+      tone({ freq: 2100, type: 'square', dur: 0.5, vol: 0.06 * s.vol + 0.005, pan: s.pan }); tone({ freq: 2100, type: 'square', dur: 0.8, vol: 0.06 * s.vol + 0.005, at: 0.65, pan: s.pan });
+    }
+    let flying = false;
+    for (const o of S.papers) if (!o.down) { flyPaper(o, dt, o.cell); flying = true; }
+    return !on && !flying && a.t > COPY_SEC + 1.6;
+  },
   rise(a, dt) {
     const m = riser(), T = 6.6;
     const k = a.t < 2.8 ? ease(a.t / 2.8) : a.t < 4.6 ? 1 : 1 - ease((a.t - 4.6) / 2);
@@ -163,6 +272,10 @@ function cleanup(a) {
   if (a.id === 'cans') a.cans.forEach(c => { scene.remove(c.m); c.m.material.dispose(); });
   if (a.id === 'blackout') { S.lightF = 1; S.ambF = 1; onTubes.material.color.setHex(0xe8f4ff); }
   if (a.id === 'rise') { riser().visible = false; }
+  if (a.id === 'copy') {                                                    // 途中で止まったら、飛んでいる紙はその場で床に落とす
+    for (const o of S.papers) if (!o.down) { o.m.position.y = o.floorY; o.m.rotation.set(-Math.PI / 2, 0, Math.random() * 6.3); o.down = true; if (isSolid(Math.floor(o.m.position.x), Math.floor(o.m.position.z))) o.m.visible = false; }
+    if (a.t < COPY_SEC && G.call && G.call.t <= COPY_SEC) G.call = null;
+  }
 }
 function stop() { if (S.act) { cleanup(S.act); S.act = null; } }
 
@@ -184,8 +297,17 @@ function pick() {
 }
 
 function updateEvents(dt) {
-  if (S.startSeen !== G.startTime) { S.startSeen = G.startTime; stop(); S.next = FIRST_MIN + Math.random() * FIRST_VAR; S.last = ''; }   // 遊びはじめたら、最初から数えなおす
+  if (S.startSeen !== G.startTime) {   // 遊びはじめたら、最初から数えなおす（散らばった紙も片づける）
+    S.startSeen = G.startTime; stop(); S.next = FIRST_MIN + Math.random() * FIRST_VAR; S.last = ''; S.copyDone = false; clearPapers();
+    copiers.forEach(c => c.lamp.material.color.setHex(0x1c2a1c));
+  }
   if (G.state !== 'play') { if (S.act) stop(); return; }
+  S.stepCool -= dt;
+  if (G.moveMode === 'run' && S.stepCool <= 0 && S.papers.length) {                    // 床の紙を走って踏むと、カサッ（音だけ）
+    for (const o of S.papers) if (o.down && o.m.visible && Math.hypot(o.m.position.x - p.x, o.m.position.z - p.z) < 0.3) {
+      burst({ vol: 0.12, freq: 2600 + Math.random() * 1200, q: 0.7, dur: 0.12 }); S.stepCool = 0.35; break;
+    }
+  }
   if (S.act) { S.act.t += dt; if (STEP[S.act.id](S.act, dt)) { stop(); S.next = NEXT_MIN + Math.random() * NEXT_VAR; } return; }
   if (G.freezeT > 0 || regionAt(Math.floor(p.x), Math.floor(p.z)) === BACK) return;   // 入ってすぐと、バックヤードでは起きない
   S.next -= dt; if (S.next <= 0) { if (!pick()) S.next = 5; }

@@ -159,6 +159,7 @@ if (deskCells.length) {
   }
 }
 
+const copiers = [];   // コピー機の位置と、正面の向き（ox, oz）。js/events.js で使う
 // ---------- コピー機・両替機・電子レンジのコーナー（地図の「5」、まろ 2026-12-19）：並びの順に、コピー機、両替機、電子レンジの台をくり返す。使えない飾り ----------
 {
   const white = new THREE.MeshLambertMaterial({ color: 0xe8eaee }), grey = new THREE.MeshLambertMaterial({ color: 0x8d93a0 }), dark = new THREE.MeshLambertMaterial({ color: 0x2a2e37 });
@@ -179,6 +180,8 @@ if (deskCells.length) {
     if (k === 0) {            // コピー機
       part(g, 0.6, 0.9, 0.8, white, 0, 0.45, 0); part(g, 0.62, 0.1, 0.82, grey, 0, 0.95, 0); part(g, 0.4, 0.02, 0.5, glass, 0, 1.01, 0);
       part(g, 0.12, 0.08, 0.3, dark, 0.26, 0.92, 0.2); part(g, 0.3, 0.04, 0.5, grey, 0.0, 0.6, -0.42); label(g, 'コピー', '#1d3f78', 0.7);
+      const lamp = part(g, 0.03, 0.025, 0.03, new THREE.MeshBasicMaterial({ color: 0x1c2a1c }), 0.3, 0.97, 0.06);   // 動いている間だけ緑に点滅（js/events.js の「コピー機の暴走」）
+      copiers.push({ x: x + .5, z: y + .5, ox: open ? open[0] : 1, oz: open ? open[1] : 0, lamp });
     } else if (k === 1) {     // 両替機
       part(g, 0.55, 1.5, 0.6, white, -0.05, 0.75, 0); part(g, 0.02, 0.3, 0.4, glass, 0.23, 1.15, 0);
       part(g, 0.02, 0.05, 0.22, dark, 0.235, 0.9, -0.08); part(g, 0.12, 0.08, 0.2, grey, 0.27, 0.6, 0.1); label(g, '両替機', '#2f7a5a', 1.42);
@@ -190,3 +193,4 @@ if (deskCells.length) {
     scene.add(g);
   });
 }
+export { copiers };
