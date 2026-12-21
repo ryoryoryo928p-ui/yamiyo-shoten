@@ -20,7 +20,7 @@ import { hurt, toast } from './shop.js';
 import { spatial, burst, tone, thud } from './sound.js';
 import { resetPath } from './monster.js';
 import { letterbox } from './letterbox.js';
-import { amida, amidaEnter, amidaLeave, amidaClear, veilFade, atExit, chaseStep, spawnSpot, ikaiCell, ikaiToCell } from './amida.js';
+import { amida, amidaEnter, amidaLeave, amidaClear, veilFade, atExit, chaseStep, clearFallen, spawnSpot, ikaiCell, ikaiToCell, CLEAR_SEC } from './amida.js';
 
 // ---------- 数値（案） ----------
 const CUT_SEC = 1.6;        // バタンから、後ろの床から浮かび上がりはじめるまで（この間も、MOVE_LOCK のあとは操作が戻っている）
@@ -32,6 +32,7 @@ const SPEED = 4.8;          // 近くで追う速さ（m/秒）。プレイヤ�
 const MID = 5, FAR = 10, SPEED_MID = 5.4, SPEED_FAR = 6.2, ACCEL = 2.5;
 const CLIMB_SEC = 0.5;      // 異界のあみだ（js/amida.js）の間の壁を乗りこえる秒数（1マスをこの秒数で進む）
 const VEIL_IN = 0.5, VEIL_OUT = 0.7, EXIT_IN = 0.25, EXIT_OUT = 0.6;   // 赤い暗転：バタンから暗くなる秒数・明ける秒数、奥の扉をくぐったときの秒数
+const OX_C = s => s.tx, OZ_C = s => s.tz;   // 倒れた段ボールのマスの中心（chaseStep の行き先）
 const OUT_SPOT = { x: 2.5, z: 19.6, yaw: Math.PI };   // 異界から出る所：ベーカリーの裏の扉 (2,18) の売場側、売場を向く
 const HIT_R = 0.9, DAMAGE = 1, STUN_SEC = 2.5, BACKOFF = 1.5;   // 触れる距離、体力、触れたあと止まる秒数、下がる距離
 const STARE_SEC = 3.5, FADE_SEC = 1.5, STARE_MAX = 9;           // 扉の向こうで見ている秒数、消える秒数、そこへ行くまでの最長
@@ -164,7 +165,7 @@ function updateNosi(dt, frozen) {
     if (N.phase === 'idle') return;
   }
   if (G.state !== 'play' && G.state !== 'carried') { if (letterbox.on) letterbox.clear(); return; }   // 捕まった・脱出・開始画面：枠を残さない
-  N.t += dt;
+  N.t += dt; G.nosiZ = N.z;
   if (N.phase === 'emerge') {
     if (G.cutT > 0) G.cutT = Math.max(0, G.cutT - dt);
     if (!N.lbOut && N.t >= MOVE_LOCK) { N.lbOut = true; letterbox.hide(Math.max(0.1, CUT_SEC - N.t)); }   // 操作が戻ったら枠を引く（CUT_SEC で消えきる）
@@ -196,8 +197,16 @@ function updateNosi(dt, frozen) {
         const s2 = chaseStep(N.x, N.z);
         const want = s2.steps > FAR ? SPEED_FAR : s2.steps > MID ? SPEED_MID : SPEED;
         N.sp += Math.max(-ACCEL * dt, Math.min(ACCEL * dt, want - N.sp));
-        if (s2.climb) { N.climbT = (N.climbT || 0) + dt; N.y = Math.abs(Math.sin(Math.min(1, N.climbT / (CLIMB_SEC * 2)) * Math.PI)) * 0.6; } else { N.climbT = 0; N.y = 0; }
-        stepTo(N, s2.tx, s2.tz, s2.climb ? 1 / CLIMB_SEC : N.sp, dt);
+        if (s2.fallen && Math.hypot(OX_C(s2) - N.x, OZ_C(s2) - N.z) < 1.15) {
+          // 倒れた段ボールの前：CLEAR_SEC かけてどける（体をゆすって、ガサガサ鳴る）
+          N.clearT = (N.clearT || 0) + dt; moving = false; N.y = Math.abs(Math.sin(N.clearT * 9)) * 0.08;
+          if ((N.clearT % 0.6) < dt) burst({ vol: 0.2, freq: 300 + Math.random() * 300, q: 0.7, dur: 0.15 });
+          if (N.clearT >= CLEAR_SEC) { clearFallen(s2.fallen); N.clearT = 0; }
+        } else {
+          N.clearT = 0;
+          if (s2.climb) { N.climbT = (N.climbT || 0) + dt; N.y = Math.abs(Math.sin(Math.min(1, N.climbT / (CLIMB_SEC * 2)) * Math.PI)) * 0.6; } else { N.climbT = 0; N.y = 0; }
+          stepTo(N, s2.tx, s2.tz, s2.climb ? 1 / CLIMB_SEC : N.sp, dt);
+        }
       } else if (preg === BACK) {   // 異界を作れなかったとき（まずない）：バックヤードの通路で追う
         if (distFor !== cx + cz * W) { bfsFrom(cx, cz, BACK, dist); distFor = cx + cz * W; }
         const s = nextStep(dist, N.x, N.z);

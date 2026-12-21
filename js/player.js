@@ -38,7 +38,8 @@ addEventListener('keydown', e => { keys[e.code] = true; if (e.code === 'KeyF' &&
 addEventListener('keyup', e => { keys[e.code] = false; });
 const stick = { x: 0, y: 0 };
 function move(dx, dz) {
-  if (G.grab > 0 || G.state === 'carried' || G.hideT > 0 || G.cutT > 0) return;   // cutT：のしのしさまが出てくる間（js/nosi.js）は動けない   // 足を掴まれている／運ばれている／個室に隠れている間は動けない
+  if (G.grab > 0 || G.state === 'carried' || G.hideT > 0 || G.cutT > 0 || G.knockT > 0) return;   // knockT：異界のあみだで段ボールを倒している間（js/amida.js）
+    // cutT：のしのしさまが出てくる間（js/nosi.js）は動けない   // 足を掴まれている／運ばれている／個室に隠れている間は動けない
   if (!blockedAt(p.x + dx, p.z)) p.x += dx;
   if (!blockedAt(p.x, p.z + dz)) p.z += dz;
 }

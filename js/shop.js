@@ -106,6 +106,7 @@ function nearAction() {
   const ka = keyAction(); if (ka) return ka;   // 鍵を拾う、扉の鍵を開ける
   const ia = itemAction(); if (ia) return ia;  // 電池、救急箱を拾う
   const ea = G.eventAction && G.eventAction(); if (ea) return ea;   // もぐもぐさんの交換（js/mogu.js）
+  const xa = G.ikaiAction && G.ikaiAction(); if (xa) return xa;   // 異界のあみだの段ボールを倒す（js/amida.js）
   const ra = G.roomAction && G.roomAction(); if (ra) return ra;   // 場所のギミック（js/rooms.js）
   // 薬品レジ：薬は、ここで先に会計する
   const med = G.list.find(i => i.k === 'n');
