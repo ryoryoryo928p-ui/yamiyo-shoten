@@ -223,7 +223,10 @@ function entranceSpot(name) {
 }
 
 // ---------- 当たり判定（体の円と、棚などの箱） ----------
+// 店の外の別の空間（js/amida.js の異界のあみだ）にいる間は、その空間の当たり判定 altSolid.fn だけを見る
+const altSolid = { fn: null };
 function blockedAt(nx, nz) {
+  if (altSolid.fn) return altSolid.fn(nx, nz);
   for (let cy = Math.floor(nz - RAD); cy <= Math.floor(nz + RAD); cy++)
     for (let cx = Math.floor(nx - RAD); cx <= Math.floor(nx + RAD); cx++) {
       if (!isSolid(cx, cy)) continue;
@@ -254,4 +257,4 @@ const COUNTER_IN = (() => {
 })();
 export { seams, OFFICE, COUNTER_IN, H, EYE, RAD, SHELF, SOLID, SHELF_COL, FLOOR_COL, $, rnd, map, W, D, tiles, blocked, lightsAll, lightsOn, startMark, STORE, BACK, BORDER, regionAt, tileAt,
   LS_LEFT, leftUnlocked, saveLeftUnlocked, LS_PHARM, pharmUnlocked, savePharmUnlocked, TAPE, rubble, DECO, deco, EXITS, openCells, LOCKS, lockedCells, tempLocked, relockAll, unlock, isSolid, heightOf, DEFAULT_H, isShelfAt, SB, FRESH, inBox, sackerBack, sightHeight,
-  findSpot, entranceSpot, blockedAt };
+  findSpot, entranceSpot, blockedAt, altSolid };

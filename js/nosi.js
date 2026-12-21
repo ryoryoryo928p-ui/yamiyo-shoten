@@ -1,8 +1,8 @@
 // のしのしさま（2026-12-18、まろの依頼。見た目はまろOK）：バックヤード専用の固定イベント。抽選の枠には入らない
 // - 起きる条件：事務所の引き出しの鍵（西出入口の鍵。西を解放済みなら、代わりに入っている薬局の鍵）を持って、事務所を出たとき。
 //   1回の挑戦で1回だけ（G.room.nosi、途中セーブにも残る）。怪異 OFF／見学モードでは起きない
-// - 事務所を出た直後：右（食堂の方）で「バタン」→ 視点が食堂の扉へ向く → 首を曲げて頭から出てくる → すぐ操作を返す（CUT_SEC）
-//   → ゆっくりバリケードをまたいで来る（追いはじめるまで GRACE_SEC）→ 追ってくる
+// - 事務所を出た直後：右（食堂の方）で「バタン」→ 赤く暗転して、別の空間「異界のあみだ」（js/amida.js）に立っている（2026-12-21、まろ）
+//   → 後ろの床から浮かび上がる（CUT_SEC から GRACE_SEC）→ 追ってくる。間の壁は乗りこえる（CLIMB_SEC）。奥の扉をくぐると、ベーカリーの裏の扉から売場へ
 // - 見つめても止まらない。走れば少しずつ離れる、歩きでは追いつかれる速さ（SPEED）。触れると体力-1（即死しない）。
 //   触れたあとは STUN_SEC 止まって、少し下がる
 // - 追われている間：売り場へ出られるのはベーカリーの裏の扉だけ（立入禁止の扉と冷蔵庫の扉は閉まる。js/map.js の tempLocked）。
@@ -10,7 +10,7 @@
 // - ベーカリーの裏の扉を抜けて売場に出たら終わり。扉の向こうからじっと見て（STARE_SEC）、消える。その回はもう出ない
 // - 足音「のし、のし」は近いほど大きい。音を消していても、画面の下の字幕で、バタンと足音（近さと向き）が分かる
 import * as THREE from '../vendor/three.module.js';
-import { OFFICE as ROOM, W, D, EYE, tileAt, regionAt, BACK, STORE, tempLocked } from './map.js';
+import { OFFICE as ROOM, W, D, tileAt, regionAt, BACK, STORE, tempLocked } from './map.js';
 import { scene, camera } from './scene.js';
 import { G, p } from './state.js';
 import { NOSI, NOSI_PAL } from './sprites.js';
@@ -20,12 +20,19 @@ import { hurt, toast } from './shop.js';
 import { spatial, burst, tone, thud } from './sound.js';
 import { resetPath } from './monster.js';
 import { letterbox } from './letterbox.js';
+import { amida, amidaEnter, amidaLeave, amidaClear, veilFade, atExit, chaseStep, spawnSpot, ikaiCell, ikaiToCell } from './amida.js';
 
 // ---------- 数値（案） ----------
-const CUT_SEC = 1.6;        // 出てくる動きの長さ（バタンから、体を起こして歩きだすまで。この間も操作は戻っている）
-const LOOK_SEC = 0.6, MOVE_LOCK = 0.9;   // 視点を強制する秒数（0.35秒で向いて、0.25秒そのまま）、足が止まる秒数（2026-12-18：あとまで視点が固定されると言われたので短くした）
-const GRACE_SEC = 2.0;      // 操作を返してから、追いはじめるまで（食堂の前からバリケードまで、ゆっくり歩いてまたぐ）
-const SPEED = 4.8;          // 追う速さ（m/秒）。プレイヤーは歩き3.0、走り5.2、忍び足1.5。のっぺり2.4
+const CUT_SEC = 1.6;        // バタンから、後ろの床から浮かび上がりはじめるまで（この間も、MOVE_LOCK のあとは操作が戻っている）
+const MOVE_LOCK = 0.9;   // 足が止まる秒数（2026-12-21：異界へ飛ぶので、食堂の扉へ視点を向けるのはやめた）。もとの説明：足が止まる秒数（2026-12-18：あとまで視点が固定されると言われたので短くした）
+const GRACE_SEC = 1.2;      // 浮かび上がる秒数（そのあと追いはじめる）。2026-12-21：2.0→1.2（まろ：逃げるのが簡単すぎた）
+const SPEED = 4.8;          // 近くで追う速さ（m/秒）。プレイヤーは歩き3.0、走り5.2、忍び足1.5。のっぺり2.4
+// 離れるほど速い（2026-12-21、まろ：逃げるのが簡単すぎた）。道のりで FAR m より遠いと SPEED_FAR、MID m より遠いと SPEED_MID。
+// 走っていても5〜6m後ろに張りつき、あみだ（js/amida.js）で迷うと追いつかれる。速さは ACCEL m/秒² でなめらかに変わる
+const MID = 5, FAR = 10, SPEED_MID = 5.4, SPEED_FAR = 6.2, ACCEL = 2.5;
+const CLIMB_SEC = 0.5;      // 異界のあみだ（js/amida.js）の間の壁を乗りこえる秒数（1マスをこの秒数で進む）
+const VEIL_IN = 0.5, VEIL_OUT = 0.7, EXIT_IN = 0.25, EXIT_OUT = 0.6;   // 赤い暗転：バタンから暗くなる秒数・明ける秒数、奥の扉をくぐったときの秒数
+const OUT_SPOT = { x: 2.5, z: 19.6, yaw: Math.PI };   // 異界から出る所：ベーカリーの裏の扉 (2,18) の売場側、売場を向く
 const HIT_R = 0.9, DAMAGE = 1, STUN_SEC = 2.5, BACKOFF = 1.5;   // 触れる距離、体力、触れたあと止まる秒数、下がる距離
 const STARE_SEC = 3.5, FADE_SEC = 1.5, STARE_MAX = 9;           // 扉の向こうで見ている秒数、消える秒数、そこへ行くまでの最長
 const SIDE_W = 0.62;        // 扉を通るあいだの、体の幅の倍率（横向き）
@@ -36,7 +43,7 @@ const LB_IN = 0.3;          // レターボックス（js/letterbox.js）：バ�
 // ---------- 場所 ----------
 const OFFICE = { ...ROOM, x0: ROOM.x0 - 1 };                       // 事務所と、その扉
 const inOffice = (x, z) => x >= OFFICE.x0 && x < OFFICE.x1 + 1 && z >= OFFICE.y0 && z < OFFICE.y1 + 1;
-const BAKERY = [2, 18];                                            // ベーカリーの裏の扉（バックヤードと売場の境目）
+const BAKERY = [2, 18];
 const STARE = { x: BAKERY[0] + .5, z: BAKERY[1] + .5 - 3.2 };     // 扉の向こう（バックヤード側）で立って見る所
 const lockDoors = [];                                              // 追われている間だけ閉まる扉：立入禁止の扉、冷蔵庫の扉
 for (let y = 0; y < D; y++) for (let x = 0; x < W; x++) {
@@ -93,7 +100,7 @@ function caption(text, size, op = 1, hold = 0.25) {
 
 // ---------- 状態 ----------
 // phase：idle → emerge（バタン〜出てくる〜バリケードをまたぐ）→ chase → stare（扉の向こうで見ている）→ fade → done
-const N = { phase: 'idle', t: 0, x: 0, z: 0, y: 0, stun: 0, stepT: 0, run: -1, wasIn: false, chaseT: 0, guide: false, bump: {}, lean: 0 };
+const N = { phase: 'idle', t: 0, x: 0, z: 0, y: 0, sp: SPEED, stun: 0, stepT: 0, run: -1, wasIn: false, chaseT: 0, guide: false, bump: {}, lean: 0 };
 const dist = new Int16Array(W * D); let distFor = -1;
 function setDoorOpen(open) {
   const s = shokudo; if (!s.mesh) return;
@@ -110,9 +117,9 @@ function setLocks(on) {
 }
 function reset() {
   N.phase = 'idle'; N.t = 0; N.stun = 0; N.chaseT = 0; N.guide = false; N.bump = {}; N.run = G.startTime; N.wasIn = false;
-  grp.visible = leanMesh.visible = false; setOpacity(1, 0.5); setDoorOpen(false); setLocks(false); if (G.clearRoutes) G.clearRoutes(); G.cutT = 0; G.lookT = 0; G.nosiChase = false; G.holdOpen = null; G.nosiGuide = false; N.lbOut = false; letterbox.clear();
+  grp.visible = leanMesh.visible = false; setOpacity(1, 0.5); setDoorOpen(false); setLocks(false); if (G.clearRoutes) G.clearRoutes(); amidaClear(); N.hide = false; G.cutT = 0; G.lookT = 0; G.nosiChase = false; G.holdOpen = null; G.nosiGuide = false; N.lbOut = false; letterbox.clear();
 }
-function stop() { if (G.clearRoutes) G.clearRoutes(); grp.visible = leanMesh.visible = false; N.phase = 'done'; setLocks(false); G.nosiChase = false; G.holdOpen = null; G.cutT = 0; G.lookT = 0; G.nosiGuide = false; setDoorOpen(false); letterbox.clear(); }
+function stop() { if (G.clearRoutes) G.clearRoutes(); if (amida.on) amidaLeave(OUT_SPOT); grp.visible = leanMesh.visible = false; N.phase = 'done'; setLocks(false); G.nosiChase = false; G.holdOpen = null; G.cutT = 0; G.lookT = 0; G.nosiGuide = false; setDoorOpen(false); letterbox.clear(); }
 
 // 足音：低い「どすっ」と、床がきしむ雑音。近いほど大きい。字幕にも出す（近さと向き）
 function step(heavy = 1) {
@@ -128,17 +135,15 @@ function step(heavy = 1) {
 }
 
 function trigger() {
-  G.room.nosi = 0; N.phase = 'emerge'; N.t = 0; G.cutT = MOVE_LOCK; G.lookT = LOOK_SEC;
-  // 食堂の扉の中から
-  N.x = shokudo.x - 0.7; N.z = shokudo.z; N.y = 0; N.lean = 1;
-  setDoorOpen(true); grp.visible = leanMesh.visible = true; setOpacity(1, 0.5);
+  // 2026-12-21：食堂から出てくる代わりに、赤く暗転して「異界のあみだ」（js/amida.js）へ飛ばされる。のしのしさまは後ろの床から浮かび上がる
+  G.room.nosi = 0; N.phase = 'emerge'; N.t = 0; G.cutT = MOVE_LOCK; G.lookT = 0;
+  N.y = 0; N.lean = 0; N.hide = true; setLean(false); setOpacity(1, 0.5);
   G.nosiChase = true; setLocks(true);   // 出てきた時から：ほかのバックヤードの怪異は消え、売場への扉はベーカリーの裏だけになる
   if (G.calmRooms) G.calmRooms();      // ブレーカーを落とし、崩れた段ボールをどける（js/rooms.js）
-  if (G.blockRoutes) G.blockRoutes();  // 通路に段ボールを積んで、ルートをランダムにする（js/rooms.js）
   thud(0.9); burst({ vol: 0.5, freq: 400, q: 0.5, dur: 0.25, type: 'lowpass' }); tone({ freq: 95, type: 'square', dur: 0.12, vol: 0.12, slide: 0.5 });
-  caption('バタン！（右の方で、扉が開いた）', 26, 1, 1.4);
+  caption('バタン！（右の方で、扉が開いた）', 26, 1, 1.4); N.sp = SPEED;
   letterbox.show(LB_IN); N.lbOut = false;   // バタンと同時に、上下の黒い枠
-  N.from = { yaw: p.yaw, pitch: p.pitch };
+  veilFade(VEIL_IN, VEIL_OUT, () => { amidaEnter(); const sp = spawnSpot(); N.x = sp.x; N.z = sp.z; });   // 赤く暗転して、異界へ
 }
 function setLean(on) { leanOn = on; }
 function startChase() {
@@ -161,43 +166,43 @@ function updateNosi(dt, frozen) {
   if (G.state !== 'play' && G.state !== 'carried') { if (letterbox.on) letterbox.clear(); return; }   // 捕まった・脱出・開始画面：枠を残さない
   N.t += dt;
   if (N.phase === 'emerge') {
-    // 視点：最初の0.35秒で食堂の扉へ向けて、LOOK_SEC まで保つ。そのあとは、すぐ操作を返す（視点は触らない）
     if (G.cutT > 0) G.cutT = Math.max(0, G.cutT - dt);
     if (!N.lbOut && N.t >= MOVE_LOCK) { N.lbOut = true; letterbox.hide(Math.max(0.1, CUT_SEC - N.t)); }   // 操作が戻ったら枠を引く（CUT_SEC で消えきる）
-    if (G.lookT > 0) {
-      G.lookT = Math.max(0, LOOK_SEC - N.t);
-      const tx = shokudo.x + 0.9, tz = shokudo.z, ty = 1.7;
-      const yaw = Math.atan2(-(tx - p.x), -(tz - p.z)), pitch = Math.atan2(ty - EYE, Math.hypot(tx - p.x, tz - p.z));
-      let dy = yaw - N.from.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
-      const k = Math.min(1, N.t / 0.35), e = k * k * (3 - 2 * k);
-      p.yaw = N.from.yaw + dy * e; p.pitch = N.from.pitch + (pitch - N.from.pitch) * e;
+    // 異界に入ったあと：CUT_SEC から GRACE_SEC かけて、後ろの床から浮かび上がる。そのあと追ってくる
+    const t = N.t, tEnd = CUT_SEC + GRACE_SEC;
+    if (amida.on) {
+      const sp = spawnSpot(); N.x = sp.x; N.z = sp.z;
+      const k = Math.max(0, Math.min(1, (t - CUT_SEC) / GRACE_SEC)), e = k * k * (3 - 2 * k);
+      N.hide = t < CUT_SEC; N.y = -(BODY_H + HEAD_H) * (1 - e);
+      if (t >= tEnd) { N.y = 0; startChase(); }
+      N.stepT -= dt; if (t > CUT_SEC && N.stepT <= 0) { step(0.8); N.stepT = 0.75; }
     }
-    // 出てくる：首を曲げて頭から（0.2〜1.3秒）、体を起こす（1.3〜1.6秒）、ゆっくりバリケードへ（〜CUT+GRACE-0.6秒）、またぐ
-    const tOut = 0.2, tUp = 1.3, tWalk = CUT_SEC, tOver = CUT_SEC + GRACE_SEC - 0.6, tEnd = CUT_SEC + GRACE_SEC;
-    const t = N.t, sx = shokudo.x;
-    const bx = Math.max(51.5, Math.min(52.5, p.x)), wall = 0.5;   // バリケード（0行目）の前
-    if (t < tOut) { N.x = sx - 0.7; setLean(true); }
-    else if (t < tUp) { N.x = sx - 0.7 + (t - tOut) / (tUp - tOut) * 1.9; setLean(true); }
-    else if (t < tWalk) { N.x = sx + 1.2; setLean(t < tUp + 0.15); }
-    else if (t < tOver) { setLean(false); const k = (t - tWalk) / (tOver - tWalk); N.x = sx + 1.2 + (bx - sx - 1.2) * k; N.z = shokudo.z + (wall - 1.0 - shokudo.z) * k; }
-    else if (t < tEnd) { const k = (t - tOver) / (tEnd - tOver); N.x = bx; N.z = wall - 1.0 + k * 2.0; N.y = Math.sin(k * Math.PI) * 0.55; }
-    else { N.x = bx; N.z = 1.5; N.y = 0; startChase(); }
-    N.stepT -= dt; if (t > tUp && N.stepT <= 0) { step(0.8); N.stepT = 0.75; }
   } else if (N.phase === 'chase') {
-    if (preg === STORE) { N.phase = 'stare'; N.t = 0; G.nosiChase = false; setLocks(false); if (G.clearRoutes) G.clearRoutes(); G.holdOpen = BAKERY.join(','); toast('扉の向こうで、のしのしさまが、じっとこちらを見ている……'); }
+    if (amida.on && atExit()) {
+      // 奥の扉をくぐった：赤く暗転して、ベーカリーの裏の扉から売場へ。のしのしさまは扉の向こう（バックヤード側）で見ている
+      N.phase = 'stare'; N.t = 0; N.stareT = 0; G.nosiChase = false; setLocks(false); G.holdOpen = BAKERY.join(','); N.hide = true;
+      veilFade(EXIT_IN, EXIT_OUT, () => { amidaLeave(OUT_SPOT); N.x = STARE.x; N.z = STARE.z; N.y = 0; N.hide = false; toast('扉の向こうで、のしのしさまが、じっとこちらを見ている……'); });
+    } else if (!amida.on && preg === STORE) { N.phase = 'stare'; N.t = 0; G.nosiChase = false; setLocks(false); G.holdOpen = BAKERY.join(','); toast('扉の向こうで、のしのしさまが、じっとこちらを見ている……'); }
     else if (!frozen) {
       N.chaseT += dt;
-      if (N.chaseT > GUIDE_AFTER) G.nosiGuide = true;
       let moving = true;
+      const okAt = (x, z) => amida.on ? ikaiCell(...ikaiToCell(x, z)) !== 1 : regionAt(Math.floor(x), Math.floor(z)) === BACK && tileAt(Math.floor(x), Math.floor(z)) !== '#';
       if (N.stun > 0) {
-        N.stun -= dt; moving = false;
-        if (N.stun > STUN_SEC - 0.6) { const l = Math.hypot(N.x - p.x, N.z - p.z) || 1, nx = N.x + (N.x - p.x) / l * BACKOFF / 0.6 * dt, nz = N.z + (N.z - p.z) / l * BACKOFF / 0.6 * dt; if (regionAt(Math.floor(nx), Math.floor(nz)) === BACK && tileAt(Math.floor(nx), Math.floor(nz)) !== '#') { N.x = nx; N.z = nz; } }
+        N.stun -= dt; moving = false; N.y = 0;
+        if (N.stun > STUN_SEC - 0.6) { const l = Math.hypot(N.x - p.x, N.z - p.z) || 1, nx = N.x + (N.x - p.x) / l * BACKOFF / 0.6 * dt, nz = N.z + (N.z - p.z) / l * BACKOFF / 0.6 * dt; if (okAt(nx, nz)) { N.x = nx; N.z = nz; } }
       } else if (Math.hypot(p.x - N.x, p.z - N.z) < HIT_R && G.safeT > 0) moving = false;   // 触れたばかりで当たらない間は、重ならないように止まる
-      else if (preg === BACK) {
+      else if (amida.on) {
+        // 異界の中：間の壁も通る道で追う。離れるほど速い（道のりの歩数＝m）。間の壁は CLIMB_SEC かけて乗りこえる
+        const s2 = chaseStep(N.x, N.z);
+        const want = s2.steps > FAR ? SPEED_FAR : s2.steps > MID ? SPEED_MID : SPEED;
+        N.sp += Math.max(-ACCEL * dt, Math.min(ACCEL * dt, want - N.sp));
+        if (s2.climb) { N.climbT = (N.climbT || 0) + dt; N.y = Math.abs(Math.sin(Math.min(1, N.climbT / (CLIMB_SEC * 2)) * Math.PI)) * 0.6; } else { N.climbT = 0; N.y = 0; }
+        stepTo(N, s2.tx, s2.tz, s2.climb ? 1 / CLIMB_SEC : N.sp, dt);
+      } else if (preg === BACK) {   // 異界を作れなかったとき（まずない）：バックヤードの通路で追う
         if (distFor !== cx + cz * W) { bfsFrom(cx, cz, BACK, dist); distFor = cx + cz * W; }
         const s = nextStep(dist, N.x, N.z);
-        if (s) stepTo(N, s[0], s[1], SPEED, dt); else stepTo(N, p.x, p.z, SPEED, dt);
-      } else moving = false;   // 境目の扉の上など：待たずに、そのまま（売場に出たら終わる）
+        if (s) stepTo(N, s[0], s[1], N.sp, dt); else stepTo(N, p.x, p.z, N.sp, dt);
+      } else moving = false;
       const d = Math.hypot(p.x - N.x, p.z - N.z);
       if (N.stun <= 0 && d < HIT_R && hurt(DAMAGE, 'のしのしさまに触れられた')) N.stun = STUN_SEC;
       N.stepT -= dt; if (moving && N.stepT <= 0) { step(1); N.stepT = 0.55; }
@@ -231,7 +236,7 @@ function updateNosi(dt, frozen) {
   const walking = N.phase === 'chase' && N.stun <= 0 && !frozen;
   const wob = walking ? Math.abs(Math.sin(N.t * Math.PI / 0.55)) * 0.06 : 0, face = Math.atan2(p.x - N.x, p.z - N.z);
   for (const m of [grp, leanMesh]) { m.position.set(N.x, N.y + wob, N.z); m.rotation.y = face; }
-  grp.visible = !leanOn; leanMesh.visible = leanOn;
+  grp.visible = !leanOn && !N.hide; leanMesh.visible = leanOn && !N.hide;
   // 扉を通るあいだは横向きで肩をすぼめる（幅 SIDE_W 倍）。通りぬけたら、0.8秒かけて正面に向き直る（まろ：最初に食堂から出てくるときぐらい横にしてよい）
   const turn = N.phase === 'emerge' ? Math.max(0, Math.min(1, (N.t - CUT_SEC) / 0.8)) : 1, sk = SIDE_W + (1 - SIDE_W) * turn * turn * (3 - 2 * turn);
   leanMesh.scale.x = SIDE_W; grp.scale.x = sk;
