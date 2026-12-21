@@ -40,6 +40,7 @@ import { updateEmerge } from './emerge.js';
 import { updateEvents, lightEv, ambientEv, triggerEvent, evState } from './events.js';
 import { updateRooms, roomState, collapse } from './rooms.js';
 import { nosi, updateNosi, triggerNosi, NOSI_SPEED } from './nosi.js';
+import { updateAmida, amida } from './amida.js';
 import { letterbox } from './letterbox.js';
 import { updateGrace, grace, snapshot, keepAway } from './doorguard.js';
 import { hasLOS } from './monster.js';
@@ -169,6 +170,7 @@ function frame(now) {
   if (guarded.length && !frozen) keepAway(guarded, before, dt, hasLOS);
   updateChika(dt); updateMogu(dt); updateNyoki(dt);   // 固定イベント：ちかちかさん（偽の誘導灯）、もぐもぐさん（イートイン）、にょきにょきさん（棚の腕）。抽選の枠には入らない
   updateNosi(dt, G.whistleT > 0);   // のしのしさま（js/nosi.js）。出てくる場面も、追ってくる間も、扉を通った直後の猶予では止めない（ホイッスルだけが止める）
+  updateAmida(dt);   // 異界のあみだくじ（js/amida.js）：壁がせり上がる・沈む、赤黒く染まる
   updateSound(dt);
   renderer.render(scene, camera);
   renderHand(dt, Math.min(1, l), run, ambient.intensity);   // 右手と懐中電灯（js/hand.js）
@@ -176,5 +178,5 @@ function frame(now) {
   $('pos').textContent = `x ${p.x.toFixed(1)}  z ${p.z.toFixed(1)}`;
   requestAnimationFrame(frame);
 }
-window.__dbg = { potsu, shan, peta, petaPrints, triggerEvent, evState, EXITS, openCells, get exitName() { return G.exitName; }, get startName() { return G.startName; }, begin, showStart, exitDoors, leftUnlocked, get safeLeft() { return G.safeT; }, onCatch, get hp() { return G.hp; }, MONSTER_KIND, get list() { return G.list; }, get paid() { return G.paid; }, doAction, nearAction, catCells, regCell, swingDoors, slideDoors, p, camera, scene, mon, SB, blockedAt, get state() { return G.state; }, retry, lockedCells, keyItems, get keys() { return [...G.keys]; }, regionAt, ambient, G, items, useSlot, kasas, yuka, hita, byun, neji, guru, doro, nico, hiso, okai, pitos, lure, roomState, collapse, nosi, triggerNosi, NOSI_SPEED, letterbox, grace, input: inputKeys, hasLOS, handRig, chika, mogu, nyoki };
+window.__dbg = { potsu, shan, peta, petaPrints, triggerEvent, evState, EXITS, openCells, get exitName() { return G.exitName; }, get startName() { return G.startName; }, begin, showStart, exitDoors, leftUnlocked, get safeLeft() { return G.safeT; }, onCatch, get hp() { return G.hp; }, MONSTER_KIND, get list() { return G.list; }, get paid() { return G.paid; }, doAction, nearAction, catCells, regCell, swingDoors, slideDoors, p, camera, scene, mon, SB, blockedAt, get state() { return G.state; }, retry, lockedCells, keyItems, get keys() { return [...G.keys]; }, regionAt, ambient, G, items, useSlot, kasas, yuka, hita, byun, neji, guru, doro, nico, hiso, okai, pitos, lure, roomState, collapse, nosi, triggerNosi, NOSI_SPEED, amida, letterbox, grace, input: inputKeys, hasLOS, handRig, chika, mogu, nyoki };
 requestAnimationFrame(frame);

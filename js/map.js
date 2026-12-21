@@ -223,7 +223,13 @@ function entranceSpot(name) {
 }
 
 // ---------- 当たり判定（体の円と、棚などの箱） ----------
+// 薄い壁（マスの境目に立つ板。js/amida.js の異界のあみだくじ）：{ cx, cz, sx, sz } の箱。プレイヤーだけが当たる（のしのしさまは乗りこえる）
+const thinWalls = [];
 function blockedAt(nx, nz) {
+  for (const b of thinWalls) {
+    const qx = Math.max(b.cx - b.sx / 2, Math.min(nx, b.cx + b.sx / 2)), qz = Math.max(b.cz - b.sz / 2, Math.min(nz, b.cz + b.sz / 2));
+    if ((nx - qx) ** 2 + (nz - qz) ** 2 < RAD * RAD) return true;
+  }
   for (let cy = Math.floor(nz - RAD); cy <= Math.floor(nz + RAD); cy++)
     for (let cx = Math.floor(nx - RAD); cx <= Math.floor(nx + RAD); cx++) {
       if (!isSolid(cx, cy)) continue;
@@ -254,4 +260,4 @@ const COUNTER_IN = (() => {
 })();
 export { seams, OFFICE, COUNTER_IN, H, EYE, RAD, SHELF, SOLID, SHELF_COL, FLOOR_COL, $, rnd, map, W, D, tiles, blocked, lightsAll, lightsOn, startMark, STORE, BACK, BORDER, regionAt, tileAt,
   LS_LEFT, leftUnlocked, saveLeftUnlocked, LS_PHARM, pharmUnlocked, savePharmUnlocked, TAPE, rubble, DECO, deco, EXITS, openCells, LOCKS, lockedCells, tempLocked, relockAll, unlock, isSolid, heightOf, DEFAULT_H, isShelfAt, SB, FRESH, inBox, sackerBack, sightHeight,
-  findSpot, entranceSpot, blockedAt };
+  findSpot, entranceSpot, blockedAt, thinWalls };

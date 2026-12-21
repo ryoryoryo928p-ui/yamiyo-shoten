@@ -20,12 +20,17 @@ import { hurt, toast } from './shop.js';
 import { spatial, burst, tone, thud } from './sound.js';
 import { resetPath } from './monster.js';
 import { letterbox } from './letterbox.js';
+import { amidaOn, amidaOff, wallBetween } from './amida.js';
 
 // ---------- 数値（案） ----------
 const CUT_SEC = 1.6;        // 出てくる動きの長さ（バタンから、体を起こして歩きだすまで。この間も操作は戻っている）
 const LOOK_SEC = 0.6, MOVE_LOCK = 0.9;   // 視点を強制する秒数（0.35秒で向いて、0.25秒そのまま）、足が止まる秒数（2026-12-18：あとまで視点が固定されると言われたので短くした）
-const GRACE_SEC = 2.0;      // 操作を返してから、追いはじめるまで（食堂の前からバリケードまで、ゆっくり歩いてまたぐ）
-const SPEED = 4.8;          // 追う速さ（m/秒）。プレイヤーは歩き3.0、走り5.2、忍び足1.5。のっぺり2.4
+const GRACE_SEC = 1.2;      // 操作を返してから、追いはじめるまで（食堂の前からバリケードまで歩いてまたぐ）。2026-12-21：2.0→1.2（まろ：逃げるのが簡単すぎた）
+const SPEED = 4.8;          // 近くで追う速さ（m/秒）。プレイヤーは歩き3.0、走り5.2、忍び足1.5。のっぺり2.4
+// 離れるほど速い（2026-12-21、まろ：逃げるのが簡単すぎた）。道のりで FAR m より遠いと SPEED_FAR、MID m より遠いと SPEED_MID。
+// 走っていても5〜6m後ろに張りつき、あみだ（js/amida.js）で迷うと追いつかれる。速さは ACCEL m/秒² でなめらかに変わる
+const MID = 5, FAR = 10, SPEED_MID = 5.4, SPEED_FAR = 6.2, ACCEL = 2.5;
+const CLIMB_SEC = 0.5;      // あみだの壁（js/amida.js）を乗りこえる秒数（1マスをこの秒数で進む）
 const HIT_R = 0.9, DAMAGE = 1, STUN_SEC = 2.5, BACKOFF = 1.5;   // 触れる距離、体力、触れたあと止まる秒数、下がる距離
 const STARE_SEC = 3.5, FADE_SEC = 1.5, STARE_MAX = 9;           // 扉の向こうで見ている秒数、消える秒数、そこへ行くまでの最長
 const SIDE_W = 0.62;        // 扉を通るあいだの、体の幅の倍率（横向き）
@@ -36,7 +41,8 @@ const LB_IN = 0.3;          // レターボックス（js/letterbox.js）：バ�
 // ---------- 場所 ----------
 const OFFICE = { ...ROOM, x0: ROOM.x0 - 1 };                       // 事務所と、その扉
 const inOffice = (x, z) => x >= OFFICE.x0 && x < OFFICE.x1 + 1 && z >= OFFICE.y0 && z < OFFICE.y1 + 1;
-const BAKERY = [2, 18];                                            // ベーカリーの裏の扉（バックヤードと売場の境目）
+const BAKERY = [2, 18];
+const BAR = (() => { const xs = []; for (let x = 0; x < W; x++) if (tileAt(x, 0) === 'X') xs.push(x); return xs.length ? [Math.min(...xs), Math.max(...xs)] : [76, 78]; })();   // 0行目のバリケード（食堂の通路の入口）。店を広げてずれたので地図から決める（2026-12-21）                                            // ベーカリーの裏の扉（バックヤードと売場の境目）
 const STARE = { x: BAKERY[0] + .5, z: BAKERY[1] + .5 - 3.2 };     // 扉の向こう（バックヤード側）で立って見る所
 const lockDoors = [];                                              // 追われている間だけ閉まる扉：立入禁止の扉、冷蔵庫の扉
 for (let y = 0; y < D; y++) for (let x = 0; x < W; x++) {
@@ -93,7 +99,7 @@ function caption(text, size, op = 1, hold = 0.25) {
 
 // ---------- 状態 ----------
 // phase：idle → emerge（バタン〜出てくる〜バリケードをまたぐ）→ chase → stare（扉の向こうで見ている）→ fade → done
-const N = { phase: 'idle', t: 0, x: 0, z: 0, y: 0, stun: 0, stepT: 0, run: -1, wasIn: false, chaseT: 0, guide: false, bump: {}, lean: 0 };
+const N = { phase: 'idle', t: 0, x: 0, z: 0, y: 0, sp: SPEED, stun: 0, stepT: 0, run: -1, wasIn: false, chaseT: 0, guide: false, bump: {}, lean: 0 };
 const dist = new Int16Array(W * D); let distFor = -1;
 function setDoorOpen(open) {
   const s = shokudo; if (!s.mesh) return;
@@ -110,9 +116,9 @@ function setLocks(on) {
 }
 function reset() {
   N.phase = 'idle'; N.t = 0; N.stun = 0; N.chaseT = 0; N.guide = false; N.bump = {}; N.run = G.startTime; N.wasIn = false;
-  grp.visible = leanMesh.visible = false; setOpacity(1, 0.5); setDoorOpen(false); setLocks(false); if (G.clearRoutes) G.clearRoutes(); G.cutT = 0; G.lookT = 0; G.nosiChase = false; G.holdOpen = null; G.nosiGuide = false; N.lbOut = false; letterbox.clear();
+  grp.visible = leanMesh.visible = false; setOpacity(1, 0.5); setDoorOpen(false); setLocks(false); if (G.clearRoutes) G.clearRoutes(); amidaOff(true); G.cutT = 0; G.lookT = 0; G.nosiChase = false; G.holdOpen = null; G.nosiGuide = false; N.lbOut = false; letterbox.clear();
 }
-function stop() { if (G.clearRoutes) G.clearRoutes(); grp.visible = leanMesh.visible = false; N.phase = 'done'; setLocks(false); G.nosiChase = false; G.holdOpen = null; G.cutT = 0; G.lookT = 0; G.nosiGuide = false; setDoorOpen(false); letterbox.clear(); }
+function stop() { if (G.clearRoutes) G.clearRoutes(); amidaOff(); grp.visible = leanMesh.visible = false; N.phase = 'done'; setLocks(false); G.nosiChase = false; G.holdOpen = null; G.cutT = 0; G.lookT = 0; G.nosiGuide = false; setDoorOpen(false); letterbox.clear(); }
 
 // 足音：低い「どすっ」と、床がきしむ雑音。近いほど大きい。字幕にも出す（近さと向き）
 function step(heavy = 1) {
@@ -134,9 +140,9 @@ function trigger() {
   setDoorOpen(true); grp.visible = leanMesh.visible = true; setOpacity(1, 0.5);
   G.nosiChase = true; setLocks(true);   // 出てきた時から：ほかのバックヤードの怪異は消え、売場への扉はベーカリーの裏だけになる
   if (G.calmRooms) G.calmRooms();      // ブレーカーを落とし、崩れた段ボールをどける（js/rooms.js）
-  if (G.blockRoutes) G.blockRoutes();  // 通路に段ボールを積んで、ルートをランダムにする（js/rooms.js）
+  amidaOn();                           // 異界化して、通路があみだくじになる（js/amida.js。2026-12-21、段ボールのバリケードの代わり）
   thud(0.9); burst({ vol: 0.5, freq: 400, q: 0.5, dur: 0.25, type: 'lowpass' }); tone({ freq: 95, type: 'square', dur: 0.12, vol: 0.12, slide: 0.5 });
-  caption('バタン！（右の方で、扉が開いた）', 26, 1, 1.4);
+  caption('バタン！（右の方で、扉が開いた）', 26, 1, 1.4); N.sp = SPEED;
   letterbox.show(LB_IN); N.lbOut = false;   // バタンと同時に、上下の黒い枠
   N.from = { yaw: p.yaw, pitch: p.pitch };
 }
@@ -175,7 +181,7 @@ function updateNosi(dt, frozen) {
     // 出てくる：首を曲げて頭から（0.2〜1.3秒）、体を起こす（1.3〜1.6秒）、ゆっくりバリケードへ（〜CUT+GRACE-0.6秒）、またぐ
     const tOut = 0.2, tUp = 1.3, tWalk = CUT_SEC, tOver = CUT_SEC + GRACE_SEC - 0.6, tEnd = CUT_SEC + GRACE_SEC;
     const t = N.t, sx = shokudo.x;
-    const bx = Math.max(51.5, Math.min(52.5, p.x)), wall = 0.5;   // バリケード（0行目）の前
+    const bx = Math.max(BAR[0] + .5, Math.min(BAR[1] + .5, p.x)), wall = 0.5;   // バリケード（0行目の X）の前
     if (t < tOut) { N.x = sx - 0.7; setLean(true); }
     else if (t < tUp) { N.x = sx - 0.7 + (t - tOut) / (tUp - tOut) * 1.9; setLean(true); }
     else if (t < tWalk) { N.x = sx + 1.2; setLean(t < tUp + 0.15); }
@@ -184,7 +190,7 @@ function updateNosi(dt, frozen) {
     else { N.x = bx; N.z = 1.5; N.y = 0; startChase(); }
     N.stepT -= dt; if (t > tUp && N.stepT <= 0) { step(0.8); N.stepT = 0.75; }
   } else if (N.phase === 'chase') {
-    if (preg === STORE) { N.phase = 'stare'; N.t = 0; G.nosiChase = false; setLocks(false); if (G.clearRoutes) G.clearRoutes(); G.holdOpen = BAKERY.join(','); toast('扉の向こうで、のしのしさまが、じっとこちらを見ている……'); }
+    if (preg === STORE) { N.phase = 'stare'; N.t = 0; G.nosiChase = false; setLocks(false); if (G.clearRoutes) G.clearRoutes(); amidaOff(); G.holdOpen = BAKERY.join(','); toast('扉の向こうで、のしのしさまが、じっとこちらを見ている……'); }
     else if (!frozen) {
       N.chaseT += dt;
       if (N.chaseT > GUIDE_AFTER) G.nosiGuide = true;
@@ -195,8 +201,13 @@ function updateNosi(dt, frozen) {
       } else if (Math.hypot(p.x - N.x, p.z - N.z) < HIT_R && G.safeT > 0) moving = false;   // 触れたばかりで当たらない間は、重ならないように止まる
       else if (preg === BACK) {
         if (distFor !== cx + cz * W) { bfsFrom(cx, cz, BACK, dist); distFor = cx + cz * W; }
-        const s = nextStep(dist, N.x, N.z);
-        if (s) stepTo(N, s[0], s[1], SPEED, dt); else stepTo(N, p.x, p.z, SPEED, dt);
+        const s = nextStep(dist, N.x, N.z), nd = dist[Math.floor(N.x) + Math.floor(N.z) * W];
+        const want = nd > FAR ? SPEED_FAR : nd > MID ? SPEED_MID : SPEED;   // 離れるほど速い（道のりの歩数＝m）
+        N.sp += Math.max(-ACCEL * dt, Math.min(ACCEL * dt, want - N.sp));
+        const climb = s && wallBetween(Math.floor(N.x), Math.floor(N.z), Math.floor(s[0]), Math.floor(s[1]));
+        if (climb) { N.climbT = (N.climbT || 0) + dt; N.y = Math.sin(Math.min(1, N.climbT / CLIMB_SEC) * Math.PI) * 0.45; } else { N.climbT = 0; N.y = 0; }
+        const sp = climb ? 1 / CLIMB_SEC : N.sp;
+        if (s) stepTo(N, s[0], s[1], sp, dt); else stepTo(N, p.x, p.z, sp, dt);
       } else moving = false;   // 境目の扉の上など：待たずに、そのまま（売場に出たら終わる）
       const d = Math.hypot(p.x - N.x, p.z - N.z);
       if (N.stun <= 0 && d < HIT_R && hurt(DAMAGE, 'のしのしさまに触れられた')) N.stun = STUN_SEC;
