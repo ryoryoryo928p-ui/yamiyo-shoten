@@ -1,7 +1,7 @@
 // 異界のあみだくじ（2026-12-21、まろ案「異界化して、あみだくじみたいな通路に」。のしのしさまのチェイスの間だけ）
 // - バタンと同時に、バックヤードが赤黒く染まり、床から薄い肉の壁がせり上がる。売場に出ると沈んで、元の色に戻る
-// - 上の長い通路（1・2行目、2マス幅）は、真ん中の仕切りで2本の道に分かれる。仕切りのすき間（あみだの横線）が RUNG_TOP か所、
-//   それぞれの道に行き止まりが DEAD_TOP か所。正しいすき間で乗りかえないと、行き止まりにぶつかる
+// - 上の長い通路（1・2行目、2マス幅）は、真ん中の仕切りで2本の道に分かれる。それぞれの道に行き止まりが DEAD_TOP か所（壁ぞいの段ボールの山も行き止まり）、
+//   仕切りのすき間（あみだの横線）が RUNG_TOP か所（通りぬけに要る所には必ず1つ置く）。正しいすき間で乗りかえないと、行き止まりにぶつかる
 // - 左の縦の通路（1〜3列、3マス幅）は2枚の仕切りで3本に分かれ、ベーカリーの裏の扉につながるのは真ん中の1本だけ
 // - 壁はマスの境目に立つ薄い板（map.js の thinWalls）。プレイヤーだけが当たる。のしのしさまは乗りこえる（js/nosi.js、CLIMB_SEC）
 // - 置くたびに、いまの位置からベーカリーの裏の扉まで、必ず行けるのを確かめる（だめなら作りなおす）
@@ -52,10 +52,39 @@ function layout() {
     for (let i = 0; i < 200 && out.length < n; i++) { const v = lo + Math.floor(Math.random() * (hi - lo + 1)); if (!out.some(u => Math.abs(u - v) < gap) && !avoid.some(u => Math.abs(u - v) < 2)) out.push(v); }
     return out;
   };
-  // 上の通路：仕切り（すき間をあける）と、それぞれの道の行き止まり
-  const rungs = pick(ri(RUNG_TOP), TOP.x0 + 1, TOP.x1 - 1, RUNG_GAP);
-  for (let x = TOP.x0; x <= TOP.x1; x++) if (!rungs.includes(x)) add(x, TOP.y1, x, TOP.y2);
-  for (const y of [TOP.y1, TOP.y2]) for (const x of pick(ri(DEAD_TOP), TOP.x0 + 2, TOP.x1 - 2, 6, rungs)) add(x, y, x + 1, y);
+  // 上の通路：それぞれの道の行き止まりを先に決めて、通りぬけられるように、すき間（乗りかえ）を置く
+  // 「ふさがり」{ e, r }＝r 行目の道は、e 列と e+1 列のあいだを通れない。壁ぞいの段ボールの山（通れないマス）も、ふさがりとして数える
+  const lanes = [TOP.y1, TOP.y2], solid = (x, r) => isSolid(x, r);
+  const blocks = [];
+  for (const r of lanes) for (let x = TOP.x0; x <= TOP.x1; x++) if (solid(x, r)) blocks.push({ e: x - 1, r }, { e: x, r });
+  const shut = (e, r) => blocks.some(b => b.e === e && b.r === r);
+  const dead = [];
+  for (const r of lanes) {
+    const o = lanes.find(u => u !== r);
+    for (const e of pick(ri(DEAD_TOP), TOP.x0 + 2, TOP.x1 - 2, 6)) {
+      if (shut(e, o) || shut(e, r)) continue;   // 両方の道が同じ所でふさがるのと、もうふさがっている所はやめる
+      dead.push({ e, r }); blocks.push({ e, r });
+    }
+  }
+  blocks.sort((a, b) => b.e - a.e);   // 右（事務所の側）から左へ進む順
+  const rungs = new Set(), canRung = x => x > TOP.x0 && x < TOP.x1 && !solid(x, TOP.y1) && !solid(x, TOP.y2);
+  for (let i = 1; i < blocks.length; i++) {
+    const a = blocks[i - 1], b = blocks[i];
+    if (a.r === b.r) continue;
+    if (a.e === b.e) return null;   // 同じ所で両方ふさがる
+    if ([...rungs].some(c => c >= b.e + 1 && c <= a.e)) continue;   // もう乗りかえられる
+    const c = [];
+    for (let x = b.e + 1; x <= a.e; x++) if (canRung(x)) c.push(x);
+    if (!c.length) return null;
+    rungs.add(c[Math.floor(Math.random() * c.length)]);
+  }
+  const want = ri(RUNG_TOP);
+  for (let i = 0; i < 300 && rungs.size < want; i++) {   // 足りない分は、ほかのすき間から RUNG_GAP 以上はなして足す
+    const x = TOP.x0 + 1 + Math.floor(Math.random() * (TOP.x1 - TOP.x0 - 1));
+    if (canRung(x) && ![...rungs].some(u => Math.abs(u - x) < RUNG_GAP)) rungs.add(x);
+  }
+  for (let x = TOP.x0; x <= TOP.x1; x++) if (!rungs.has(x)) add(x, TOP.y1, x, TOP.y2);
+  for (const { e, r } of dead) add(e, r, e + 1, r);
   // 左の縦の通路：2枚の仕切り（1|2列、2|3列）と、それぞれの道の行き止まり
   for (const x of [COL.x0, COL.x0 + 1]) {
     const r = pick(ri(RUNG_COL), COL.y0 + 1, COL.y1 - 1, 3);
@@ -90,8 +119,8 @@ function setOn() {
   off(true);
   const from = [Math.floor(p.x), Math.floor(p.z)];
   let best = null;
-  for (let i = 0; i < 300; i++) {   // 行けるのは1割ほどなので、多めに作ってみる（1回の確かめは1ms未満）
-    const l = layout(), n = pathLen(l.edges, from);
+  for (let i = 0; i < 80; i++) {   // いくつか作ってみる（1回の確かめは1ms未満）
+    const l = layout(), n = l ? pathLen(l.edges, from) : -1;
     if (n > 0 && (!best || n > best.n)) best = { ...l, n };   // 行ける中で、いちばん遠回りになるもの
   }
   if (!best) return false;   // 作れなかったとき（まずない）は、壁なしで追ってくる
