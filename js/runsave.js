@@ -20,7 +20,8 @@ function collect() {
   return {
     v: 1, at: Date.now(), start: G.startName, exit: G.exitName, extra: G.extra, extraBack: G.extraBack, potsu: G.potsu, tonight: G.tonight, carry: G.carry, whistleLeft: G.whistleLeft, whistleT: G.whistleT, batCap: G.batCap,
     elapsed: (performance.now() - G.startTime) / 1000,
-    p: [p.x, p.z, p.yaw], hp: G.hp, paid: G.paid, medPaid: !!G.medPaid, room: G.room,
+    p: G.ikai ? [2.5, 19.6, Math.PI] : [p.x, p.z, p.yaw],   // 異界のあみだの中で止めたら、抜けた所（ベーカリーの裏の扉の売場側）から
+    hp: G.hp, paid: G.paid, medPaid: !!G.medPaid, room: G.room,
     list: G.list.map(i => ({ k: i.k, name: i.name, got: i.got, cell: i.cell })),
     keys: [...G.keys], unlocked: Object.entries(LOCKS).filter(([, l]) => !l.cells.some(([x, y]) => lockedCells.has(x + ',' + y))).map(([n]) => n),
     keyPos: Object.fromEntries(Object.entries(keyItems).map(([id, k]) => [id, k.pos])),

@@ -78,7 +78,7 @@ function updateSound(dt) {
     if (lure.t > 0 && Math.hypot(p.x - lure.x, p.z - lure.z) < 6) th = Math.max(th, 0.6);
   }
   setThreat(th);
-  const inBack = regionAt(Math.floor(p.x), Math.floor(p.z)) === BACK;
+  const inBack = regionAt(Math.floor(p.x), Math.floor(p.z)) === BACK || G.ikai;
   updateBgm(dt, G.state === 'play' || G.state === 'carried' ? (inBack ? 'back' : 'store') : G.state === 'wait' ? 'title' : 'over');
 }
 // 音を消す／出す（左下の 🔊、V キー）
@@ -140,7 +140,7 @@ function frame(now) {
   updateFlicker(now / 1000);
   pool.forEach((pl, i) => { const q = ds[i]; if (q) { pl.position.set(q.q.x + .5, H - 0.3, q.q.y + .5); pl.intensity = q.q.mode === 'flicker' ? (G.breakerT > 0 ? LIGHT_STORE : LIGHT_BACK * q.q.level) : (q.q.off ? 0 : LIGHT_STORE * lightMul() * lightEv()); } });
   // バックヤードにいる間は、全体の明るさを下げる（懐中電灯が頼り）
-  const inBack = regionAt(Math.floor(p.x), Math.floor(p.z)) === BACK;
+  const inBack = regionAt(Math.floor(p.x), Math.floor(p.z)) === BACK || G.ikai;   // 異界のあみだ（js/amida.js）の中も暗い
   ambient.intensity += ((inBack ? (G.breakerT > 0 ? AMBIENT_STORE : AMBIENT_BACK) : AMBIENT_STORE * ambientMul() * ambientEv()) - ambient.intensity) * Math.min(1, dt * 3);
   updateDoors(dt); updateExitDoors(dt);
   updateGoal(); updateTargets(); updateKeys(); updateItems(dt); updateRooms(dt);

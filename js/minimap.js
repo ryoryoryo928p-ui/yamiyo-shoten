@@ -15,7 +15,10 @@ const base = document.createElement('canvas'); base.width = mini.width; base.hei
   }
 }
 function drawMini() {
-  const g = mini.getContext('2d'); g.drawImage(base, 0, 0);
+  const g = mini.getContext('2d');
+  // 異界のあみだ（js/amida.js）の中：地図は赤いノイズで見えない
+  if (G.ikai) { for (let i = 0; i < 160; i++) { g.fillStyle = `rgb(${60 + Math.random() * 120 | 0},0,${Math.random() * 20 | 0})`; g.fillRect(Math.random() * mini.width | 0, Math.random() * mini.height | 0, 6, 3); } g.fillStyle = 'rgba(10,0,0,0.25)'; g.fillRect(0, 0, mini.width, mini.height); return; }
+  g.drawImage(base, 0, 0);
   // 防犯カメラを見ている間：店内の怪異の位置（js/rooms.js）
   if (G.camDots) for (const [x, z, c] of G.camDots) { g.fillStyle = c || '#f33'; g.beginPath(); g.arc(x * MS, z * MS, 3, 0, 7); g.fill(); }
   // のしのしさまに追われていて、閉まった扉に当たったか、しばらくたったら：ベーカリーの裏の扉が、ゆっくり点滅する（js/nosi.js）
